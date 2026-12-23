@@ -86,6 +86,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-android, path: salida }
+      - name: Capturas a la rama android
+        if: always()
+        run: cd salida && git init -q -b capturas-android && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$GITHUB_SHA" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" capturas-android
       - uses: actions/upload-artifact@v4
         with: { name: android, path: Partes-Urgentes.apk }
   publicar:
@@ -128,3 +131,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-actualizacion, path: salida }
+      - name: Capturas a la rama actualizacion
+        if: always()
+        run: cd salida && git init -q -b capturas-actualizacion && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$GITHUB_SHA" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" capturas-actualizacion
