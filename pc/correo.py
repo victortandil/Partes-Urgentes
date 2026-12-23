@@ -15,15 +15,38 @@ class ErrorCorreo(Exception):
     pass
 
 
+def limpiar(clave):
+    """Google muestra la clave en grupos de cuatro; al copiarla vienen espacios, a veces de los que no se ven."""
+    return re.sub(r"[\s\u00a0\u200b-\u200f\u202a-\u202e\u2060\ufeff-]+", "", clave)
+
+
+def motivo(t):
+    """Traduce la respuesta de Gmail a algo que se pueda resolver."""
+    t = t.lower()
+    if "application-specific" in t:
+        return "Esa es la contraseña común de la cuenta. Gmail pide una contraseña de aplicación, de 16 letras."
+    if "web login" in t or "webalert" in t or "web browser" in t:
+        return "Gmail bloqueó el ingreso por seguridad. Entrar a esa casilla desde el navegador de esta PC, aceptar el aviso y probar de nuevo."
+    if "too many" in t or "rate" in t:
+        return "Gmail limitó las conexiones por un rato. Probar de nuevo en unos minutos."
+    if "disabled" in t or "not enabled" in t:
+        return "La cuenta no permite el acceso IMAP. Si es una cuenta institucional, lo habilita su administrador."
+    return "Gmail no aceptó esa dirección con esa contraseña de aplicación. Revisar que la contraseña se haya creado en esta misma cuenta y que siga vigente: si se cambió la contraseña de la cuenta, hay que crear otra."
+
+
 def conectar(usuario, clave, carpeta="INBOX"):
+    usuario, clave = limpiar(usuario), limpiar(clave)
+    if not re.fullmatch(r"[A-Za-z]{16}", clave):
+        raise ErrorCorreo(f"Eso no es una contraseña de aplicación: tiene que tener 16 letras, sin números, y la ingresada tiene {len(clave)} caracteres. "
+                          "Se crea en myaccount.google.com/apppasswords, con la cuenta de la casilla.")
     try:
         m = imaplib.IMAP4_SSL(SERVIDOR, 993, timeout=40)
     except OSError as e:
         raise ErrorCorreo(f"No se pudo conectar con Gmail. Revisar la conexión a internet. ({e})")
     try:
-        m.login(usuario, clave.replace(" ", ""))
-    except (imaplib.IMAP4.error, UnicodeError):
-        raise ErrorCorreo("Gmail rechazó el usuario o la contraseña de aplicación.")
+        m.login(usuario, clave)
+    except (imaplib.IMAP4.error, UnicodeError) as e:
+        raise ErrorCorreo(motivo(str(e)))
     nombre = '"' + carpeta.replace("\\", "").replace('"', "") + '"'
     try:
         ok, _ = m.select(nombre, readonly=True)
