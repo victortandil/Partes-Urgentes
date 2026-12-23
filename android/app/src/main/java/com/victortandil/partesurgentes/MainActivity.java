@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         float d = getResources().getDisplayMetrics().density;
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER); c.setBackgroundColor(getColor(R.color.marca)); c.setPadding((int) (32 * d), 0, (int) (32 * d), 0); c.setClickable(true);
-        ImageView i = new ImageView(this); i.setImageResource(R.mipmap.ic_fg); c.addView(i, new LinearLayout.LayoutParams((int) (170 * d), (int) (170 * d)));
+        ImageView i = new ImageView(this); i.setImageResource(R.mipmap.ic_fg); c.addView(i, new LinearLayout.LayoutParams((int) (260 * d), (int) (260 * d)));
         TextView t = new TextView(this); t.setText("Partes Urgentes"); t.setTextColor(Color.WHITE); t.setTextSize(24); t.setGravity(Gravity.CENTER); c.addView(t);
         aviso = new TextView(this); aviso.setTextColor(0xCCFFFFFF); aviso.setTextSize(16); aviso.setGravity(Gravity.CENTER); aviso.setPadding(0, (int) (12 * d), 0, (int) (20 * d)); aviso.setText("Desbloquear para ver los partes"); c.addView(aviso);
         Button b = new Button(this); b.setText("Desbloquear"); b.setAllCaps(false); b.setTextSize(16); b.setOnClickListener(v -> desbloquear()); c.addView(b);

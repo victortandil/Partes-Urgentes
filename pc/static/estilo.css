@@ -111,7 +111,7 @@ dt{color:var(--tinta2);font-size:13px;padding-top:1px}dd{margin:0;overflow-wrap:
 .form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .form .a{grid-column:1/-1}
 /* acceso */
-.acc{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:22px;background:var(--marca);padding:18px}.acc header{color:#fff;text-align:center;display:grid;justify-items:center;gap:10px;max-width:420px}.acc header .escudo{width:76px;height:86px}.acc header .sub{color:#ffffffc4;font-size:15px}
+.acc{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:22px;background:var(--marca);padding:18px}.acc header{color:#fff;text-align:center;display:grid;justify-items:center;gap:10px;max-width:420px}.acc header .escudo{width:140px;height:172px;filter:drop-shadow(0 6px 14px #0008)}.acc header .sub{color:#ffffffc4;font-size:15px}
 .acc form{background:var(--sup);border-radius:14px;padding:26px;width:min(390px,100%);display:grid;gap:14px}
 .acc h1{font-size:23px}
 .seccion{margin-bottom:16px}.seccion form{display:grid;gap:12px}
@@ -200,3 +200,6 @@ summary{cursor:pointer;min-height:32px;font-weight:600}nav .mas{display:none}
 .codigo{font:12px/1.4 Consolas,monospace;overflow-wrap:anywhere;background:var(--sup2);padding:10px;border-radius:8px;user-select:all}
 .reglas{font:12px/1.45 Consolas,monospace;white-space:pre;overflow-x:auto;background:var(--sup2);padding:12px;border-radius:8px;margin:8px 0}
 .pasos-n{margin:0 0 12px;padding-left:20px;display:grid;gap:6px}
+/* escudo en la pantalla principal */
+.porta .enc{display:flex;gap:22px;align-items:center;margin-bottom:18px}.porta .enc h1{margin:0}.porta .enc .escudo{width:138px;height:169px;filter:drop-shadow(0 6px 14px #0008)}
+@media (max-width:760px){.porta .enc{gap:14px;margin-bottom:14px}.porta .enc .escudo{width:96px;height:118px}.porta .enc h1{font-size:21px}}

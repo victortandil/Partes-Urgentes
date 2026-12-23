@@ -1,2 +1,1 @@
-- Corregido: la contraseña de aplicación de Gmail se rechazaba si se copiaba con espacios invisibles
-- Si Gmail no acepta la casilla, la app explica la causa y qué hacer
+- Escudo de la Superintendencia de Seguridad Rural como logo e ícono de la app

@@ -1,4 +1,5 @@
 'use strict';
+const AQUI = new URL('.', document.currentScript.src).href; // carpeta de las imágenes
 const $ = s => document.querySelector(s);
 function el(t, a, ...h) {
   const [tag, ...cl] = t.split('.'), e = document.createElement(tag || 'div');
@@ -57,11 +58,8 @@ function aplicarTema() { const t = tema(); document.documentElement.dataset.tema
 const NS = 'http://www.w3.org/2000/svg', svg = (t, a, ...h) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a || {})) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v); e.append(...h); return e; };
 const TRAZOS = { inicio: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6', mapa: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', hechos: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', datos: 'M4 20h16M7 20v-7M12 20V5M17 20v-10', revisar: 'M9 11l3 3 8-9M20 12v8H4V4h11', prevencion: 'M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6zM8.500 12l2.500 2.500 4.500-5', personas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500', mas: 'M4 7h16M4 12h16M4 17h16', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' };
 const ico = k => svg('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: TRAZOS[k] }));
-// emblema propio (sol y surcos). El escudo oficial lo puede cargar la dependencia en Ajustes
-function escudo() {
-  const u = leerPref('escudo'); if (u && /^data:image\/(png|webp|jpeg);base64,/.test(u)) return el('img.escudo', { src: u, alt: 'Escudo de la dependencia' });
-  return svg('svg', { class: 'escudo', viewBox: '0 0 76 86', 'aria-hidden': 'true' }, svg('path', { d: 'M38 3 71 13v27c0 22-14 35-33 43C19 75 5 62 5 40V13z', fill: '#fff', stroke: 'var(--oro)', 'stroke-width': 4, 'stroke-linejoin': 'round' }), svg('path', { d: 'M25 42a13 13 0 0 1 26 0z', fill: 'var(--oro)' }), svg('path', { d: 'M38 20v5M20.500 27.500l3.600 3.600M55.500 27.500l-3.600 3.600', stroke: 'var(--oro)', 'stroke-width': 3.500, 'stroke-linecap': 'round' }), svg('path', { d: 'M11 46h54M35 50 20 65M41 50l15 15M38 50v25M29.500 50 13 57M46.500 50 63 57', stroke: 'var(--marca)', 'stroke-width': 3.500, 'stroke-linecap': 'round', fill: 'none' }));
-}
+// escudo de la Superintendencia de Seguridad Rural; se puede cambiar por otro en Ajustes
+function escudo() { const u = leerPref('escudo'); return el('img.escudo', { src: u && /^data:image\/(png|webp|jpeg);base64,/.test(u) ? u : AQUI + 'escudo.png', alt: 'Escudo de la Superintendencia de Seguridad Rural' }); }
 // fondo de la portada: la foto incluida (apaisada o vertical), el paisaje dibujado o la imagen que cargue la dependencia
 function paisaje() {
   const u = leerPref('fondo'); if (u === 'liso') return null;
@@ -91,7 +89,7 @@ function apariencia() {
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ponerPref('escudo', c.toDataURL('image/png')); marco(); avisar('Escudo guardado.');
   }) });
   return el('section.caja.seccion', {}, el('h2', {}, 'Apariencia'), el('div.temas', { role: 'group', 'aria-label': 'Tema' }, TEMAS.map(([k, n, a, b, c]) => el('button', { type: 'button', 'aria-pressed': String(tema() === k), onclick: e => { ponerPref('tema', k); aplicarTema(); e.currentTarget.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget))); } }, el('i', {}, el('b', { style: 'background:' + a }), el('b', { style: 'background:' + b }), el('b', { style: 'background:' + c })), el('span.t', {}, n)))),
-    el('label.c', { style: 'margin-top:16px' }, 'Escudo oficial (reemplaza al emblema de la app)', inp), leerPref('escudo') ? el('button.btn', { type: 'button', style: 'margin-top:10px', onclick: () => { ponerPref('escudo', null); marco(); } }, 'Volver al emblema de la app') : null,
+    el('label.c', { style: 'margin-top:16px' }, 'Usar otro escudo', inp), leerPref('escudo') ? el('button.btn', { type: 'button', style: 'margin-top:10px', onclick: () => { ponerPref('escudo', null); marco(); } }, 'Volver al escudo original') : null,
     el('label.c', { style: 'margin-top:16px' }, 'Otra imagen de fondo para el inicio', fondo), el('div.linea', { style: 'margin-top:10px' }, el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', null); ir('inicio'); } }, 'Foto del campo'), el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', 'dibujo'); ir('inicio'); } }, 'Paisaje dibujado'), el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', 'liso'); ir('inicio'); } }, 'Sin fondo')));
 }
 
@@ -177,7 +175,7 @@ function verInicio() {
   const ult = S.hechos.filter(h => !contrav(h) && h.fecha && h.fecha <= iso(hoy)).slice(0, 5), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
   const kpi = (t, n, d, f) => el('button.caja.kpi', { style: 'text-align:left', onclick: f }, el('span.sub', {}, t), el('strong', {}, String(n)), el('span.sub', {}, d));
   $('#vista').replaceChildren(el('section.porta', {}, paisaje(),
-    el('div', {}, el('p.org', {}, 'Coordinación de Zona de Seguridad Rural Olavarría'), el('h1', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil'),
+    el('div', {}, el('div.enc', {}, escudo(), el('div', {}, el('p.org', {}, 'Coordinación de Zona de Seguridad Rural Olavarría'), el('h1', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil'))),
       el('p.dia', {}, hoy.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())),
       el('p.res', {}, !S.hechos.length ? 'Todavía no hay partes cargados' : d1.length ? `${d1.length} ${d1.length === 1 ? 'hecho' : 'hechos'} en las últimas 24 horas` : 'Sin hechos en las últimas 24 horas'),
       el('p.det', {}, d1.length ? frase(d1) + '.' : s7.length ? `En los últimos 7 días: ${frase(s7)}.` : ''),
