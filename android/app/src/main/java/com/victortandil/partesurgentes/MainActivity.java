@@ -1,0 +1,320 @@
+package com.victortandil.partesurgentes;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.core.content.FileProvider;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+/** Contenedor de la app: bloqueo con PIN o huella, clave guardada en el almacén seguro de Android y actualización. */
+public class MainActivity extends Activity {
+    static final String TAG = "Partes", HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
+    static final String VERSIONES = "https://github.com/victortandil/partes-urgentes/releases/download/";
+    static final int CAMARA = 1, ORIGENES = 2, ARCHIVO = 3;
+    static final long GRACIA = 120_000; // al volver después de dos minutos pide el PIN o la huella otra vez
+    static volatile MainActivity current;
+
+    private WebView web;
+    private FrameLayout root;
+    private View candado;
+    private TextView aviso;
+    private boolean lista, preguntando, abierta;
+    private long salio;
+    private String porInstalar;
+    private ValueCallback<Uri[]> elegir;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        current = this;
+        root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.marca));
+        setContentView(root);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        else root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        if (Build.VERSION.SDK_INT >= 33) { setRecentsScreenshotEnabled(false); getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::volver); }
+        root.setOnApplyWindowInsetsListener((v, in) -> { margenes(in); return in; });
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
+        borrar(new File(getCacheDir(), "salida"));
+        candado = armarCandado();
+        root.addView(candado, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private static void borrar(File d) { File[] l = d.listFiles(); if (l != null) for (File f : l) f.delete(); }
+
+    // ---------- bloqueo ----------
+    private View armarCandado() {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER); c.setBackgroundColor(getColor(R.color.marca)); c.setPadding((int) (32 * d), 0, (int) (32 * d), 0); c.setClickable(true);
+        ImageView i = new ImageView(this); i.setImageResource(R.mipmap.ic_fg); c.addView(i, new LinearLayout.LayoutParams((int) (170 * d), (int) (170 * d)));
+        TextView t = new TextView(this); t.setText("Partes Urgentes"); t.setTextColor(Color.WHITE); t.setTextSize(24); t.setGravity(Gravity.CENTER); c.addView(t);
+        aviso = new TextView(this); aviso.setTextColor(0xCCFFFFFF); aviso.setTextSize(16); aviso.setGravity(Gravity.CENTER); aviso.setPadding(0, (int) (12 * d), 0, (int) (20 * d)); aviso.setText("Desbloquear para ver los partes"); c.addView(aviso);
+        Button b = new Button(this); b.setText("Desbloquear"); b.setAllCaps(false); b.setTextSize(16); b.setOnClickListener(v -> desbloquear()); c.addView(b);
+        return c;
+    }
+
+    private void bloquear() { abierta = false; candado.setVisibility(View.VISIBLE); candado.bringToFront(); if (web != null) web.setVisibility(View.INVISIBLE); barras(true); }
+
+    private void abrir() {
+        abierta = true;
+        if (web == null) crearWeb();
+        web.setVisibility(View.VISIBLE); candado.setVisibility(View.GONE); barras(oscuro);
+    }
+
+    private void desbloquear() {
+        if (preguntando || abierta) return;
+        if (!getSystemService(KeyguardManager.class).isDeviceSecure()) {
+            aviso.setText("Este celular no tiene PIN, patrón ni huella. Para cuidar los datos de los partes hay que ponerle un bloqueo de pantalla.");
+            startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+            return;
+        }
+        BiometricPrompt.Builder p = new BiometricPrompt.Builder(this).setTitle("Partes Urgentes").setSubtitle("Confirmar que es usted");
+        if (Build.VERSION.SDK_INT >= 30) p.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+        else p.setDeviceCredentialAllowed(true);
+        preguntando = true;
+        p.build().authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { preguntando = false; abrir(); }
+            @Override public void onAuthenticationError(int c, CharSequence s) { preguntando = false; }
+        });
+    }
+
+    @Override protected void onStart() { super.onStart(); if (abierta && salio > 0 && SystemClock.elapsedRealtime() - salio > GRACIA) bloquear(); salio = 0; }
+    @Override protected void onStop() { super.onStop(); salio = SystemClock.elapsedRealtime(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); if (!abierta && getSystemService(KeyguardManager.class).isDeviceSecure()) root.post(this::desbloquear); }
+    @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
+    @Override protected void onDestroy() { if (current == this) current = null; if (web != null) { root.removeAllViews(); web.destroy(); web = null; } io.shutdown(); super.onDestroy(); }
+
+    // ---------- pantalla ----------
+    private void crearWeb() {
+        lista = false;
+        web = new WebView(this);
+        web.setBackgroundColor(getColor(R.color.marca));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setSupportZoom(false); s.setMediaPlaybackRequiresUserGesture(false); s.setGeolocationEnabled(false);
+        if (BuildConfig.DEBUG) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW); // solo la prueba automática, contra un Firebase simulado
+        web.addJavascriptInterface(new Puente(), "Nativo");
+        web.setWebViewClient(new Cliente());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i(TAG, m.messageLevel() + " " + m.message() + " @" + m.sourceId() + ":" + m.lineNumber()); return true; }
+            @Override public void onPermissionRequest(PermissionRequest r) { boolean si = HOST.equals(r.getOrigin().getHost()) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; for (String x : r.getResources()) si &= x.equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE); if (si) r.grant(r.getResources()); else r.deny(); }
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (elegir != null) elegir.onReceiveValue(null);
+                elegir = cb;
+                boolean imagen = p.getAcceptTypes().length > 0 && p.getAcceptTypes()[0].startsWith("image/");
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(imagen ? "image/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                try { startActivityForResult(i, ARCHIVO); return true; } catch (ActivityNotFoundException e) { elegir = null; return false; }
+            }
+        });
+        root.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
+        web.loadUrl(BASE + "index.html");
+    }
+
+    private void margenes(WindowInsets in) {
+        int arriba, abajo, teclado = 0, izq, der;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets a = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            arriba = a.top; abajo = a.bottom; izq = a.left; der = a.right; teclado = in.getInsets(WindowInsets.Type.ime()).bottom;
+        } else {
+            arriba = in.getSystemWindowInsetTop(); abajo = in.getSystemWindowInsetBottom(); izq = in.getSystemWindowInsetLeft(); der = in.getSystemWindowInsetRight();
+            if (abajo > 200 * getResources().getDisplayMetrics().density) { teclado = abajo; abajo = 0; }
+        }
+        root.setPadding(izq, 0, der, teclado);
+        if (!lista || web == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        web.evaluateJavascript("document.documentElement.style.setProperty('--st','" + arriba / d + "px');document.documentElement.style.setProperty('--sb','" + (teclado > 0 ? 0 : abajo / d) + "px')", null);
+    }
+
+    private boolean oscuro;
+    private void barras(boolean abajoOscuro) { // arriba la cabecera siempre es oscura
+        if (Build.VERSION.SDK_INT < 30) return;
+        WindowInsetsController c = getWindow().getInsetsController(); int n = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        if (c != null) c.setSystemBarsAppearance(abajoOscuro ? 0 : n, n | WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+    }
+
+    void js(String tipo, String dato) { String c = "window.__aviso&&__aviso(" + JSONObject.quote(tipo) + "," + JSONObject.quote(dato) + ")"; runOnUiThread(() -> { if (web != null) web.evaluateJavascript(c, null); }); }
+
+    private void volver() { if (!abierta || web == null || !lista) { moveTaskToBack(true); return; } web.evaluateJavascript("window.__volver?__volver():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
+    @Override public void onBackPressed() { volver(); }
+
+    private class Cliente extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            if (HOST.equals(u.getHost())) return false;
+            String s = u.getScheme();
+            if (r.isForMainFrame() && ("https".equals(s) || "tel".equals(s) || "geo".equals(s))) // tel abre el marcador, no llama
+                try { startActivity(new Intent("tel".equals(s) ? Intent.ACTION_DIAL : Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { js("error", "No hay una app para abrir ese enlace"); }
+            return true;
+        }
+        @Override public void onPageFinished(WebView v, String url) { lista = true; root.requestApplyInsets(); }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { root.removeView(v); v.destroy(); web = null; if (abierta) crearWeb(); return true; }
+        @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            if (!HOST.equals(u.getHost())) return null;
+            String p = u.getPath() == null ? "" : u.getPath().substring(1);
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "no-store"); h.put("X-Content-Type-Options", "nosniff");
+            try {
+                if (p.contains("..")) throw new IOException(p);
+                return new WebResourceResponse(mime(p), p.matches(".*\\.(html|js|css)") ? "utf-8" : null, 200, "OK", h, getAssets().open("www/" + p));
+            } catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0])); }
+        }
+    }
+
+    private static String mime(String p) {
+        switch (p.substring(p.lastIndexOf('.') + 1)) {
+            case "html": return "text/html"; case "js": return "text/javascript"; case "css": return "text/css";
+            case "woff2": return "font/woff2"; case "jpg": return "image/jpeg"; case "png": return "image/png"; default: return "application/octet-stream";
+        }
+    }
+
+    // ---------- clave guardada, cifrada con el almacén seguro ----------
+    private static SecretKey llave() throws Exception {
+        KeyStore k = KeyStore.getInstance("AndroidKeyStore"); k.load(null);
+        if (k.containsAlias("partes")) return (SecretKey) k.getKey("partes", null);
+        KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        g.init(new KeyGenParameterSpec.Builder("partes", KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+        return g.generateKey();
+    }
+    private SharedPreferences prefs() { return getSharedPreferences("guardado", MODE_PRIVATE); }
+
+    private class Puente {
+        @JavascriptInterface public boolean prueba() { return BuildConfig.DEBUG; }
+        @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
+        @JavascriptInterface public String equipo() { return Build.MANUFACTURER + " " + Build.MODEL; }
+        @JavascriptInterface public String leer(String k) {
+            String s = prefs().getString(k, null); if (s == null) return null;
+            try { byte[] b = Base64.decode(s, Base64.NO_WRAP); Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE, llave(), new GCMParameterSpec(128, b, 0, 12)); return new String(c.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8); }
+            catch (Exception e) { Log.e(TAG, "leer", e); return null; }
+        }
+        @JavascriptInterface public void guardar(String k, String v) {
+            if (v == null) { prefs().edit().remove(k).commit(); return; }
+            try { Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, llave()); byte[] z = c.doFinal(v.getBytes(StandardCharsets.UTF_8)), n = c.getIV(), r = new byte[12 + z.length]; System.arraycopy(n, 0, r, 0, 12); System.arraycopy(z, 0, r, 12, z.length); prefs().edit().putString(k, Base64.encodeToString(r, Base64.NO_WRAP)).commit(); }
+            catch (Exception e) { Log.e(TAG, "guardar", e); }
+        }
+        @JavascriptInterface public void pedirCamara() { runOnUiThread(() -> { if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) camara(true); else requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMARA); }); }
+        @JavascriptInterface public void copiar(String t) { runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Partes Urgentes", t))); }
+        @JavascriptInterface public boolean compartir(String nombre, String mime, String b64) {
+            try {
+                File d = new File(getCacheDir(), "salida"); d.mkdirs(); borrar(d);
+                File f = new File(d, nombre.replaceAll("[^\\p{L}\\p{N}._-]", "_"));
+                try (OutputStream o = new FileOutputStream(f)) { o.write(Base64.decode(b64, Base64.DEFAULT)); }
+                Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".archivos", f);
+                Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u));
+                runOnUiThread(() -> startActivity(Intent.createChooser(i, "Guardar o enviar"))); return true;
+            } catch (Exception e) { Log.e(TAG, "compartir", e); return false; }
+        }
+        @JavascriptInterface public void barras(String color, boolean noche) { runOnUiThread(() -> { oscuro = noche; if (abierta) MainActivity.this.barras(noche); }); }
+        @JavascriptInterface public void instalar(String url) {
+            if (!url.toLowerCase().startsWith(VERSIONES)) { js("error", "Dirección no válida"); return; }
+            if (!getPackageManager().canRequestPackageInstalls()) { porInstalar = url; runOnUiThread(() -> startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), ORIGENES)); return; }
+            io.execute(() -> actualizar(url));
+        }
+    }
+
+    private void camara(boolean si) { if (web != null) web.evaluateJavascript("window.__camara&&__camara(" + si + ")", null); }
+    @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { if (q == CAMARA) camara(r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED); }
+
+    // ---------- actualización: Android solo la acepta si está firmada con la misma clave ----------
+    private void actualizar(String url) {
+        PackageInstaller pi = getPackageManager().getPackageInstaller(); int sid = -1;
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
+            if (c.getResponseCode() != 200) throw new IOException("respuesta " + c.getResponseCode());
+            long total = c.getContentLengthLong(), n = 0; int ult = -1;
+            PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            sp.setAppPackageName(getPackageName());
+            if (Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+            sid = pi.createSession(sp);
+            try (PackageInstaller.Session s = pi.openSession(sid)) {
+                try (InputStream in = c.getInputStream(); OutputStream o = s.openWrite("partes", 0, total > 0 ? total : -1)) {
+                    byte[] b = new byte[1 << 16]; int k;
+                    while ((k = in.read(b)) > 0) { o.write(b, 0, k); n += k; int q = total > 0 ? (int) (n * 100 / total) : 0; if (q != ult) { ult = q; js("pct", String.valueOf(q)); } }
+                    s.fsync(o);
+                }
+                js("inst", "");
+                PendingIntent p = PendingIntent.getBroadcast(this, sid, new Intent(this, InstallReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+                s.commit(p.getIntentSender());
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "actualizar", e);
+            if (sid >= 0) try { pi.abandonSession(sid); } catch (Exception ignored) { }
+            js("error", "Falló la descarga. Revisá la conexión.");
+        }
+    }
+
+    @Override protected void onActivityResult(int q, int r, Intent d) {
+        super.onActivityResult(q, r, d);
+        if (q == ORIGENES) { String u = porInstalar; porInstalar = null; if (u == null) return; if (getPackageManager().canRequestPackageInstalls()) io.execute(() -> actualizar(u)); else js("error", "Para actualizar hay que permitir la instalación."); }
+        else if (q == ARCHIVO && elegir != null) {
+            Uri[] l = null;
+            if (r == RESULT_OK && d != null) { ClipData c = d.getClipData(); if (c != null) { l = new Uri[c.getItemCount()]; for (int i = 0; i < l.length; i++) l[i] = c.getItemAt(i).getUri(); } else if (d.getData() != null) l = new Uri[] { d.getData() }; }
+            elegir.onReceiveValue(l); elegir = null;
+        }
+    }
+}

@@ -1,0 +1,41 @@
+"""Datos INVENTADOS para mostrar la app. Se guardan aparte, en datos_demo."""
+import json
+import random
+from datetime import date, timedelta
+
+from werkzeug.security import generate_password_hash
+
+FOCOS = {"Azul": (-36.90, -59.80), "Tandil": (-37.38, -59.05), "Juárez": (-37.72, -59.75),
+         "Rauch": (-36.72, -59.05), "Las Flores": (-36.08, -59.15)}
+CASOS = [("Abigeato", 26, "Faltante de vacunos del potrero", "6 novillos Angus"), ("Hurto", 22, "Faltante de elementos en puesto rural", "1 panel solar y 2 baterías"),
+         ("Robo", 9, "Ingreso forzado a galpón", "Herramientas varias"), ("Caza o pesca ilegal", 14, "Cazadores sin permiso en campo ajeno", ""),
+         ("Daño", 8, "Corte de alambrado", ""), ("Estupefacientes", 4, "Plantación hallada en recorrida", ""), ("Incendio", 6, "Incendio de pastizal", ""),
+         ("Infracción SENASA", 24, "Traslado de hacienda sin documentación", ""), ("Siniestro vial", 5, "Vuelco en camino rural", "")]
+
+
+def cargar(m):
+    c = m.abrir()
+    if c.execute("SELECT 1 FROM hechos LIMIT 1").fetchone():
+        return
+    r = random.Random(7)
+    for u, n, rol, cpr in (("demo", "Usuario Demo", "coordinacion", None), ("cprazul", "CPR Azul Demo", "cpr", "Azul")):
+        c.execute("INSERT OR IGNORE INTO usuarios(usuario,nombre,clave,rol,cpr) VALUES(?,?,?,?,?)", (u, n, generate_password_hash("demo1234"), rol, cpr))
+    focos = [(k, a + r.gauss(0, .16), b + r.gauss(0, .2)) for k, (a, b) in FOCOS.items() for _ in range(3)]
+    for i in range(240):
+        cpr, la, lo = r.choices(focos, [9, 5, 3, 9, 9, 3, 5, 3, 3, 6, 2, 2, 4, 3, 2])[0]
+        tipo, _, ext, sus = r.choices(CASOS, [x[1] for x in CASOS])[0]
+        f = date.today() - timedelta(days=int(r.random() * 500))
+        sin = r.random() < .06
+        av = ["Sin coordenadas: hay que ubicarlo en el mapa"] if sin else []
+        cur = c.execute("INSERT INTO hechos(cpr,nro,anio,extracto,tipo,fecha,hora,lugar,partido,localidad,cuartel,lat,lon,calificacion,zona,sustraidos,sintesis,avisos,estado,origen,creado,modificado) VALUES(" + ",".join("?" * 22) + ")",
+                        (cpr, i + 1, f.year, ext, tipo, f.isoformat(), f"{r.choices(range(24), [5, 6, 6, 6, 5, 3] + [2] * 12 + [3, 3, 4, 5, 6, 6])[0]:02d}:{r.choice((0, 15, 30, 45)):02d}",
+                         f"Establecimiento Ficticio {r.randint(1, 60)}", "Benito Juárez" if cpr == "Juárez" else cpr, cpr, r.choice(["II", "III", "IV", "V", "VII", "IX"]),
+                         None if sin else round(la + r.gauss(0, .035), 6), None if sin else round(lo + r.gauss(0, .045), 6), tipo, "Rural", sus,
+                         "Texto de demostración. Este hecho es inventado.", json.dumps(av, ensure_ascii=False), "revisar" if av else "ok", "demo", m.ahora(), m.ahora()))
+        if sus or tipo == "Daño":
+            v = r.randint(1, 45)
+            c.execute("INSERT INTO personas(hecho_id,rol,nombre,dni,edad,telefono,domicilio) VALUES(?,'Víctima',?,?,?,?,?)", (cur.lastrowid, f"PRODUCTOR FICTICIO {v}", str(90000000 + v), str(30 + v), f"0000{v:06d}", f"Calle Inventada {v}"))
+        if r.random() < .3:
+            c.execute("INSERT INTO personas(hecho_id,rol,nombre,dni,edad) VALUES(?,'Imputado',?,?,?)", (cur.lastrowid, f"PERSONA FICTICIA {i % 40}", str(80000000 + i % 40), str(16 if i % 40 == 5 else r.randint(19, 60))))
+    c.commit()
+    c.close()

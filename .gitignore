@@ -1,0 +1,15 @@
+datos*/
+__pycache__/
+*.jks
+ANDROID_KEYSTORE*
+build/
+dist/
+salida/
+.gradle/
+local.properties
+*.doc
+*.docx
+*.rtf
+*.db
+*.db-*
+*.spec

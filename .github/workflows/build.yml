@@ -1,0 +1,130 @@
+name: Compilar y publicar
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: publicar, cancel-in-progress: true }
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r pc/requirements.txt playwright && playwright install --with-deps chromium
+      - run: python pruebas/celular.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas-navegador, path: salida }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r pc/requirements.txt pyinstaller==6.*
+      - name: Compilar
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir --name PartesUrgentes --icon pc/icono.ico --paths pc --add-data "pc/static;static" --add-data "version.properties;." --hidden-import demo --hidden-import waitress --collect-submodules pystray --distpath dist --workpath build pc/principal.py 2>&1 | tail -5 || true
+          test -f dist/PartesUrgentes/PartesUrgentes.exe
+      - name: Instalador
+        shell: pwsh
+        run: |
+          $i = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"; if (!(Test-Path $i)) { choco install innosetup -y --no-progress | Out-Null }
+          $v = (Get-Content version.properties | Select-String '^name=').Line.Substring(5)
+          & $i /Q "/DVersion=$v" pc\instalador.iss; if ($LASTEXITCODE) { exit 1 }
+          Get-Item dist\*.exe
+      - name: Instalar, usar y actualizar
+        env: { PYTHONUTF8: '1' }
+        run: python pruebas/windows.py
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/Partes-Urgentes-instalador.exe }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Clave de firma
+        run: |
+          test -n "$KS" || { echo "::error::Falta el secreto ANDROID_KEYSTORE_BASE64"; exit 1; }
+          echo "$KS" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/clave.jks"; echo "KEYSTORE_FILE=$RUNNER_TEMP/clave.jks" >> "$GITHUB_ENV"
+      - name: Compilar
+        working-directory: android
+        run: |
+          gradle --no-daemon assembleRelease assembleDebug
+          cp app/build/outputs/apk/release/app-release.apk ../Partes-Urgentes.apk; ls -la ../Partes-Urgentes.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs ../Partes-Urgentes.apk | grep SHA-256
+      - name: Preparar emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          pip install websocket-client -r pc/requirements.txt
+      - name: Probar en Android emulado
+        id: emu1
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
+      - name: Segundo intento si se cerró el emulador
+        if: steps.emu1.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas-android, path: salida }
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: Partes-Urgentes.apk }
+  publicar:
+    needs: [datos, windows, android]
+    runs-on: ubuntu-latest
+    outputs: { nueva: '${{ steps.p.outputs.nueva }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: listo }
+      - id: p
+        run: |
+          VER=$(sed -n 's/^name=//p' version.properties)
+          if gh release view "v$VER" >/dev/null 2>&1; then echo "v$VER ya existe"; else
+            gh release create "v$VER" listo/windows/Partes-Urgentes-instalador.exe listo/android/Partes-Urgentes.apk --title "Partes Urgentes $VER" --notes-file NOVEDADES.md --target "$GITHUB_SHA" --latest; echo "nueva=si" >> "$GITHUB_OUTPUT"; fi
+  actualizacion:
+    needs: publicar
+    if: needs.publicar.outputs.nueva == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Compilar una versión vieja con la misma firma
+        run: |
+          echo "$KS" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/clave.jks"; echo "KEYSTORE_FILE=$RUNNER_TEMP/clave.jks" >> "$GITHUB_ENV"; export KEYSTORE_FILE="$RUNNER_TEMP/clave.jks"
+          printf 'name=0.0.1\ncode=1\n' > version.properties; sed -i 's/^code=.*/code=1/' version.properties
+          cd android && gradle --no-daemon assembleDebug -PfirmaDebug=si; pip install websocket-client
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py actualizar }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas-actualizacion, path: salida }

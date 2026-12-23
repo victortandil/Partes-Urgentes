@@ -1,0 +1,500 @@
+'use strict';
+const $ = s => document.querySelector(s);
+function el(t, a, ...h) {
+  const [tag, ...cl] = t.split('.'), e = document.createElement(tag || 'div');
+  if (cl.length) e.className = cl.join(' ');
+  for (const [k, v] of Object.entries(a || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'value' || k === 'checked' || k === 'selected') e[k] = v;
+    else if (k === 'style') e.style.cssText = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const x of h.flat(9)) if (x !== null && x !== undefined && x !== false) e.append(x);
+  return e;
+}
+async function api(ruta, metodo = 'GET', datos) {
+  if (window.API_PROPIA) return window.API_PROPIA(ruta, metodo, datos);
+  const o = { method: metodo, headers: { 'X-Partes': '1' } };
+  if (datos instanceof FormData) o.body = datos;
+  else if (datos !== undefined) { o.body = JSON.stringify(datos); o.headers['Content-Type'] = 'application/json'; }
+  let r;
+  try { r = await fetch('/api/' + ruta, o); }
+  catch { throw new Error('No hay conexión con la PC de la sub coordinación.'); }
+  if ((r.headers.get('Content-Type') || '').includes('csv')) return r.blob();
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && S.u) { S.u = null; arrancar(); }
+  if (!r.ok) throw new Error(j.error || 'No se pudo completar.');
+  return j;
+}
+function avisar(t, ms = 5000) { const d = el('div', {}, t); $('#avisos').append(d); setTimeout(() => d.remove(), ms); }
+const intentar = f => async ev => {
+  ev && ev.preventDefault && ev.preventDefault();
+  const b = ev && (ev.submitter || ev.currentTarget);
+  if (b && 'disabled' in b) b.disabled = true;
+  try { await f(ev); } catch (e) { avisar(e.message); } finally { if (b && 'disabled' in b) b.disabled = false; }
+};
+const S = { u: null, est: {}, hechos: [], vista: 'inicio', capa: 'puntos', f: { per: '365', desde: '', hasta: '', cpr: '', tipo: '', q: '' }, ubicar: null };
+const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dia = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
+const mas = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fch = s => s ? s.split('-').reverse().join('/') : 'Sin fecha';
+const pu = h => h.nro ? `PU ${h.nro}/${h.anio || ''}` : 'PU sin número';
+const plano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const contrav = h => S.est.contravenciones.includes(h.tipo);
+const gestiona = () => S.u && S.u.rol !== 'cpr';
+const jefe = () => S.u && S.u.rol === 'coordinacion';
+const opciones = (l, v) => l.map(x => { const [a, b] = Array.isArray(x) ? x : [x, x]; return el('option', { value: a, selected: a === (v || '') }, b); });
+
+// ---------------------------------------------------------------- apariencia
+const TEMAS = [['institucional', 'Institucional', '#12294a', '#1b4f8f', '#d3ae5c'], ['campo', 'Campo', '#173a30', '#1f6b52', '#dcb765'], ['grafito', 'Grafito', '#26292e', '#59636f', '#d9a441'], ['noche', 'Noche', '#0c131e', '#4b8fd9', '#e0bd70'], ['contraste', 'Alto contraste', '#000000', '#00338a', '#ffd24a']];
+// las preferencias son de cada dispositivo; el artefacto las reemplaza para guardarlas en la cuenta
+let leerPref = k => { try { return localStorage.getItem('partes-' + k); } catch { return null; } };
+let ponerPref = (k, v) => { try { v === null ? localStorage.removeItem('partes-' + k) : localStorage.setItem('partes-' + k, v); } catch { avisar('Este navegador no permite guardar la preferencia.'); } };
+function tema() { const t = leerPref('tema'), r = document.documentElement; if (TEMAS.some(x => x[0] === t)) return t; return r.dataset.theme === 'dark' || r.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches ? 'noche' : 'institucional'; }
+function aplicarTema() { const t = tema(); document.documentElement.dataset.tema = t; const m = $('meta[name=theme-color]'); if (m) m.content = TEMAS.find(x => x[0] === t)[2]; }
+const NS = 'http://www.w3.org/2000/svg', svg = (t, a, ...h) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a || {})) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v); e.append(...h); return e; };
+const TRAZOS = { inicio: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6', mapa: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', hechos: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', datos: 'M4 20h16M7 20v-7M12 20V5M17 20v-10', revisar: 'M9 11l3 3 8-9M20 12v8H4V4h11', prevencion: 'M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6zM8.500 12l2.500 2.500 4.500-5', personas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500', mas: 'M4 7h16M4 12h16M4 17h16', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' };
+const ico = k => svg('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: TRAZOS[k] }));
+// emblema propio (sol y surcos). El escudo oficial lo puede cargar la dependencia en Ajustes
+function escudo() {
+  const u = leerPref('escudo'); if (u && /^data:image\/(png|webp|jpeg);base64,/.test(u)) return el('img.escudo', { src: u, alt: 'Escudo de la dependencia' });
+  return svg('svg', { class: 'escudo', viewBox: '0 0 76 86', 'aria-hidden': 'true' }, svg('path', { d: 'M38 3 71 13v27c0 22-14 35-33 43C19 75 5 62 5 40V13z', fill: '#fff', stroke: 'var(--oro)', 'stroke-width': 4, 'stroke-linejoin': 'round' }), svg('path', { d: 'M25 42a13 13 0 0 1 26 0z', fill: 'var(--oro)' }), svg('path', { d: 'M38 20v5M20.500 27.500l3.600 3.600M55.500 27.500l-3.600 3.600', stroke: 'var(--oro)', 'stroke-width': 3.500, 'stroke-linecap': 'round' }), svg('path', { d: 'M11 46h54M35 50 20 65M41 50l15 15M38 50v25M29.500 50 13 57M46.500 50 63 57', stroke: 'var(--marca)', 'stroke-width': 3.500, 'stroke-linecap': 'round', fill: 'none' }));
+}
+// fondo de la portada: la foto incluida (apaisada o vertical), el paisaje dibujado o la imagen que cargue la dependencia
+function paisaje() {
+  const u = leerPref('fondo'); if (u === 'liso') return null;
+  if (u && /^data:image\/(png|webp|jpeg);base64,/.test(u)) return el('div.paisaje.foto', { 'aria-hidden': 'true', style: `background-image:url("${u}")` });
+  if (u !== 'dibujo') return el('div.paisaje.campo', { 'aria-hidden': 'true' });
+  const p = (d, c) => svg('path', { d, class: c }), H = 372, vx = 620, surcos = Array.from({ length: 25 }, (_, i) => { const x = -1500 + i * 180; return `M${vx + (x - vx) * .06} ${H + 6}L${x} 560`; }).join('');
+  const postes = Array.from({ length: 19 }, (_, i) => `M${i * 82 - 10} ${462 + (i % 2)}v70`).join(''), hilos = [474, 490, 506].map(y => `M-20 ${y}H1480`).join('');
+  const arbol = (x, y, k) => `M${x - 5 * k} ${y}v${-26 * k}h${10 * k}v${26 * k}zM${x} ${y - 92 * k}c${22 * k} 0 ${30 * k} ${26 * k} ${24 * k} ${46 * k}c${-2 * k} ${22 * k} ${-46 * k} ${24 * k} ${-50 * k} 0c${-6 * k} ${-20 * k} ${4 * k} ${-46 * k} ${26 * k} ${-46 * k}z`;
+  const cx = 762, cy = 196, aspas = Array.from({ length: 14 }, (_, i) => { const a = i * Math.PI / 7, b = a + .2, q = (r, t) => `${(cx + r * Math.cos(t)).toFixed(1)} ${(cy + r * Math.sin(t)).toFixed(1)}`; return `M${q(9, a)}L${q(35, a)}L${q(35, b)}L${q(9, b)}z`; }).join('');
+  return svg('svg', { class: 'paisaje', viewBox: '0 0 1440 520', preserveAspectRatio: 'xMidYMax slice', 'aria-hidden': 'true' },
+    svg('circle', { cx: 668, cy: 312, r: 62, class: 'sol' }),
+    p('M0 330C70 306 120 262 196 268S300 318 372 300 486 232 566 238 690 316 760 306 900 226 992 232 1130 306 1210 296 1370 256 1440 268V400H0z', 'l1'),
+    p('M0 352C110 326 190 338 270 322S430 288 520 306 700 354 820 342 1010 290 1120 304 1330 350 1440 332V420H0z', 'l2'),
+    p(`M0 ${H}C240 ${H - 8} 480 ${H + 4} 760 ${H - 2}S1240 ${H + 6} 1440 ${H - 4}V520H0z`, 'l3'), p(surcos, 'su'),
+    p([[70, 1.05], [104, .8], [136, 1.15], [172, .9], [204, .7], [1180, .8], [1214, 1.1], [1250, .85], [1286, 1]].map(([x, k]) => arbol(x, H + 4, k)).join(''), 'l4'),
+    p(`M${cx - 26} ${H + 6}L${cx - 4} ${cy}h8L${cx + 26} ${H + 6}M${cx - 20} 330h40M${cx - 14} 288h28M${cx - 9} 248h18M${cx - 20} 330L${cx + 14} 288M${cx + 20} 330L${cx - 14} 288M${cx - 14} 288L${cx + 9} 248M${cx + 14} 288L${cx - 9} 248`, 'mo'), p(aspas + `M${cx + 6} ${cy - 3}h34l16 -13v32l-16 -13h-34z`, 'l4'), p(`M${cx + 44} ${H + 6}v-24h74v24z`, 'l4'),
+    p(postes, 'po'), p(hilos, 'hi'));
+}
+function apariencia() {
+  const fondo = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', style: 'padding:9px', onchange: intentar(async () => {
+    const f = fondo.files[0]; if (!f) return; const im = await createImageBitmap(f).catch(() => { throw new Error('No se pudo abrir la imagen.'); }); let u = '', w = 1600, q = .75;
+    do { const k = Math.min(1, w / im.width), c = el('canvas', { width: Math.round(im.width * k), height: Math.round(im.height * k) }); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); u = c.toDataURL('image/jpeg', q); w *= .85; q = Math.max(.5, q - .05); } while (u.length > 190000 && w > 400);
+    ponerPref('fondo', u); ir('inicio'); avisar('Fondo guardado.');
+  }) });
+  const inp = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', style: 'padding:9px', onchange: intentar(async () => {
+    const f = inp.files[0]; if (!f) return; const im = await createImageBitmap(f).catch(() => { throw new Error('No se pudo abrir la imagen.'); }), k = Math.min(1, 200 / Math.max(im.width, im.height)), c = el('canvas', { width: Math.round(im.width * k), height: Math.round(im.height * k) });
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ponerPref('escudo', c.toDataURL('image/png')); marco(); avisar('Escudo guardado.');
+  }) });
+  return el('section.caja.seccion', {}, el('h2', {}, 'Apariencia'), el('div.temas', { role: 'group', 'aria-label': 'Tema' }, TEMAS.map(([k, n, a, b, c]) => el('button', { type: 'button', 'aria-pressed': String(tema() === k), onclick: e => { ponerPref('tema', k); aplicarTema(); e.currentTarget.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget))); } }, el('i', {}, el('b', { style: 'background:' + a }), el('b', { style: 'background:' + b }), el('b', { style: 'background:' + c })), el('span.t', {}, n)))),
+    el('label.c', { style: 'margin-top:16px' }, 'Escudo oficial (reemplaza al emblema de la app)', inp), leerPref('escudo') ? el('button.btn', { type: 'button', style: 'margin-top:10px', onclick: () => { ponerPref('escudo', null); marco(); } }, 'Volver al emblema de la app') : null,
+    el('label.c', { style: 'margin-top:16px' }, 'Otra imagen de fondo para el inicio', fondo), el('div.linea', { style: 'margin-top:10px' }, el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', null); ir('inicio'); } }, 'Foto del campo'), el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', 'dibujo'); ir('inicio'); } }, 'Paisaje dibujado'), el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', 'liso'); ir('inicio'); } }, 'Sin fondo')));
+}
+
+// agregados propios de cada versión (PC, celular): se ejecutan al armar la pantalla y al refrescar
+const AL_ARMAR = [], AL_AJUSTAR = [];
+// aviso fijo arriba de la pantalla; sin texto, lo quita
+function franja(id, txt, ...h) { const v = document.getElementById(id); if (!txt) { v && v.remove(); return; } const n = el('div.franja', { id, role: 'status' }, el('span', {}, txt), h), m = $('#marco main'); if (v) v.replaceWith(n); else if (m) m.prepend(n); }
+
+// ---------------------------------------------------------------- inicio
+async function arrancar() {
+  aplicarTema();
+  try { S.est = await api('estado'); } catch (e) { $('#app').replaceChildren(el('div.vacio', {}, e.message, el('p', {}, el('button.btn', { onclick: arrancar }, 'Reintentar')))); return; }
+  S.u = S.est.usuario;
+  if ($('dialog')) $('dialog').remove();
+  if (!S.est.instalado) return acceso(true);
+  if (!S.u) return acceso(false);
+  S.hechos = await api('hechos'); S.marca = S.est.marca;
+  marco();
+}
+function acceso(nuevo) {
+  const err = el('div.err', { role: 'alert' });
+  const f = el('form', {
+    onsubmit: async e => {
+      e.preventDefault(); err.textContent = '';
+      const d = Object.fromEntries(new FormData(f));
+      if (nuevo && d.clave !== d.clave2) { err.textContent = 'Las contraseñas no coinciden.'; return; }
+      try { await api(nuevo ? 'instalar' : 'login', 'POST', d); arrancar(); } catch (x) { err.textContent = x.message; }
+    }
+  }, el('h2', {}, nuevo ? 'Primer ingreso' : 'Ingresar'),
+  nuevo && !S.est.local ? el('p', {}, 'Falta crear el primer usuario. Se hace desde la PC donde está instalada la app.') : [
+    nuevo ? el('p', { style: 'margin:0' }, 'Primer ingreso: crear el usuario de la sub coordinación.') : null,
+    nuevo ? el('label.c', {}, 'Nombre', el('input', { name: 'nombre', required: true })) : null,
+    el('label.c', {}, 'Usuario', el('input', { name: 'usuario', required: true, autocomplete: 'username', autocapitalize: 'none' })),
+    el('label.c', {}, 'Contraseña', el('input', { name: 'clave', type: 'password', required: true, minlength: nuevo ? 8 : null, autocomplete: nuevo ? 'new-password' : 'current-password' })),
+    nuevo ? el('label.c', {}, 'Repetir contraseña', el('input', { name: 'clave2', type: 'password', required: true, autocomplete: 'new-password' })) : null,
+    err, el('button.btn.p', {}, nuevo ? 'Crear usuario' : 'Ingresar')]);
+  $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'Partes Urgentes'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), f));
+}
+function marco() {
+  const v = [['inicio', 'Inicio'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas']];
+  if (gestiona()) v.push(['revisar', 'Revisar']); const SEC = ['personas', 'datos', 'revisar'];
+  const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'revisar' && S.est.pendientes ? el('span.num', {}, String(S.est.pendientes)) : null))));
+  $('#app').replaceChildren(el('div', { id: 'marco' },
+    el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, 'Partes Urgentes' + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : 'Seguridad Rural Tandil')),
+      el('div.esp'), gestiona() ? el('button', { onclick: cargar }, innerWidth < 760 ? 'Cargar' : 'Cargar parte') : null, el('button.aj', { 'data-v': 'ajustes', 'aria-label': gestiona() ? 'Ajustes' : 'Mi cuenta', onclick: () => ir('ajustes') }, ico('ajustes'), el('span', {}, gestiona() ? 'Ajustes' : 'Mi cuenta'))),
+    el('nav', { 'aria-label': 'Secciones' }, v.map(([k, t]) => el('button' + (SEC.includes(k) ? '.secun' : ''), { 'data-v': k, onclick: () => ir(k) }, ico(k), t, k === 'revisar' ? el('span.num.npend') : null)), el('button.mas', { id: 'bmas', onclick: masOpciones }, ico('mas'), 'Más', el('span.num.npend'))),
+    el('main', {}, el('div', { id: 'filtros' }), el('div', { id: 'vista' }))));
+  AL_ARMAR.forEach(f => f()); filtros(); ir(S.vista);
+}
+function ir(v) {
+  S.vista = v; S.ubicar = null; if (v !== 'hechos') S.soloSin = false;
+  document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('#filtros').hidden = ['inicio', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
+  const bm = $('#bmas'); if (bm) ['personas', 'datos', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
+  $('#vista').scrollTop = 0; pintar(true);
+}
+function pintar(entrar) {
+  document.querySelectorAll('.npend').forEach(n => { n.textContent = S.est.pendientes || ''; n.hidden = !S.est.pendientes; });
+  if (!['mapa', 'prevencion'].includes(S.vista) && MAPA) { MAPA.stop().remove(); MAPA = null; }
+  ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, revisar: verRevisar, ajustes: verAjustes })[S.vista](entrar);
+}
+async function refrescar(forzar) {
+  if (!S.u) return;
+  try {
+    const e = await api('estado'); if (!e.usuario) return arrancar();
+    const cambio = e.marca !== S.marca, antes = S.hechos.length, pend = S.est.pendientes !== e.pendientes; S.est = e; AL_ARMAR.forEach(f => f());
+    if (cambio || forzar) {
+      S.hechos = await api('hechos'); S.marca = e.marca;
+      if (!forzar && S.hechos.length > antes) avisar(S.hechos.length - antes === 1 ? 'Ingresó un parte nuevo.' : `Ingresaron ${S.hechos.length - antes} partes nuevos.`);
+    }
+    if ((cambio || forzar || pend) && !S.ubicar && (S.vista !== 'ajustes')) pintar(false);
+  } catch (e) { if (forzar) avisar(e.message); }
+}
+setInterval(() => { if (!document.hidden) refrescar(false); }, 60000);
+
+// ---------------------------------------------------------------- pantalla principal
+function verInicio() {
+  const hoy = new Date(), dias = n => { const a = iso(mas(hoy, 1 - n)), b = iso(hoy); return S.hechos.filter(h => h.fecha && h.fecha >= a && h.fecha <= b); };
+  const lim = new Date(+hoy - 864e5), d1 = S.hechos.filter(h => { if (!h.fecha) return false; const [H, M] = (h.hora || '12:00').split(':').map(Number), t = dia(h.fecha); t.setHours(H, M); return t >= lim && t <= hoy; });
+  const s7 = dias(7), a7 = S.hechos.filter(h => h.fecha && h.fecha >= iso(mas(hoy, -13)) && h.fecha <= iso(mas(hoy, -7))), m30 = dias(30), mes = S.hechos.filter(h => h.fecha && h.fecha.slice(0, 7) === iso(hoy).slice(0, 7)), del = mes.filter(h => !contrav(h));
+  const irA = (v, f) => { Object.assign(S.f, { q: '', tipo: '', cpr: '' }, f); filtros(); ir(v); }, frase = l => contar(l, h => h.tipo).slice(0, 4).map(([t, n]) => `${t} ${n}`).join(', ');
+  const cprs = S.u.rol === 'cpr' ? [S.u.cpr] : S.est.cprs, por = Object.fromEntries(cprs.map(c => [c, m30.filter(h => h.cpr === c).length])), mx = Math.max(1, ...Object.values(por));
+  const ult = S.hechos.filter(h => !contrav(h) && h.fecha && h.fecha <= iso(hoy)).slice(0, 5), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
+  const kpi = (t, n, d, f) => el('button.caja.kpi', { style: 'text-align:left', onclick: f }, el('span.sub', {}, t), el('strong', {}, String(n)), el('span.sub', {}, d));
+  $('#vista').replaceChildren(el('section.porta', {}, paisaje(),
+    el('div', {}, el('p.org', {}, 'Coordinación de Zona de Seguridad Rural Olavarría'), el('h1', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil'),
+      el('p.dia', {}, hoy.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())),
+      el('p.res', {}, !S.hechos.length ? 'Todavía no hay partes cargados' : d1.length ? `${d1.length} ${d1.length === 1 ? 'hecho' : 'hechos'} en las últimas 24 horas` : 'Sin hechos en las últimas 24 horas'),
+      el('p.det', {}, d1.length ? frase(d1) + '.' : s7.length ? `En los últimos 7 días: ${frase(s7)}.` : ''),
+      el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'))),
+    jurisdiccion(por, mx, c => irA('mapa', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }))),
+  el('div.pag', {}, el('div.kpis', {},
+    kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores`, () => irA('hechos', { per: '7' })), kpi(`Hechos en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, mes.length, `${del.length} delitos, ${mes.length - del.length} contravenciones`, () => irA('datos', { per: '30' })),
+    kpi('Delitos esclarecidos este año', S.hechos.filter(h => h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => irA('hechos', { per: 'anio', tipo: '*D' })),
+    gestiona() ? kpi('Para revisar', S.est.pendientes || 0, 'partes con datos dudosos', () => ir('revisar')) : kpi('Sin coordenadas', S.hechos.filter(h => h.lat === null).length, 'no aparecen en el mapa', () => irA('hechos', { per: 'todo' }))),
+  el('div.dos', {}, el('section', {}, el('h2.s', {}, 'Últimos delitos'), el('div.caja.lista', {}, ult.length ? ult.map(fila) : el('p.sub', { style: 'padding:16px;margin:0' }, 'Sin delitos cargados.'))),
+    el('section', {}, el('h2.s', {}, 'Actividad por CPR'), el('div.caja', { style: 'padding:6px 16px' }, el('table.cprs', {}, el('tr', {}, el('th', {}, 'CPR'), el('th.nn', {}, '7 días'), el('th.nn', {}, '30 días'), el('th.nn', {}, 'Último hecho')), cprs.map(c => { const u = S.hechos.find(h => h.cpr === c && h.fecha && h.fecha <= iso(hoy)); return el('tr', {}, el('td', {}, el('button', { onclick: () => irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }) }, c)), el('td.nn', {}, String(s7.filter(h => h.cpr === c).length)), el('td.nn', {}, String(por[c])), el('td.nn', {}, u ? hace(u.fecha) : 'Sin datos')); })))))));
+}
+// los partidos de la jurisdicción, más claros cuantos más hechos
+function jurisdiccion(por, mx, alTocar) {
+  const P = CARTO.partidos.filter(p => p[1]), k = Math.cos(37 * Math.PI / 180), pts = P.flatMap(p => p[2].flat()), x0 = Math.min(...pts.map(p => p[1])), x1 = Math.max(...pts.map(p => p[1])), y0 = Math.min(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[0]));
+  const H = 460, e = H / (y1 - y0), W = (x1 - x0) * k * e, X = b => ((b - x0) * k * e).toFixed(1), Y = a => ((y1 - a) * e).toFixed(1);
+  return el('figure', {}, svg('svg', { class: 'juris', viewBox: `-60 -4 ${(W + 120).toFixed(0)} ${H + 8}`, role: 'group', 'aria-label': 'Hechos por partido en los últimos 30 días' }, ...P.map(([n, , pol, c]) => {
+    const cpr = n === 'Benito Juárez' ? 'Juárez' : n, v = por[cpr], r = v / mx, t = v === undefined ? .06 : r < .5 ? .1 + .44 * r : .62 + .6 * (r - .5), f = () => { if (v !== undefined) alTocar(cpr); };
+    return svg('g', { class: t > .55 ? 'osc' : '', tabindex: 0, role: 'button', 'aria-label': `${n}: ${v || 0} hechos`, onclick: f, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } } },
+      svg('path', { style: `fill:color-mix(in srgb,var(--jur) ${Math.round(t * 100)}%,var(--marca))`, d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'n', x: X(c[1]), y: +Y(c[0]) + 4 }, v === undefined ? '' : String(v)), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 25 }, n));
+  })), el('figcaption', {}, 'Hechos por CPR en los últimos 30 días'));
+}
+
+// ---------------------------------------------------------------- filtros
+function rango() {
+  const h = new Date(), f = S.f;
+  if (f.per === 'todo') return ['', ''];
+  if (f.per === 'elegir') return [f.desde, f.hasta];
+  if (f.per === 'anio') return [h.getFullYear() + '-01-01', iso(h)];
+  return [iso(mas(h, 1 - Number(f.per))), iso(h)];
+}
+function filtrar(ini, fin) {
+  const q = plano(S.f.q).split(/\s+/).filter(Boolean);
+  return S.hechos.filter(h => {
+    if ((ini || fin) && !h.fecha) return false;
+    if (ini && h.fecha < ini || fin && h.fecha > fin) return false;
+    if (S.f.cpr && h.cpr !== S.f.cpr || S.f.tipo && (S.f.tipo === '*D' ? contrav(h) : S.f.tipo === '*C' ? !contrav(h) : h.tipo !== S.f.tipo)) return false;
+    if (q.length) {
+      h._t = h._t || plano([pu(h), h.cpr, h.tipo, h.extracto, h.lugar, h.localidad, h.partido, 'cuartel ' + h.cuartel, h.ipp, h.gente, h.sustraidos, h.secuestrados].join(' '));
+      if (!q.every(x => h._t.includes(x))) return false;
+    }
+    return true;
+  });
+}
+const actuales = () => filtrar(...rango());
+function filtros() {
+  const f = S.f, z = $('#filtros'), pon = k => e => { f[k] = e.target.value; if (k === 'per') { if (f.per === 'elegir' && !f.desde) { f.hasta = iso(new Date()); f.desde = iso(mas(new Date(), -30)); } filtros(); } pintar(false); };
+  const usados = S.est.tipos.map(t => t[0]).filter(t => S.hechos.some(h => h.tipo === t));
+  z.replaceChildren(
+    el('select', { 'aria-label': 'Período', onchange: pon('per') }, opciones([['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['365', '12 meses'], ['anio', 'Este año'], ['todo', 'Todo'], ['elegir', 'Elegir fechas']], f.per)),
+    ...(f.per === 'elegir' ? [el('input', { type: 'date', 'aria-label': 'Desde', value: f.desde, onchange: pon('desde') }), el('input', { type: 'date', 'aria-label': 'Hasta', value: f.hasta, onchange: pon('hasta') })] : []),
+    ...(S.u.rol === 'cpr' ? [] : [el('select', { 'aria-label': 'CPR', onchange: pon('cpr') }, opciones([['', 'CPR: todos'], ...S.est.cprs], f.cpr))]),
+    el('select', { 'aria-label': 'Tipo de hecho', onchange: pon('tipo') }, opciones([['', 'Tipo: todos'], ['*D', 'Solo delitos'], ['*C', 'Solo contravenciones'], ...usados], f.tipo)),
+    el('input', { type: 'search', placeholder: 'Buscar lugar, persona, DNI, IPP', 'aria-label': 'Buscar', value: f.q, oninput: e => { f.q = e.target.value; clearTimeout(filtros.t); filtros.t = setTimeout(() => pintar(false), 200); } }));
+}
+
+// ---------------------------------------------------------------- mapa
+let MAPA = null, CAPA = null, CENTRO = null;
+const SIGLA = t => (S.est.tipos.find(x => x[0] === t) || ['', 'OT'])[1];
+// Capas propias (partidos, rutas, ferrocarril, localidades): se ven aunque no haya internet
+function cartografia(solo) {
+  const C = window.CARTO, g = {}, clase = (l, c, w, extra) => L.polyline(l, { pane: 'carto', interactive: false, className: c, weight: w, ...extra });
+  MAPA.createPane('carto').style.zIndex = 250; MAPA.createPane('rotulos').style.zIndex = 260;
+  for (const p of ['carto', 'rotulos']) MAPA.getPane(p).style.pointerEvents = 'none';
+  const rot = (t, a, b, c) => L.marker([a, b], { pane: 'rotulos', interactive: false, keyboard: false, icon: L.divIcon({ className: 'rot ' + c, html: `<span>${t}</span>`, iconSize: [0, 0] }) });
+  g['Partidos'] = L.layerGroup(C.partidos.map(([n, z, pol]) => L.polygon(pol, { pane: 'carto', interactive: false, className: 'ptdo' + (z ? ' zona' : '') + (solo ? ' lleno' : ''), weight: z ? 2 : 1, fill: !!solo }))
+    .concat(C.partidos.map(([n, z, , c]) => rot(n, c[0], c[1], 'rp' + (z ? ' z' : '')))));
+  if (solo) {
+    g['Río Salado'] = L.layerGroup(C.rios.map(l => clase(l, 'rio', 2)));
+    g['Ferrocarril'] = L.layerGroup(C.trenes.map(l => clase(l, 'tren', 1.5, { dashArray: '6 4' })));
+    const orden = [...C.rutas].sort((a, b) => a[1] - b[1]);
+    g['Rutas'] = L.layerGroup(orden.map(([, t, l]) => clase(l, 'ruta0 r' + t, [2.5, 4, 5][t])).concat(orden.map(([, t, l]) => clase(l, 'ruta1 r' + t, [1.2, 2.4, 3.2][t])))
+      .concat(orden.filter(r => r[0] && r[2].length > 6).flatMap(([n, t, l]) => [.3, .7].map(k => { const p = l[Math.floor(l.length * k)]; return rot(n, p[0], p[1], 'rr r' + t); }))));
+    g['Localidades'] = L.layerGroup(C.localidades.map(([n, a, b, t]) => rot(n, a, b, 'rl l' + t)));
+  }
+  Object.values(g).forEach(x => x.addTo(MAPA));
+  const zoom = () => { $('#mapa').dataset.z = MAPA.getZoom() < 8 ? 'lejos' : MAPA.getZoom() < 10 ? 'medio' : 'cerca'; };
+  MAPA.on('zoomend', zoom); MAPA.whenReady(zoom);
+  return g;
+}
+function ponerFondo() {
+  const cred = '© <a href="https://www.ign.gob.ar" target="_blank" rel="noopener">IGN</a>, Natural Earth, GeoNames';
+  if (window.SIN_TESELAS) { MAPA.attributionControl.addAttribution(cred); L.control.layers(null, cartografia(true), { position: 'topleft' }).addTo(MAPA); return; }
+  const capa = (u, a, z = 18) => L.tileLayer(u, { maxZoom: 18, maxNativeZoom: z, attribution: a }), ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const bases = {
+    'Cartográfico IGN': capa('https://wms.ign.gob.ar/geoserver/gwc/service/tms/1.0.0/capabaseargenmap@EPSG%3A3857@png/{z}/{x}/{-y}.png', '© IGN, OpenStreetMap'),
+    'Calles y caminos': capa('https://tile.openstreetmap.org/{z}/{x}/{y}.png', '© OpenStreetMap'),
+    'Topográfico': capa(ESRI + 'World_Topo_Map/MapServer/tile/{z}/{y}/{x}', '© Esri y colaboradores'),
+    'Satélite': capa(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', '© Esri, Maxar'),
+    'Esquema sin internet': L.layerGroup([], { attribution: cred })
+  };
+  let esquema = null; const extra = cartografia(false), ctl = L.control.layers(bases, extra, { position: 'topleft' }).addTo(MAPA);
+  const alCambiar = n => { S.base = n; const e = n === 'Esquema sin internet'; if (e !== !!esquema) { verMapaEsquema(e); } };
+  const verMapaEsquema = e => { Object.values(esquema || extra).forEach(x => { MAPA.removeLayer(x); ctl.removeLayer(x); }); const g = cartografia(e); if (e) esquema = g; else { esquema = null; Object.assign(extra, g); } Object.entries(g).forEach(([k, x]) => ctl.addOverlay(x, k)); };
+  // si un servicio de mapas no responde, pasa al siguiente en vez de dejar el mapa vacío
+  const orden = Object.keys(bases);
+  orden.slice(0, -1).forEach((n, i) => { let bien = 0, mal = 0; bases[n].on('tileload', () => { bien++; }).on('tileerror', () => { if (!bien && ++mal === 4 && MAPA && MAPA.hasLayer(bases[n])) { const sig = i < 2 ? orden[i + 1] : orden[4]; MAPA.removeLayer(bases[n]); bases[sig].addTo(MAPA); alCambiar(sig); if (sig === orden[4]) avisar('Los mapas de internet no responden. Se muestra el esquema propio.'); } }); });
+  MAPA.on('baselayerchange', e => alCambiar(e.name));
+  const ini = bases[S.base] ? S.base : orden[0]; bases[ini].addTo(MAPA); if (ini === orden[4]) alCambiar(ini);
+}
+function verMapa(entrar) {
+  const hs = actuales(), con = hs.filter(h => h.lat !== null && h.lon !== null), sin = hs.length - con.length;
+  if (!MAPA || entrar) {
+    if (MAPA) MAPA.stop().remove();
+    $('#vista').replaceChildren(el('div', { id: 'mapa' }), el('div', { id: 'encima' }));
+    MAPA = L.map('mapa', { zoomControl: false, maxZoom: 18, zoomSnap: window.SIN_TESELAS ? .25 : 1 });
+    L.control.zoom({ position: 'topleft', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(MAPA);
+    ponerFondo();
+    L.control.scale({ imperial: false, position: 'bottomright' }).addTo(MAPA);
+    if (CENTRO) MAPA.setView(...CENTRO);
+    else if (con.length) MAPA.fitBounds(con.map(h => [h.lat, h.lon]), { paddingTopLeft: [50, 60], paddingBottomRight: [30, 110], maxZoom: 12 });
+    else MAPA.setView([-37.05, -59.4], 8);
+    MAPA.on('zoomend', () => { if (S.capa === 'calor' && !S.ubicar) verMapa(); });
+    MAPA.on('moveend', () => { CENTRO = [MAPA.getCenter(), MAPA.getZoom()]; });
+    CAPA = null;
+  }
+  if (CAPA) { MAPA.removeLayer(CAPA); CAPA = null; }
+  if (S.ubicar) return modoUbicar();
+  if (S.foco) { if (S.marcaFoco) MAPA.removeLayer(S.marcaFoco); S.marcaFoco = L.marker(S.foco.p, { zIndexOffset: 2000, title: S.foco.txt, icon: L.divIcon({ className: '', html: '<div class="foco"></div>', iconSize: [30, 30] }) }).bindTooltip(S.foco.txt, { permanent: true, direction: 'top', offset: [0, -16] }).addTo(MAPA); }
+  let nota = null;
+  if (S.capa === 'campos') {
+    CAPA = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 36, iconCreateFunction: g => L.divIcon({ className: '', html: `<div class="grupo" style="width:36px;height:36px">${g.getChildCount()}</div>`, iconSize: [36, 36] }) }); const capa = CAPA; nota = el('div', {}, 'Cargando campos...');
+    traerPersonas().then(P => { if (CAPA !== capa) return; const l = P.v.filter(x => x.p); l.forEach(x => capa.addLayer(L.marker(x.p, { title: x.campo || x.nombre, icon: L.divIcon({ className: '', html: '<div class="campo-m"></div>', iconSize: [24, 24] }) }).on('click', () => persona(x)))); nota.textContent = `${l.length} campos de víctimas y denunciantes`; }).catch(e => avisar(e.message)); MAPA.addLayer(CAPA);
+  } else if (S.capa === 'calor') {
+    // la escala se ajusta al lugar más cargado según el zoom, para que las zonas no se fundan de lejos
+    const c = {}, z = MAPA.getZoom(); con.forEach(h => { const p = MAPA.project([h.lat, h.lon], z); for (const d of [0, .5]) { const k = d + '|' + Math.floor(p.x / 44 + d) + '|' + Math.floor(p.y / 44 + d); c[k] = (c[k] || 0) + 1; } });
+    const max = Math.max(1.5, ...Object.values(c));
+    CAPA = L.heatLayer(con.map(h => [h.lat, h.lon, 1]), { radius: 26, blur: 22, maxZoom: 1, max: max * .9, minOpacity: .18, gradient: { .15: '#fdd9a8', .4: '#f59a4a', .7: '#d4501c', 1: '#7a1808' } }).addTo(MAPA);
+  } else {
+    CAPA = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 44, iconCreateFunction: g => { const n = g.getChildCount(), t = n < 10 ? 34 : n < 50 ? 42 : 50; return L.divIcon({ className: '', html: `<div class="grupo" style="width:${t}px;height:${t}px">${n}</div>`, iconSize: [t, t] }); } });
+    con.forEach(h => CAPA.addLayer(L.marker([h.lat, h.lon], { title: h.tipo, alt: h.tipo, icon: L.divIcon({ className: '', html: `<div class="marca" style="width:30px;height:30px">${SIGLA(h.tipo)}</div>`, iconSize: [30, 30] }) })
+      .bindPopup(() => el('div', {}, el('b', {}, h.tipo), el('div', {}, `${fch(h.fecha)} ${h.hora || ''}`), el('div', {}, `CPR ${h.cpr || '?'}, ${pu(h)}`), h.lugar ? el('div', {}, h.lugar) : null, el('p', { style: 'margin:10px 0 0' }, el('button.btn.p', { onclick: () => ficha(h.id) }, 'Ver parte'))))));
+    MAPA.addLayer(CAPA);
+  }
+  $('#encima').replaceChildren(
+    el('div.capas', { role: 'group', 'aria-label': 'Forma de ver' }, [['puntos', 'Hechos'], ['calor', 'Calor'], ['campos', 'Campos']].map(([k, t]) => el('button', { 'aria-pressed': String(S.capa === k), onclick: () => { S.capa = k; verMapa(); } }, t))),
+    el('div.pie', {}, S.capa === 'calor' ? [el('div.rampa'), el('div.sub', {}, 'Menos hechos → más hechos')] : null,
+      nota || el('div', {}, `${con.length} ${con.length === 1 ? 'hecho' : 'hechos'} en el mapa`),
+      sin && !nota ? el('div', {}, `${sin} sin coordenadas. `, el('button', { onclick: () => { S.soloSin = true; ir('hechos'); } }, 'Ver cuáles')) : null));
+}
+function modoUbicar() {
+  const u = S.ubicar;
+  $('#encima').replaceChildren(el('div.mira'), el('div.ubicar', {}, el('span', {}, `Mover el mapa hasta el ${u.guardar ? 'campo' : 'lugar del hecho'} (${u.txt}).`),
+    el('button.btn', { onclick: () => { S.ubicar = null; pintar(true); u.volver ? u.volver() : ficha(u.id); } }, 'Cancelar'),
+    el('button.btn.p', { onclick: intentar(async () => { const c = MAPA.getCenter(); if (u.guardar) { S.ubicar = null; pintar(true); await u.guardar(+c.lat.toFixed(6), +c.lng.toFixed(6)); avisar('Ubicación guardada.'); return; } await api('hechos/' + u.id, 'PUT', { lat: +c.lat.toFixed(6), lon: +c.lng.toFixed(6) }); S.ubicar = null; avisar('Ubicación guardada.'); await refrescar(true); ficha(u.id); }) }, 'Guardar acá')));
+}
+
+async function guardarArchivo(b, nombre) { const a = el('a', { href: URL.createObjectURL(b), download: nombre }); document.body.append(a); a.click(); a.remove(); }
+
+// ---------------------------------------------------------------- lista
+function fila(h) {
+  return el('button.fila', { onclick: () => ficha(h.id) },
+    el('span.f', {}, fch(h.fecha), ' ', h.hora || ''),
+    el('span', {}, el('b', {}, h.tipo), el('span', {}, [h.lugar, h.partido || h.localidad, h.cuartel && 'cuartel ' + h.cuartel].filter(Boolean).join(', ') || h.extracto), el('span.sub', { style: 'display:block' }, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`)),
+    h.estado === 'revisar' && gestiona() ? el('span.et.rev', {}, 'Revisar') : el('span'));
+}
+function verHechos() {
+  let hs = actuales(); const n = hs.length;
+  if (S.soloSin) hs = hs.filter(h => h.lat === null);
+  const lim = S.lim || 200;
+  $('#vista').replaceChildren(el('div.linea', { style: 'padding:12px 18px;border-bottom:1px solid var(--linea)' },
+    el('b', { style: 'flex:1' }, S.soloSin ? `${hs.length} sin coordenadas` : `${n} ${n === 1 ? 'hecho' : 'hechos'}`),
+    S.soloSin ? el('button.btn', { onclick: () => { S.soloSin = false; pintar(); } }, 'Ver todos') : null,
+    el('button.btn', { disabled: !hs.length, onclick: intentar(async () => { const b = await api('exportar', 'POST', { ids: hs.map(h => h.id) }); await guardarArchivo(b, `hechos-${iso(new Date())}.csv`); }) }, 'Bajar para Excel'),
+    gestiona() ? el('button.btn', { onclick: () => editar(null) }, 'Alta manual') : null),
+  hs.length ? el('div', {}, hs.slice(0, lim).map(fila)) : el('div.vacio', {}, S.hechos.length ? 'No hay hechos con estos filtros.' : 'Todavía no hay partes cargados.'),
+  hs.length > lim ? el('div.vacio', {}, el('button.btn', { onclick: () => { S.lim = lim + 200; pintar(); } }, 'Ver más')) : null);
+}
+
+// ---------------------------------------------------------------- estadísticas
+const contar = (l, f) => { const m = new Map(); l.forEach(x => { const k = f(x); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
+function barras(tit, datos, total, alTocar) {
+  const max = Math.max(1, ...datos.map(d => d[1]));
+  return el('section.caja', {}, el('h2', {}, tit), datos.length ? datos.map(([k, n]) => el(alTocar ? 'button.barra' : 'div.barra', { title: `${k}: ${n} (${Math.round(100 * n / total)} %)`, onclick: alTocar ? () => alTocar(k) : null },
+    el('span', {}, k), el('span.p', {}, el('i', { style: `width:${n / max * 80}%` }), String(n)))) : el('p.sub', {}, 'Sin datos.'));
+}
+function serie(hs, ini, fin) {
+  const fs = hs.map(h => h.fecha).filter(Boolean).sort(); if (!fs.length) return [];
+  const a = dia(ini || fs[0]), b = dia(fin || fs[fs.length - 1]), dias = Math.round((b - a) / 864e5) + 1, r = [];
+  if (dias <= 31) for (let d = a; d <= b; d = mas(d, 1)) r.push([iso(d), iso(d), String(d.getDate())]);
+  else if (dias <= 120) for (let d = a; d <= b; d = mas(d, 7)) r.push([iso(d), iso(mas(d, 6)), `${d.getDate()}/${d.getMonth() + 1}`]);
+  else if (dias <= 366 * 3) for (let d = new Date(a.getFullYear(), a.getMonth(), 1); d <= b; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) r.push([iso(d), iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)), MES[d.getMonth()] + (d.getMonth() === 0 ? ' ' + String(d.getFullYear()).slice(2) : '')]);
+  else for (let y = a.getFullYear(); y <= b.getFullYear(); y++) r.push([y + '-01-01', y + '-12-31', String(y)]);
+  r.unidad = dias <= 31 ? 'día' : dias <= 120 ? 'semana' : dias <= 1098 ? 'mes' : 'año';
+  return Object.assign(r.map(([i, f, t]) => [t, fs.filter(x => x >= i && x <= f).length, i]), { unidad: r.unidad });
+}
+function verDatos() {
+  const [ini, fin] = rango(), hs = actuales(), n = hs.length, v = $('#vista');
+  if (!n) { v.replaceChildren(el('div.vacio', {}, 'No hay hechos con estos filtros.')); return; }
+  let dif = 'en todo el registro';
+  if (ini && fin) {
+    const d = Math.round((dia(fin) - dia(ini)) / 864e5) + 1, a0 = iso(mas(dia(ini), -d)), a1 = iso(mas(dia(ini), -1)), ant = filtrar(a0, a1).length;
+    const cubre = S.hechos.some(h => h.fecha && h.fecha <= a0);
+    dif = cubre ? `${ant} en el período anterior` : 'sin período anterior completo para comparar';
+  }
+  const del = hs.filter(h => !contrav(h)), imp = del.filter(h => h.imputados).length, escl = del.filter(h => h.esclarecido).length, ds = serie(hs, ini, fin), mx = Math.max(1, ...ds.map(d => d[1])), salto = Math.ceil(ds.length / (innerWidth < 760 ? 7 : 14));
+  const mt = Array.from({ length: 7 }, () => Array(8).fill(0)); let ch = 0;
+  hs.forEach(h => { if (h.fecha && h.hora) { ch++; mt[(dia(h.fecha).getDay() + 6) % 7][Math.floor(+h.hora.slice(0, 2) / 3)]++; } });
+  const mm = Math.max(1, ...mt.flat()), tono = x => x ? 1 + Math.min(4, Math.floor(x / mm * 4.99)) : 0;
+  const zonas = contar(hs, h => (h.partido || h.localidad) && h.cuartel ? `${h.partido || h.localidad}, cuartel ${h.cuartel}` : '').slice(0, 10);
+  const lista = l => (l.length > 12 ? [...l.slice(0, 11), ['Los demás', l.slice(11).reduce((a, b) => a + b[1], 0)]] : l);
+  const tocar = k => x => { if (x === 'Los demás' || x === 'Sin identificar') return; S.f[k] = S.f[k] === x ? '' : x; filtros(); pintar(); };
+  v.replaceChildren(el('div.pag', {},
+    el('div.kpis', {}, [['Hechos', n, dif], ['Delitos y averiguaciones', del.length, `${imp} con imputado, ${escl} esclarecidos`], ['Contravenciones', n - del.length, 'SENASA, tránsito, Ley 8031 y otras'], ['Sin coordenadas', hs.filter(h => h.lat === null).length, 'no aparecen en el mapa']]
+      .map(([a, b, c]) => el('div.caja.kpi', {}, el('span.sub', {}, a), el('strong', {}, String(b)), el('span.sub', {}, c)))),
+    el('section.caja', { style: 'margin-bottom:14px' }, el('h2', {}, `Hechos por ${ds.unidad}`),
+      el('div.cols', {}, ds.map(([t, c, i]) => el('div', { title: `${ds.unidad === 'mes' ? t + ' ' + i.slice(0, 4) : fch(i)}: ${c}` }, ds.length <= 16 && c ? String(c) : ds.length > 16 && c === mx ? String(c) : null, el('i', { style: `height:${c / mx * 85}%` })))),
+      el('div.colx', {}, ds.map(([t], i) => el('span', {}, i % salto ? '' : t)))),
+    el('div.dos', {},
+      barras('Tipo de hecho', lista(contar(hs, h => h.tipo)), n, tocar('tipo')),
+      S.u.rol === 'cpr' ? null : barras('CPR', contar(hs, h => h.cpr || 'Sin identificar'), n, tocar('cpr')),
+      el('section.caja', {}, el('h2', {}, 'Día y franja horaria'), el('div.matriz', {}, el('span'), [0, 3, 6, 9, 12, 15, 18, 21].map(x => el('span.t', {}, `${x}-${x + 3}`)),
+        mt.map((f, i) => [el('span.t', {}, DIAS[i]), f.map((x, j) => { const t = tono(x); return el('span', { title: `${DIAS[i]} de ${j * 3} a ${j * 3 + 3} hs: ${x}`, style: `background:var(--m${t});color:${t > 3 ? 'var(--sup)' : 'var(--tinta)'}` }, x ? String(x) : ''); })])),
+        el('p.sub', { style: 'margin:10px 0 0' }, `Sobre ${ch} hechos con hora informada.`)),
+      barras('Cuarteles con más hechos', zonas, n, null))));
+}
+
+// ---------------------------------------------------------------- revisar
+async function verRevisar() {
+  const v = $('#vista'), rev = S.hechos.filter(h => h.estado === 'revisar');
+  let ms; try { ms = await api('correos'); } catch (e) { return avisar(e.message); }
+  if (S.vista !== 'revisar') return;
+  const pend = ms.filter(m => m.pendiente), l = S.est.lectura, RES = { nuevo: 'Cargado', actualizado: 'Actualizado', repetido: 'Repetido', no_es_parte: 'No es un parte', sin_leer: 'No se pudo leer' };
+  v.replaceChildren(el('div.pag', {},
+    el('section.caja.seccion', {}, el('div.linea', {}, el('div', { style: 'flex:1;min-width:200px' }, el('b', {}, 'Casilla de Gmail'), el('div.sub', {}, !S.est.correo_listo ? `Todavía no está configurada (Ajustes${window.MOVIL ? ' en la PC' : ''}).` : !l ? 'Todavía no se leyó.' : l.ok ? `Última lectura: ${fch(l.cuando.slice(0, 10))} ${l.cuando.slice(11, 16)}` : null, l && !l.ok ? el('span.err', {}, l.error) : null)),
+      window.MOVIL ? null : el('button.btn.p', { disabled: !S.est.correo_listo, onclick: intentar(async () => { avisar('Leyendo la casilla...'); const r = await api('correo/leer', 'POST', {}); avisar(`${r.nuevo} partes nuevos, ${r.actualizado} actualizados, ${r.pendiente} para cargar a mano.`, 8000); await refrescar(true); }) }, 'Leer ahora'))),
+    pend.length ? el('section.seccion', {}, el('h2', { style: 'font-size:17px;margin-bottom:8px' }, 'Mails que no se pudieron cargar'), pend.map(m => el('div.caja', { style: 'margin-bottom:8px' }, el('b', {}, m.archivo), el('div', {}, m.detalle), el('div.sub', {}, `${m.fecha}, ${m.de}, ${m.asunto}`),
+      el('div.linea', { style: 'margin-top:10px' }, m.url ? el('a.btn', { href: m.url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir mail') : m.tiene ? el('a.btn', { href: `/api/correos/${m.id}/archivo` }, 'Abrir archivo') : null, el('button.btn', { onclick: () => editar(null) }, 'Alta manual'), el('button.btn', { onclick: intentar(async () => { await api(`correos/${m.id}/resolver`, 'POST', {}); await refrescar(true); pintar(); }) }, 'Ya está resuelto'))))) : null,
+    el('h2', { style: 'font-size:17px;margin-bottom:8px' }, 'Partes para revisar'),
+    rev.length ? el('div.caja', { style: 'padding:0;overflow:hidden' }, rev.map(h => { const f = fila(h); f.children[1].append(el('span', { style: 'display:block;color:var(--calido);font-size:13px;margin-top:4px' }, h.avisos.join('. '))); return f; })) : el('div.vacio', {}, 'No hay partes pendientes de revisión.'),
+    ms.length ? el('details', { style: 'margin-top:20px' }, el('summary', { style: 'min-height:42px;font-weight:600' }, 'Últimos mails leídos'), el('div.ancha', {}, el('table', {}, el('tr', {}, ['Fecha', 'Remitente', 'Archivo', 'Resultado'].map(t => el('th', {}, t))), ms.map(m => el('tr', {}, el('td', {}, m.fecha), el('td', {}, m.de), el('td', {}, m.archivo), el('td', {}, RES[m.resultado] || m.resultado)))))) : null));
+}
+
+// ---------------------------------------------------------------- ficha
+function ventana(titulo, sub, cuerpo, pie) {
+  let d = $('dialog');
+  if (!d) { d = el('dialog', { onclose: () => d.remove() }); document.body.append(d); }
+  d.replaceChildren(el('div.dc', {}, el('div.dt', {}, el('div', {}, el('h2', {}, titulo), sub ? el('div.sub', {}, sub) : null), el('button.btn', { onclick: () => d.close() }, 'Cerrar')), el('div.db', {}, cuerpo), pie ? el('div.dp', {}, pie) : null));
+  if (!d.open) d.showModal();
+  return d;
+}
+async function ficha(id) {
+  let h; try { h = await api('hechos/' + id); } catch (e) { return avisar(e.message); }
+  const dato = l => el('dl', {}, l.filter(x => x[1]).map(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]));
+  const tiene = h.lat !== null, coord = tiene ? `${h.lat}, ${h.lon}` : '';
+  const guardar = d => intentar(async () => { await api('hechos/' + id, 'PUT', d); await refrescar(true); ficha(id); });
+  const ubicar = () => { $('dialog').close(); S.vista = 'mapa'; if (tiene) CENTRO = [[h.lat, h.lon], 13]; ir('mapa'); S.ubicar = { id, txt: [h.lugar, h.partido].filter(Boolean).join(', ') || pu(h) }; verMapa(); };
+  ventana(h.tipo, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`, [
+    h.avisos.length && gestiona() ? el('div.ojo', {}, el('b', {}, 'Para revisar'), el('ul', {}, h.avisos.map(a => el('li', {}, a)))) : null,
+    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto], ['Calificación', h.calificacion !== h.extracto && h.calificacion], ['Modalidad', h.modalidad], ['Lugar', h.lugar], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
+      ['Coordenadas', tiene && el('span', {}, coord, ' ', el('a', { href: `https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lon}`, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, 'Abrir en Google Maps'))], ['Jurisdicción', h.jurisdiccion]]),
+    h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, p.nombre || 'Sin nombre'), ' ', el('span.et', {}, p.rol), +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, [p.dni && 'DNI ' + p.dni, p.edad && p.edad + ' años', p.telefono && 'Tel. ' + p.telefono, p.nacionalidad, p.ocupacion].filter(Boolean).join(', ')), el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
+    h.sustraidos ? [el('h3', {}, 'Elementos sustraídos'), el('div.rel', {}, h.sustraidos)] : null,
+    h.secuestrados ? [el('h3', {}, 'Elementos secuestrados'), el('div.rel', {}, h.secuestrados)] : null,
+    h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, h.sintesis)] : null,
+    [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal], ['Confeccionó', h.confeccion], ['Firma', h.firma]]),
+    h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${a.hash}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null
+  ], gestiona() ? [
+    h.estado === 'revisar' ? el('button.btn.p', { onclick: guardar({ confirmar: true }) }, 'Dar por revisado') : null,
+    el('button.btn', { onclick: () => editar(h) }, 'Corregir'), el('button.btn', { onclick: ubicar }, tiene ? 'Mover en el mapa' : 'Ubicar en el mapa'),
+    jefe() ? el('button.btn.peligro', { onclick: intentar(async e => { const b = e.currentTarget; if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = 'Tocar otra vez: se borra para siempre'; return; } await api('hechos/' + id, 'DELETE'); $('dialog').close(); avisar('Hecho borrado.'); await refrescar(true); }) }, 'Borrar') : null] : null);
+}
+function editar(h) {
+  const n = !h; h = h || { personas: [], fecha: iso(new Date()), zona: 'Rural' };
+  const i = (k, t, o = {}) => el('label.c' + (o.a ? '.a' : ''), {}, t, o.l ? el('select', { name: k }, opciones(o.l, h[k])) : o.t ? el('textarea', { name: k, rows: o.t, value: h[k] ?? '' }) : el('input', { name: k, type: o.tipo || 'text', inputmode: o.im, value: h[k] ?? '' }));
+  const pers = el('div.a'), RP = ['Imputado', 'Víctima', 'Denunciante', 'Testigo', 'Otro'];
+  const persona = (p = { rol: 'Imputado' }) => { const c = el('div.per', {}, el('div.form', {}, [['rol', 'Carácter'], ['nombre', 'Apellido y nombre'], ['dni', 'DNI'], ['edad', 'Edad'], ['telefono', 'Teléfono'], ['domicilio', 'Domicilio'], ['localidad', 'Localidad'], ['nacionalidad', 'Nacionalidad'], ['ocupacion', 'Ocupación']].map(([k, t]) => el('label.c', {}, t, k === 'rol' ? el('select', { 'data-p': k }, opciones(RP, p[k])) : el('input', { 'data-p': k, value: p[k] || '' })))), el('button.btn.peligro', { type: 'button', style: 'margin-top:10px', onclick: () => c.remove() }, 'Quitar persona')); c._p = p; pers.append(c); };
+  h.personas.forEach(p => persona(p));
+  const f = el('form.form', { id: 'fe', onsubmit: intentar(async () => {
+    const d = Object.fromEntries(new FormData(f)); d.personas = [...pers.children].map(c => ({ ...c._p, ...Object.fromEntries([...c.querySelectorAll('[data-p]')].map(x => [x.dataset.p, x.value])) }));
+    if (!n) d.confirmar = true;
+    const r = await api(n ? 'hechos' : 'hechos/' + h.id, n ? 'POST' : 'PUT', d); avisar('Guardado.'); await refrescar(true); ficha(n ? r.id : h.id);
+  }) },
+  i('cpr', 'CPR', { l: [['', 'Elegir'], ...S.est.cprs] }), i('tipo', 'Tipo de hecho', { l: [['', 'Elegir'], ...S.est.tipos.map(t => t[0])] }),
+  i('nro', 'Número de parte', { im: 'numeric' }), i('anio', 'Año', { im: 'numeric' }), i('fecha', 'Fecha del hecho', { tipo: 'date' }), i('hora', 'Hora', { tipo: 'time' }),
+  i('extracto', 'Extracto', { a: 1 }), i('calificacion', 'Calificación', { a: 1 }), i('modalidad', 'Modalidad', { a: 1 }), i('lugar', 'Lugar', { a: 1 }), i('localidad', 'Localidad'), i('partido', 'Partido'), i('cuartel', 'Cuartel'), i('zona', 'Zona', { l: [['', 'Sin dato'], 'Rural', 'Suburbana', 'Urbana'] }), i('esclarecido', 'Esclarecido', { l: [['', 'No'], 'Sí'] }),
+  i('lat', 'Latitud (ej. -37.4721)'), i('lon', 'Longitud (ej. -58.8337)'), i('ipp', 'IPP'), i('fiscalia', 'Fiscalía'), i('juzgado', 'Juzgado', { a: 1 }), i('sustraidos', 'Elementos sustraídos', { a: 1, t: 2 }), i('secuestrados', 'Elementos secuestrados', { a: 1, t: 2 }), i('sintesis', 'Síntesis', { a: 1, t: 8 }),
+  el('h3.a', {}, 'Personas'), pers, el('button.btn.a', { type: 'button', onclick: () => persona() }, 'Agregar persona'));
+  ventana(n ? 'Alta manual' : 'Corregir parte', n ? 'Para partes que no llegaron en Word' : `CPR ${h.cpr || '?'}, ${pu(h)}`, f, [el('button.btn.p', { form: 'fe' }, n ? 'Guardar' : 'Guardar y dar por revisado'), n ? null : el('button.btn', { onclick: () => ficha(h.id) }, 'Volver')]);
+}
+function cargar() {
+  const sal = el('div', { style: 'margin-top:14px' }), RES = { nuevo: 'Cargado', actualizado: 'Actualizado', repetido: 'Ya estaba', no_es_parte: 'No parece un parte', sin_leer: 'No se pudo leer', enviado: 'Mandado a la PC' };
+  const inp = el('input', { type: 'file', multiple: true, accept: '.doc,.docx,.rtf', style: 'padding:10px', onchange: async () => {
+    if (!inp.files.length) return; const d = new FormData(); [...inp.files].forEach(a => d.append('archivos', a)); sal.textContent = 'Leyendo...'; inp.disabled = true;
+    try { const r = await api('subir', 'POST', d); sal.replaceChildren(...r.map(x => el('div.per', {}, el('b', {}, RES[x.resultado]), ' ', x.archivo, x.detalle ? el('div.sub', {}, x.detalle) : null, x.id ? el('p', { style: 'margin:8px 0 0' }, el('button.btn', { onclick: () => ficha(x.id) }, 'Ver parte')) : null))); await refrescar(true); } catch (e) { sal.textContent = e.message; }
+    inp.disabled = false; inp.value = '';
+  } });
+  ventana('Cargar parte', 'Se pueden elegir varios archivos de Word a la vez', [inp, sal]);
+}
+
+// ---------------------------------------------------------------- ajustes
+async function verAjustes() {
+  const v = $('#vista'), sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h);
+  const cuenta = sec('Mi cuenta', el('p', {}, `${S.u.nombre} (${S.u.usuario})`), el('form', { onsubmit: intentar(async e => { const f = e.target; await api('clave', 'POST', Object.fromEntries(new FormData(f))); f.reset(); avisar('Contraseña cambiada.'); }) },
+    el('label.c', {}, 'Contraseña actual', el('input', { type: 'password', name: 'actual', required: true, autocomplete: 'current-password' })), el('label.c', {}, 'Contraseña nueva', el('input', { type: 'password', name: 'nueva', required: true, minlength: 8, autocomplete: 'new-password' })),
+    el('div.linea', {}, el('button.btn.p', {}, 'Cambiar contraseña'), el('button.btn', { type: 'button', onclick: intentar(async () => { await api('salir', 'POST', {}); S.u = null; S.hechos = []; S.vista = 'inicio'; CENTRO = null; if (MAPA) { MAPA.remove(); MAPA = null; } arrancar(); }) }, 'Cerrar sesión'))));
+  if (!jefe()) { v.replaceChildren(el('div.pag', { style: 'max-width:640px' }, apariencia(), cuenta)); return; }
+  let c; try { c = await api('config'); } catch (e) { return avisar(e.message); }
+  if (S.vista !== 'ajustes') return;
+  const m = c.correo, filas = el('div', { style: 'display:grid;gap:8px' }), rem = (d = '', p = S.est.cprs[0]) => { const l = el('div.linea', {}, el('input', { type: 'email', placeholder: 'direccion@mail', 'aria-label': 'Dirección', value: d }), el('select', { 'aria-label': 'CPR' }, opciones(S.est.cprs, p)), el('button.btn', { type: 'button', onclick: () => l.remove() }, 'Quitar')); filas.append(l); };
+  Object.entries(c.remitentes).forEach(([a, b]) => rem(a, b)); if (!filas.children.length) S.est.cprs.forEach(p => rem('', p));
+  const ROL = [['coordinacion', 'Sub coordinación (todo)'], ['turno', 'Jefe de turno (ver y corregir)'], ['cpr', 'CPR (solo lo suyo)']];
+  const usuario = (u = { rol: 'turno', activo: 1 }) => ventana(u.id ? 'Usuario' : 'Usuario nuevo', null, (() => {
+    const cp = el('label.c', { hidden: u.rol !== 'cpr' }, 'CPR', el('select', { name: 'cpr' }, opciones(S.est.cprs, u.cpr)));
+    const f = el('form', { id: 'fu', style: 'display:grid;gap:12px', onsubmit: intentar(async () => { const d = Object.fromEntries(new FormData(f)); d.activo = !!d.activo; if (u.id) d.id = u.id; await api('usuarios', 'POST', d); $('dialog').close(); avisar('Usuario guardado.'); verAjustes(); }) },
+      el('label.c', {}, 'Nombre', el('input', { name: 'nombre', value: u.nombre || '' })), el('label.c', {}, 'Usuario', el('input', { name: 'usuario', required: true, autocapitalize: 'none', value: u.usuario || '' })),
+      el('label.c', {}, 'Permiso', el('select', { name: 'rol', onchange: e => { cp.hidden = e.target.value !== 'cpr'; } }, opciones(ROL, u.rol))), cp,
+      el('label.c', {}, u.id ? 'Contraseña nueva (vacío: no cambia)' : 'Contraseña inicial', el('input', { name: 'clave', type: 'password', minlength: 8, autocomplete: 'new-password' })),
+      el('label.k', {}, el('input', { type: 'checkbox', name: 'activo', checked: !!u.activo }), 'Puede ingresar'));
+    return f;
+  })(), el('button.btn.p', { form: 'fu' }, 'Guardar'));
+  v.replaceChildren(el('div.pag', { style: 'max-width:820px' }, apariencia(),
+    sec('Casilla de Gmail', el('p.sub', {}, 'Usar una contraseña de aplicación de Google, no la contraseña común. La app solo lee: no marca, mueve ni borra mails.', c.cifrado ? '' : ' En este sistema la contraseña queda guardada sin cifrar.'), el('form', { onsubmit: intentar(async e => { const d = Object.fromEntries(new FormData(e.target)); d.activo = !!d.activo; await api('config/correo', 'PUT', d); avisar('Conexión probada y guardada.'); await refrescar(true); verAjustes(); }) },
+      el('div.form', {}, el('label.c', {}, 'Dirección', el('input', { type: 'email', name: 'usuario', required: true, value: m.usuario })), el('label.c', {}, 'Contraseña de aplicación', el('input', { type: 'password', name: 'clave', autocomplete: 'off', placeholder: m.tiene_clave ? 'Ya guardada' : '16 letras' })),
+        el('label.c', {}, 'Carpeta o etiqueta', el('input', { name: 'carpeta', value: m.carpeta })), el('label.c', {}, 'Leer mails desde', el('input', { type: 'date', name: 'desde', required: true, value: m.desde })), el('label.c', {}, 'Leer cada (minutos)', el('input', { type: 'number', name: 'minutos', min: 1, max: 120, value: m.minutos }))),
+      el('label.k', {}, el('input', { type: 'checkbox', name: 'activo', checked: m.activo || !m.tiene_clave }), 'Leer automáticamente'), el('div', {}, el('button.btn.p', {}, 'Probar y guardar')))),
+    sec('Direcciones de los CPR', el('p.sub', {}, 'Los partes de otras direcciones también se cargan, pero quedan marcados para revisar. Sin direcciones cargadas, el CPR se reconoce por el remitente y el texto del parte.'), filas, el('div.linea', { style: 'margin-top:12px' }, el('button.btn', { onclick: () => rem() }, 'Agregar dirección'), el('button.btn.p', { onclick: intentar(async () => { const r = {}; [...filas.children].forEach(l => { const a = l.children[0].value.trim(); if (a) r[a] = l.children[1].value; }); await api('config/remitentes', 'PUT', r); avisar('Direcciones guardadas.'); }) }, 'Guardar'))),
+    sec('Usuarios', c.usuarios.map(u => el('button.fila', { style: 'padding:12px 4px;grid-template-columns:1fr auto', onclick: () => usuario(u) }, el('span', {}, el('b', {}, u.nombre), el('span.sub', {}, `${u.usuario}, ${u.rol === 'cpr' ? 'CPR ' + u.cpr : ROL.find(r => r[0] === u.rol)[1]}`)), u.activo ? el('span') : el('span.et', {}, 'Sin acceso'))), el('p', { style: 'margin:12px 0 0' }, el('button.btn', { onclick: () => usuario() }, 'Agregar usuario'))),
+    AL_AJUSTAR.map(f => f(sec, c)), cuenta, sec('Registro de actividad', el('div.ancha', { style: 'max-height:320px;overflow:auto' }, el('table', {}, el('tr', {}, ['Cuándo', 'Usuario', 'Acción', 'Detalle'].map(t => el('th', {}, t))), c.auditoria.map(a => el('tr', {}, el('td', {}, a.cuando.slice(0, 16)), el('td', {}, a.usuario), el('td', {}, a.accion), el('td', {}, a.detalle))))))));
+}

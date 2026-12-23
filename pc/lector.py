@@ -1,0 +1,680 @@
+"""Lee partes urgentes (.docx, .doc, .rtf) y extrae sus datos.
+
+Tolera variaciones entre CPR: busca cada dato por varias etiquetas posibles,
+y todo lo que no puede leer con seguridad lo deja anotado en "avisos".
+"""
+import io
+import re
+import struct
+import unicodedata
+import zipfile
+from datetime import date
+from xml.etree import ElementTree as ET
+
+CPRS = ["Azul", "Tandil", "Juárez", "Rauch", "Las Flores"]
+_CPR_RE = {
+    "Azul": r"AZUL", "Tandil": r"TANDIL", "Juárez": r"(?:BENITO\s+|B\.?\s*)?JUAREZ",
+    "Rauch": r"RAUCH", "Las Flores": r"(?:LAS\s+)?FLORES",
+}
+MAX_XML = 30_000_000
+
+
+class NoLegible(Exception):
+    pass
+
+
+def norm(s):
+    """Mayúsculas y sin acentos, conservando el largo (para reutilizar posiciones)."""
+    out = []
+    for ch in s:
+        b = unicodedata.normalize("NFD", ch)[0].upper()
+        out.append(b if len(b) == 1 else ch)
+    return "".join(out)
+
+
+# ------------------------------------------------------------ texto de archivos
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+
+
+def _unir_celdas(celdas):
+    celdas = [c.strip() for c in celdas if c.strip()]
+    if not celdas:
+        return ""
+    r = celdas[0]
+    for c in celdas[1:]:
+        r += (" " if re.search(r":\W*$", r) or ":" in r else ": ") + c
+    return r
+
+
+def _docx_bloques(el, salida):
+    for h in el:
+        if h.tag == _MC_FALLBACK:
+            continue
+        if h.tag == W + "p":
+            partes, cajas = [], []
+            _docx_parrafo(h, partes, cajas)
+            salida.append("".join(partes))
+            salida.extend(cajas)
+        elif h.tag == W + "tbl":
+            for fila in h.iter(W + "tr"):
+                celdas = []
+                for tc in fila.findall(W + "tc"):
+                    sub = []
+                    _docx_bloques(tc, sub)
+                    celdas.append("\n".join(x for x in sub if x.strip()))
+                salida.append(_unir_celdas(celdas))
+        else:
+            _docx_bloques(h, salida)
+
+
+def _docx_parrafo(el, partes, cajas):
+    for h in el:
+        if h.tag in (_MC_FALLBACK, W + "del", W + "instrText"):
+            continue
+        if h.tag == W + "t":
+            partes.append(h.text or "")
+        elif h.tag == W + "tab":
+            partes.append(" ")
+        elif h.tag in (W + "br", W + "cr"):
+            partes.append("\n")
+        elif h.tag == W + "txbxContent":
+            _docx_bloques(h, cajas)
+        else:
+            _docx_parrafo(h, partes, cajas)
+
+
+def _leer_docx(datos):
+    try:
+        z = zipfile.ZipFile(io.BytesIO(datos))
+        nombres = z.namelist()
+
+        def xml(n):
+            if z.getinfo(n).file_size > MAX_XML:
+                raise NoLegible("El archivo es demasiado grande.")
+            crudo = z.read(n)
+            if b"<!DOCTYPE" in crudo[:2000]:
+                raise NoLegible("El archivo Word no es válido.")
+            return ET.fromstring(crudo)
+
+        cuerpo, cab = [], []
+        _docx_bloques(xml("word/document.xml"), cuerpo)
+        for n in nombres:
+            if re.fullmatch(r"word/header\d*\.xml", n):
+                _docx_bloques(xml(n), cab)
+        return "\n".join(cuerpo), "\n".join(cab)
+    except NoLegible:
+        raise
+    except Exception as e:
+        raise NoLegible(f"No se pudo abrir el Word (.docx): {e}")
+
+
+def _leer_doc(datos):
+    import olefile
+    try:
+        ole = olefile.OleFileIO(io.BytesIO(datos))
+        wd = ole.openstream("WordDocument").read()
+        flags = struct.unpack_from("<H", wd, 0x0A)[0]
+        if flags & 0x0100:
+            raise NoLegible("El Word está protegido con contraseña.")
+        tabla = ole.openstream("1Table" if flags & 0x0200 else "0Table").read()
+        ccp = struct.unpack_from("<i", wd, 0x4C)[0]
+        fc, lcb = struct.unpack_from("<II", wd, 0x01A2)
+        clx, i = tabla[fc:fc + lcb], 0
+        while i < len(clx) and clx[i] == 1:
+            i += 3 + struct.unpack_from("<H", clx, i + 1)[0]
+        if i >= len(clx) or clx[i] != 2:
+            raise NoLegible("Formato de Word antiguo no reconocido.")
+        largo = struct.unpack_from("<I", clx, i + 1)[0]
+        p = clx[i + 5:i + 5 + largo]
+        n = (len(p) - 4) // 12
+        cps = struct.unpack_from(f"<{n + 1}I", p, 0)
+        trozos = []
+        for k in range(n):
+            pos = struct.unpack_from("<I", p, 4 * (n + 1) + 8 * k + 2)[0]
+            car = cps[k + 1] - cps[k]
+            if pos & 0x40000000:
+                ini = (pos & 0x3FFFFFFF) // 2
+                trozos.append(wd[ini:ini + car].decode("cp1252", "replace"))
+            else:
+                trozos.append(wd[pos:pos + 2 * car].decode("utf-16-le", "replace"))
+        t = "".join(trozos)[:ccp]
+    except NoLegible:
+        raise
+    except Exception as e:
+        raise NoLegible(f"No se pudo abrir el Word antiguo (.doc): {e}")
+    t = re.sub(r"\x13[^\x14\x15]*\x14?", "", t).replace("\x15", "")
+    t = t.replace("\r", "\n").replace("\x0b", "\n").replace("\x0c", "\n")
+    filas = []
+    for fila in re.split(r"\x07\x07", t):
+        if "\x07" in fila:
+            antes, sep, ultimo = fila.split("\x07")[0].rpartition("\n")
+            filas.append(antes + sep + _unir_celdas([ultimo] + fila.split("\x07")[1:]))
+        else:
+            filas.append(fila)
+    t = "\n".join(filas)
+    return re.sub(r"[\x00-\x08\x0e-\x1f]", "", t), ""
+
+
+def texto_de_archivo(datos):
+    """Devuelve (cuerpo, encabezado). Mira el contenido real, no la extensión."""
+    if datos[:4] == b"PK\x03\x04":
+        cuerpo, cab = _leer_docx(datos)
+    elif datos[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        cuerpo, cab = _leer_doc(datos)
+    elif datos[:5] == b"{\\rtf":
+        from striprtf.striprtf import rtf_to_text
+        cuerpo, cab = rtf_to_text(datos.decode("cp1252", "replace"), errors="ignore"), ""
+    elif datos[:4] == b"%PDF":
+        raise NoLegible("Es un PDF: hay que cargarlo a mano.")
+    else:
+        raise NoLegible("El archivo no es un documento de Word.")
+    limpiar = lambda s: re.sub(r"[ \t\u00a0\u200b]+", " ", s.replace("\u2028", "\n"))
+    return limpiar(cuerpo).strip(), limpiar(cab).strip()
+
+
+# ------------------------------------------------------------ etiquetas
+_GENERAL = {
+    "nro_pu": r"P\.?\s?U\.?\s*(?:NRO|N|NUMERO)?\s*[.°º]*|PARTE\s+URGENTE\s*(?:NRO|N|NUMERO)?\s*[.°º]*",
+    "extracto": r"EXTRACTO|CARATULA|ASUNTO|MOTIVO",
+    "ocurrido": r"HECHO\s+OCURRIDO[^:\n]{0,40}|(?:DIA|FECHA)(?:\s+Y\s+HORA|/HORA)?\s+(?:DEL|EN\s+QUE\s+OCURRIO\s+EL)\s+HECHO"
+                r"|FECHA\s+(?:Y\s+HORA\s+)?DE(?:L)?\s+(?:OCURRENCIA|OCURRIDO|SUCESO)|(?:DIA|FECHA)\s+Y\s+HORA|FECHA",
+    "hora": r"HORA(?:\s+DEL\s+HECHO)?",
+    "conocimiento": r"(?:TOMA\s+DE\s+|FECHA\s+(?:Y\s+HORA\s+)?DE\s+(?:TOMA\s+DE\s+)?)CONOCIMIENTO[^:\n]{0,60}",
+    "coordinacion": r"COORDINACION[^:\n]{0,40}",
+    "dependencia": r"DEPENDENCIA(?:\s+(?:INTERVINIENTE|POLICIAL))?",
+    "localidad": r"LOCALIDAD(?:\s+(?:DONDE|DEL\s+HECHO)[^:\n]{0,30})?|PARAJE",
+    "partido": r"PARTIDO(?:\s+(?:DONDE|DEL\s+HECHO)[^:\n]{0,30})?|LOCALIDAD\s+Y\s+PARTIDO",
+    "nro_asignado": r"(?:NRO|N|NUMERO)\s*[.°º]*\s*ASIGNADO[^:\n]{0,50}",
+    "lugar": r"LUGAR(?:\s+(?:DONDE|DEL|DE)[^:\n]{0,40})?|ESTABLECIMIENTO(?:\s+RURAL)?",
+    "jurisdiccion": r"(?:COMISARIA\s+DE\s+)?JURISDICCION|COMISARIA",
+    "cuartel": r"CUARTEL(?:\s+RURAL)?(?:\s*(?:NRO|N)\s*[.°º]*)?",
+    "coordenadas": r"(?:COORDENADAS?|GEOLOCALIZACION|GEORREFERENCIA|GEOREFERENCIA|UBICACION|G\.?P\.?S)(?:\s+(?:GPS|GEOGRAFICAS?|DEL\s+LUGAR|DEL\s+HECHO))*",
+    "tranquera": r"N\s*[.°º]*\s*(?:DE\s+)?TRANQUERA",
+    "ministerio": r"MINISTERIO[^:\n]{0,40}",
+    "juzgado": r"(?:MAGISTRADO\s+)?INTERVINIENTE|JUZGADO[^:\n]{0,40}|JUEZ[^:\n]{0,30}",
+    "fiscalia": r"(?:FISCAL|FISCALIA|U\.?F\.?I\.?(?:\s?J\.?)?)(?=\W)[^:\n]{0,40}",
+    "calificacion": r"CALIFICACION[^:\n]{0,40}|DELITO|INFRACCION|CAUSA",
+    "acta": r"(?:NRO|N)\s*[.°º]*\s*(?:DE\s+)?ACTA",
+    "ipp": r"I?\.?P\.?P\.?(?:\s*(?:NRO|N)\s*[.°º]*)?",
+    "modalidad": r"MODALIDAD(?:ES)?(?:\s+DELICTIVA)?|MODUS\s+OPERANDI",
+    "zona": r"ZONA(?:\s*\([^)\n]{0,40}\))?",
+}
+_PERSONA = {
+    "nombre": r"(?:NOMBRES?\s+Y\s+APELLIDOS?|APELLIDOS?\s+Y\s+NOMBRES?|NOMBRES?|APELLIDOS?)(?:\s*/\s*RAZON\s+SOCIAL)?",
+    "nacionalidad": r"NACIONALIDAD",
+    "nacimiento": r"(?:FECHA|LUGAR\s+Y\s+FECHA)\s+(?:DE\s+)?NAC(?:IMIENTO|\.)?",
+    "dni": r"D\.?\s?N\.?\s?I\.?(?:\s*/\s*C\.?U\.?I\.?[TL]\.?)?(?:\s*(?:NRO|N)\s*[.°º]*)?|DOCUMENTO[^:\n]{0,25}",
+    "edad": r"EDAD",
+    "domicilio": r"DOMICILI(?:O|ADO)(?:\s+REAL)?",
+    "localidad": r"LOCALIDAD(?:\s+Y\s+PARTIDO)?|PARTIDO",
+    "ocupacion": r"OCUPACION|PROFESION|OFICIO",
+    "apodo": r"APODO|ALIAS",
+    "telefono": r"TELEFONO|TEL|CELULAR",
+}
+_ROL = [("Imputado", r"IMPUTAD|CAUSANTE|INFRACTOR|CONTRAVENTOR|IDENTIFICAD|SINDICAD|SOSPECHOS|APREHENDID|DETENID"),
+        ("Víctima", r"VICTIMA|DAMNIFICAD"), ("Denunciante", r"DENUNCIANTE"),
+        ("Testigo", r"TESTIGO")]
+_ROLES = "|".join(r for _, r in _ROL)
+_SECCIONES = [
+    ("persona", rf"(?:DATOS\s+(?:PERSONALES\s+)?(?:DE\s*(?:L\s+|LOS\s+|LA\s+|LAS\s+)?)?\s*)?(?:{_ROLES})[A-Z0-9/() .\-]{{0,50}}(?::[ .]*\([A-Z ]{{0,20}}\))?"),
+    ("sustraidos", r"(?:ELEMENTOS?|EFECTOS?|BIENES|OBJETOS?)\s+(?:SUSTRAID|ROBAD|HURTAD|FALTANTE|DENUNCIAD)[^:\n]{0,30}|SUSTRAIDO"),
+    ("secuestrados", r"(?:ELEMENTOS?|EFECTOS?|BIENES|OBJETOS?)\s+(?:SECUESTRAD|INCAUTAD|RECUPERAD|RECOGID|HALLAD)[^:\n]{0,30}|SECUESTRO"),
+    ("sintesis", r"(?:BREVE\s+)?(?:SINTESIS|RESENA|RELATO|CIRCUNSTANCIAS|DESCRIPCION|NARRACION|NOVEDAD)[^:\n]{0,30}|HECHO"),
+    ("sintesis", r"SINTESIS"),
+    ("ampliacion", r"AMPLIO(?:\s+MIO)?(?:\s+[IVX\d]+)?|AMPLIACION\s+(?:\d+|[IVX]+)"),
+    ("controlados", r"ANIMALES\s+CONTROLADOS"),
+    ("personal", r"PERSONAL\s+(?:INTERVINIENTE|POLICIAL|ACTUANTE|A\s+CARGO)[^:\n]{0,20}"),
+    ("confeccion", r"(?:PERSONAL\s+)?CONFECCION\w*(?:\s+(?:POR|DEL\s+PARTE))?|RESP\w*\.?\s+(?:DE\s+)?CARGA|OFL?\.?\s+DE\s+SERVICIO"),
+    ("firma", r"FDO|FIRMADO|FIRMA"),
+]
+_SEP = r"[ .\-]*:"
+
+
+def _limpiar(v):
+    v = re.sub(r"\s+", " ", re.sub(r"…+|\.{3,}", " ", v or "")).strip()
+    v = re.sub(r"^[\s:.,;\-–—*•]+", "", v)
+    v = re.sub(r"[\s:;,\-–—*•]+$", "", v)
+    v = re.sub(r"[\s.\-–—]*\.$", "", v)
+    if v.startswith("(") and v.endswith(")"):
+        v = v[1:-1].strip()
+    v = re.sub(r"^\(([^()]*)\)[\s.\-–]*$", r"\1", v).strip()
+    if re.fullmatch(r"(?:NO\s+(?:SE\s+)?(?:REGISTRAN?|POSEE|HAY|HUBO|CONSTAN?|APORTAN?)|NEGATIVO|SIN\s+NOVEDAD|NINGUN[OA]?S?|N/?C|S/?D|[-.\s/]*)[\s.\-–]*", norm(v)):
+        return ""
+    return v
+
+
+def _campos(texto, etiquetas):
+    n = norm(texto)
+    hallados = []
+    for campo, rx in etiquetas.items():
+        for m in re.finditer(rf"(?<![A-Z0-9])(?:{rx}){_SEP}", n):
+            hallados.append((m.start(), -m.end(), campo))
+    hallados.sort()
+    elegidos, fin = [], -1
+    for ini, menos_fin, campo in hallados:
+        if ini >= fin:
+            elegidos.append((ini, -menos_fin, campo))
+            fin = -menos_fin
+    r = []
+    for i, (ini, f, campo) in enumerate(elegidos):
+        hasta = elegidos[i + 1][0] if i + 1 < len(elegidos) else len(texto)
+        r.append((campo, texto[f:hasta]))
+    return r
+
+
+def _secciones(texto):
+    n = norm(texto)
+    cortes = []
+    for tipo, rx in _SECCIONES:
+        obligatorio = r"\b[ .:\-]*" if tipo == "firma" or rx == "SINTESIS" else r"[ .\-]*(?::|\n|$)" if tipo in ("confeccion", "personal", "persona") else _SEP
+        for m in re.finditer(rf"(?m)^[\W_\d]*(?P<t>{rx}){obligatorio}", n):
+            cortes.append((m.start(), m.end(), tipo, m.group("t")))
+    cortes.sort(key=lambda c: (c[0], -c[1]))
+    r, pos, actual, titulo = [], 0, "general", ""
+    for ini, fin, tipo, t in cortes:
+        if ini < pos:
+            continue
+        r.append((actual, titulo, texto[pos:ini]))
+        actual, titulo, pos = tipo, t, fin
+    r.append((actual, titulo, texto[pos:]))
+    return r
+
+
+# ------------------------------------------------------------ interpretación
+_MESES = {m: i + 1 for i, m in enumerate(
+    "ENERO FEBRERO MARZO ABRIL MAYO JUNIO JULIO AGOSTO SEPTIEMBRE OCTUBRE NOVIEMBRE DICIEMBRE".split())}
+_MESES["SETIEMBRE"] = 9
+
+
+def leer_fecha(s):
+    n = re.sub(r"\b2\.0(\d\d)\b", r" 20\1", norm(s or "")).replace("/ 20", " /20").replace("- 20", " -20")
+    m = re.search(r"(\d{1,2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{4}|\d{2})(?!\d)", n)
+    if m:
+        d, me, a = map(int, m.groups())
+    else:
+        m = re.search(r"(\d{1,2})\s+(?:DIAS\s+)?(?:DEL?\s+)?(?:MES\s+DE\s+)?(" + "|".join(_MESES) + r")\s+(?:DEL?\s+)?(?:ANO\s+)?(\d{4}|\d{2})", n)
+        if not m:
+            return None, 0
+        d, me, a = int(m[1]), _MESES[m[2]], int(m[3])
+    if a < 100:
+        a += 2000 if a <= date.today().year % 100 + 1 else 1900
+    try:
+        return date(a, me, d).isoformat(), m.end()
+    except ValueError:
+        return None, 0
+
+
+def leer_hora(s):
+    n = norm(s or "")
+    m = re.search(r"(?<![\d/])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![\d/])", n) or \
+        re.search(r"(?<![\d/])([01]\d|2[0-3])([0-5]\d)\s*(?:HS|HORAS)", n)
+    if m:
+        h = int(m[1])
+        if h < 12 and re.match(r"\s*(?:HS\.?\s*)?P\.?\s?M\b", n[m.end():]):
+            h += 12
+        return f"{h:02d}:{m[2]}"
+    m = re.search(r"(?<![\d/])([01]?\d|2[0-3])\s*(?:HS|HORAS)", n)
+    return f"{int(m[1]):02d}:00" if m else None
+
+
+def leer_coordenadas(s):
+    """Decimales (punto o coma), grados/minutos/segundos o enlaces. Hemisferio sur/oeste."""
+    n = norm(s or "").replace("−", "-").replace("–", "-").replace("´", "'").replace("’", "'").replace("′", "'")
+    n = n.replace("″", '"').replace("”", '"').replace("“", '"').replace("''", '"').replace("º", "°")
+    pares = []
+    gms = re.findall(r"(\d{2})\s*°\s*(\d{1,2}(?:[.,]\d+)?)\s*'?\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*\"?)?", n)
+    if len(gms) >= 2:
+        val = [int(g) + float(m.replace(",", ".")) / 60 + float((sg or "0").replace(",", ".")) / 3600 for g, m, sg in gms]
+        pares.append((val[0], val[1]))
+    dec = re.findall(r"(?<![\d.,])-?\s?(\d{2})\s*[.,]\s?(\d{3,})", n)
+    if len(dec) >= 2:
+        val = [float(f"{a}.{b}") for a, b in dec]
+        pares += list(zip(val, val[1:]))
+    if not pares:
+        junto = re.findall(r"(?<![\d.,])-?\s?(\d{2})\s*[.,]?\s?(\d{4,})", n)
+        if len(junto) >= 2:
+            pares = [(float(f"{junto[0][0]}.{junto[0][1]}"), float(f"{junto[1][0]}.{junto[1][1]}"))]
+    for a, b in pares:
+        if 56 <= a <= 64 and 33 <= b <= 42:
+            a, b = b, a
+        if 33 <= a <= 42 and 56 <= b <= 64:
+            return round(-a, 6), round(-b, 6)
+    return None
+
+
+def en_zona(lat, lon):
+    return -38.6 <= lat <= -35.4 and -61.0 <= lon <= -57.9
+
+
+def detectar_cpr(*textos):
+    for t in textos:
+        n = norm(t or "")
+        for c, rx in _CPR_RE.items():
+            if re.search(rf"(?:C\.?\s?P\.?\s?R\.?|(?:COMANDO|PATRULLA)S?\s+(?:DE\s+)?(?:PREVENCION\s+)?RURAL)[\s.\-]*(?:DE\s+)?{rx}\b", n):
+                return c
+    return None
+
+
+# (nombre, sigla del mapa, cómo se reconoce, True si es contravención o infracción)
+_D, _C = False, True
+_TIPOS = [
+    ("Homicidio", "HO", r"HOMICIDIO|FEMICIDIO", _D),
+    ("Estupefacientes", "ES", r"23\.?737|ESTUPEFAC|CANNABIS|MARIHUANA|COCAINA|NARCO", _D),
+    ("Abigeato", "AB", r"ABIGEATO|CUATRER|167\s*(?:TER|QUATER)|FAENA", _D),
+    ("Caza o pesca ilegal", "CA", r"\bCAZA|CAZADOR|FURTIV|PESCA\b|10\.?081|FAUNA", _C),
+    ("Abuso sexual", "AS", r"ABUSO\s+SEXUAL", _D),
+    ("Violencia de género o familiar", "VG", r"VIOLENCIA|12\.?569|26\.?485", _D),
+    ("Armas", "AR", r"189\s*BIS|ARMAS?\s+DE\s+FUEGO|(?:TENENCIA|PORTACION)[^.]{0,25}ARMA", _D),
+    ("Robo", "RO", r"\bROBO", _D),
+    ("Hurto", "HU", r"\bHURTO", _D),
+    ("Estafa", "EF", r"ESTAFA|DEFRAUD", _D),
+    ("Usurpación", "US", r"USURPACION|TURBACION", _D),
+    ("Incendio", "IN", r"INCENDIO|ESTRAGO|QUEMA", _D),
+    ("Lesiones", "LE", r"LESION", _D),
+    ("Amenazas", "AM", r"AMENAZA", _D),
+    ("Daño", "DA", r"\bDANOS?\b", _D),
+    ("Encubrimiento", "EN", r"ENCUBRIMIENTO", _D),
+    ("Desobediencia o resistencia", "DE", r"DESOBEDIENCIA|RESISTENCIA|ATENTADO|COMPARENDO", _D),
+    ("Maltrato animal", "MT", r"MALTRATO|MALOS\s+TRATOS|14\.?346", _D),
+    ("Suicidio o intento", "ST", r"SUICID", _D),
+    ("Averiguación de ilícito", "AI", r"AV\w*\.?\s+(?:DE\s+)?ILI?CI?TO", _D),
+    ("Averiguación de paradero", "AP", r"PARADERO|EXTRAVIO\s+DE\s+PERSONA", _D),
+    ("Averiguación de causales de muerte", "MU", r"CAUSAL(?:ES)?\s+DE\s+MUERTE|OBITO|HALLAZGO\s+DE\s+CADAVER", _D),
+    ("Hallazgo", "HA", r"HALLAZGO", _D),
+    ("Animales sueltos", "SU", r"ANIMALES?\s+(?:SUELTO|EN\s+(?:LA\s+)?(?:PERMANENCIA|VIA))", _C),
+    ("Ingreso a campo sin permiso", "IC", r"ARTI?C?U?L?O?\.?\s*(?:N\s*[.°º]*\s*)?61\b", _C),
+    ("Contravención Ley 8031", "CO", r"8\.?031", _C),
+    ("Infracción SENASA", "SE", r"SENASA|806\s*[/\-]\s*(?:20)?25|503\s*/\s*(?:20)?22|134\s*/\s*(?:20)?[12]\d|LAVADO|TRANSITO\s+DE\s+(?:HACIENDA|ANIMALES)", _C),
+    ("Siniestro vial", "SV", r"ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE", _C),
+    ("Infracción de tránsito", "TR", r"24\.?449|TRANSITO", _C),
+    ("Otros", "OT", r"(?!)", _D),
+]
+TIPOS = [t[:3] for t in _TIPOS]
+CONTRAVENCIONES = [t[0] for t in _TIPOS if t[3]]
+
+
+def clasificar(*textos):
+    todo = norm(" ".join(t or "" for t in textos))
+    regla = {t[0]: t[2] for t in _TIPOS}
+    if re.search(regla["Animales sueltos"], todo):
+        return "Animales sueltos"
+    if "8031" in todo.replace(".", "") and re.search(regla["Ingreso a campo sin permiso"], todo) and not re.search(regla["Maltrato animal"], todo):
+        return "Ingreso a campo sin permiso"
+    for t in textos:
+        n = norm(t or "")
+        for nombre, _, rx, _ in _TIPOS:
+            if nombre != "Ingreso a campo sin permiso" and re.search(rx, n):
+                return nombre
+    return "Otros"
+
+
+_ROMANOS = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"]
+
+
+def cuartel_romano(s):
+    """'II (02)', '01' o 'cuartel 5' quedan en números romanos, para poder contarlos juntos."""
+    n = norm(s)
+    m = re.search(r"\b([IVX]+)\b", n) or re.search(r"\b(\d{1,2})\b", n)
+    if not m:
+        return ""
+    return _ROMANOS[int(m[1])] if m[1].isdigit() and int(m[1]) < len(_ROMANOS) else m[1]
+
+
+def _titulo(s):
+    s = _limpiar(s)
+    if not s:
+        return ""
+    s = s.lower() if s.isupper() else s
+    return " ".join(w if w in ("de", "del", "la", "las", "los", "y") and i else w[:1].upper() + w[1:]
+                    for i, w in enumerate(s.split()))
+
+
+def _persona_libre(rol, texto):
+    """Persona escrita de corrido: 'PEREZ JUAN, argentino, 45 años, DNI 12.345.678...'"""
+    t = _limpiar(texto)
+    if len(t) < 5:
+        return None
+    n = norm(t)
+    p = {"rol": rol}
+    m = re.search(r"D\.?\s?N\.?\s?I\.?\D{0,8}(\d{1,2}\.?\d{3}\.?\d{3})", n)
+    if m:
+        p["dni"] = m[1].replace(".", "")
+    m = re.search(r"\(?(\d{1,2})\)?\s*ANOS|\((\d{1,2})\)", n)
+    if m:
+        p["edad"] = m[1] or m[2]
+    m = re.search(r"DOMICILI\w*\s*(?:REAL\s*)?(?:EN|:)?\s*([^,;\n]+)", n)
+    if m:
+        p["domicilio"] = _limpiar(t[m.start(1):m.end(1)])
+    m = re.match(r"[^,;(\d\n]+", t)
+    nombre = re.split(r"(?i)\bD\.?N\.?I", m[0])[0] if m else ""
+    p["nombre"] = _limpiar(nombre)
+    return p if 4 < len(p["nombre"]) < 80 else None
+
+
+def leer_personas(titulo, texto):
+    rol = next((r for r, rx in _ROL if re.search(rx, titulo)), "Otro")
+    personas, actual = [], None
+    for campo, v in _campos(texto, _PERSONA):
+        v = _limpiar(v.split("\n")[0])
+        if campo == "nombre" and (actual is None or "nombre" in actual):
+            actual = {"rol": rol}
+            personas.append(actual)
+        elif actual is None:
+            actual = {"rol": rol}
+            personas.append(actual)
+        if campo == "dni":
+            d = re.sub(r"\D", "", v)
+            if len(d) == 11 and d[:2] in ("20", "23", "24", "27"):  # CUIT de una persona
+                d = d[2:10].lstrip("0")
+            v = d if 6 <= len(d) <= 9 else v
+        elif campo == "edad":
+            m = re.search(r"\d{1,3}", v)
+            v = m[0] if m else ""
+        elif campo == "nacimiento":
+            v = leer_fecha(v)[0] or v
+        if v and campo not in actual:
+            actual[campo] = v
+    personas = [p for p in personas if p.get("nombre") or p.get("dni")]
+    if not personas:
+        libre = None if _campos(texto, _PERSONA) and ":" in texto.strip()[:25] else _persona_libre(rol, texto)
+        personas = [libre] if libre else []
+    return personas
+
+
+_TEL = re.compile(r"(?:TEL(?:EFONO|F)?S?|CEL(?:ULAR)?|ABONADO|CONTACTO)\b[\s.:°º]*(?:N(?:RO)?[.°º\s]*)?(?:\+?54\s?9?\s?)?(\(?0?\d{2,4}\)?[\s\-]*(?:15[\s\-]*)?\d[\d\s\-]{4,10}\d)|(?<![\d./\-])(\(?0?2\d{2,3}\)?[\s\-]{1,3}(?:15[\s\-]?)?\d{6,7})(?![\d/])")
+
+
+def _tel(m):
+    d = re.sub(r"\D", "", m[1] or m[2])
+    return d.lstrip("0") if 8 <= len(d.lstrip("0")) <= 12 else ""
+
+
+def buscar_telefonos(texto, personas):
+    """Los partes suelen poner el teléfono en el relato, pegado al nombre o al DNI de la persona."""
+    n = norm(texto)
+    hallados = [(m.start(), _tel(m)) for m in _TEL.finditer(n)]
+    hallados = [h for h in hallados if h[1]]
+    if not hallados:
+        return
+    anclas = []
+    for i, p in enumerate(personas):
+        dni = p.get("dni") or ""
+        if re.fullmatch(r"\d{7,8}", dni):
+            rx = dni[:-6] + r"\.?\s?" + dni[-6:-3] + r"\.?\s?" + dni[-3:]
+            anclas += [(m.start(), i) for m in re.finditer(rx, n)]
+        palabras = [w for w in re.findall(r"[A-Z]{3,}", norm(p.get("nombre") or ""))][:2]
+        if len(palabras) == 2:
+            a, b = map(re.escape, palabras)
+            anclas += [(m.start(), i) for m in re.finditer(rf"\b(?:{a}\W+(?:\w+\W+)?{b}|{b}\W+(?:\w+\W+)?{a})\b", n)]
+    for pos, tel in hallados:
+        cerca = [((pos - a) if a <= pos else (a - pos) * 2, i) for a, i in anclas if -60 <= pos - a <= 160]
+        if cerca:
+            p = personas[min(cerca)[1]]
+            p.setdefault("telefono", tel)
+    victimas = [p for p in personas if p["rol"] in ("Víctima", "Denunciante")]
+    if len(victimas) == 1 and len({t for _, t in hallados}) == 1 and not any(p.get("telefono") for p in personas):
+        victimas[0]["telefono"] = hallados[0][1]
+
+
+def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente=None):
+    """Devuelve dict con los datos, las personas y los avisos para revisar."""
+    texto = re.sub(r"(?i)(?:principio|final) del formulario", "", texto)
+    texto = re.sub(r"(?im)^(\W*(?:nombres? y apellidos?|apellidos? y nombres?)(?:\s*/\s*raz[oó]n social)?)[ \t]+(?=[^:\n]+$)", r"\1: ", texto)
+    texto = re.sub(r"\n\s*\n+", "\n", texto).strip()
+    d = {k: [] for k in _GENERAL}
+    libres = {k: "" for k in ("sustraidos", "secuestrados", "sintesis", "personal", "confeccion", "firma")}
+    personas, avisos, sueltos = [], [], []
+    for tipo, titulo, cont in _secciones(texto):
+        if tipo in ("general", "persona"):
+            et = dict(_GENERAL)
+            if tipo == "persona":
+                personas += leer_personas(titulo, cont)
+                for k in ("localidad", "partido", "lugar", "ocurrido", "hora"):
+                    et.pop(k)
+            for campo, v in _campos(cont, et):
+                d[campo].append(v)
+        elif tipo in ("ampliacion", "controlados"):
+            sueltos.append(f"{titulo.capitalize()}: {cont.strip(' :.-' + chr(10))}")
+        else:
+            v = re.sub(r"[ \t]*\n\s*", "\n", cont).strip(" \n:.-")
+            if tipo in ("sustraidos", "secuestrados"):
+                # lo que sigue puede traer otras etiquetas generales
+                for campo, x in _campos(cont, {k: _GENERAL[k] for k in ("calificacion", "modalidad", "coordenadas")}):
+                    d[campo].append(x)
+                largas = [x for x in v.split("\n") if len(x) > 220]
+                if largas:  # Juárez pone la síntesis sin título, pegada a los elementos
+                    libres["sintesis"] = (libres["sintesis"] + "\n" + "\n".join(largas)).strip()
+                    v = "\n".join(x for x in v.split("\n") if x not in largas)
+                v = "\n".join(x for x in map(_limpiar, v.split("\n")) if x and not re.match(r"(?i)geolocali|imputados?\s*\(", x))
+            libres[tipo] = (libres[tipo] + "\n" + v).strip()
+
+    def g(campo):
+        return next((x for x in map(_limpiar, d[campo]) if x), "")
+
+    buscar_telefonos(texto, personas)
+    if not libres["sintesis"]:
+        largos = [p for p in texto.split("\n") if len(p) > 250]
+        if largos:
+            libres["sintesis"] = max(largos, key=len).strip()
+            avisos.append("La síntesis no tenía título: se tomó el párrafo más largo")
+
+    libres["sintesis"] = "\n\n".join(x for x in [libres["sintesis"], *sueltos] if x)
+
+    n = norm(texto)
+    # número de parte
+    nro = anio = None
+    fuentes = [g("nro_pu"), g("nro_asignado")]
+    m = re.search(r"(?:P\.?\s?U\.?|PARTE\s+URGENTE)[^\d\n]{0,12}(\d{1,5}\s*[/\-]\s*\d{2,4})", n)
+    if m:
+        fuentes.append(m[1])
+    numeros = []
+    for f in fuentes:
+        m = re.search(r"(\d{1,5})\s*(?:[/\-]\s*(\d{4}|\d{2}))?(?!\d)", f)
+        if m:
+            numeros.append((int(m[1]), int(m[2]) + (2000 if len(m[2]) == 2 else 0) if m[2] else None))
+    if numeros:
+        nro, anio = numeros[0]
+        anio = anio or next((a for _, a in numeros if a), None)
+        if len({x for x, _ in numeros}) > 1:
+            avisos.append("El número de parte no coincide dentro del documento")
+    else:
+        avisos.append("Falta el número de parte")
+
+    # fechas
+    periodo = ""
+    toco = re.sub(r"\b2\.0(\d\d)\b", r"20\1", " ".join(d["ocurrido"][:1]))
+    fecha, fin = leer_fecha(toco)
+    hora = leer_hora(norm(toco)[fin:]) if fecha else None
+    hora = hora or leer_hora(" ".join(d["hora"][:1]) + (" hs" if d["hora"] else ""))
+    if fecha and leer_fecha(toco[fin:])[0] not in (None, fecha):
+        periodo = _limpiar(re.sub(r"\b2\.0(\d\d)\b", r"20\1", toco))
+    tcon = re.sub(r"\b2\.0(\d\d)\b", r"20\1", " ".join(d["conocimiento"][:1]))
+    cfecha, cfin = leer_fecha(tcon)
+    chora = leer_hora(norm(tcon)[cfin:]) if cfecha else None
+    if not fecha and cfecha:
+        fecha, hora = cfecha, hora or chora
+        avisos.append("Sin fecha del hecho: se usó la de toma de conocimiento")
+    elif not fecha:
+        avisos.append("Falta la fecha del hecho")
+    if fecha and cfecha and (fecha, hora or "") > (cfecha, chora or "99"):
+        avisos.append("La fecha del hecho es posterior a la toma de conocimiento")
+    if fecha and fecha > date.today().isoformat():
+        avisos.append("La fecha del hecho es futura")
+    if fecha and anio and int(fecha[:4]) not in (anio, anio - 1):
+        avisos.append("El año del hecho no coincide con el del parte")
+    anio = anio or (int(fecha[:4]) if fecha else None)
+
+    # ubicación
+    leidas = [c for c in map(leer_coordenadas, d["coordenadas"]) if c]
+    coord = leidas[0] if leidas else None
+    if any(abs(a - coord[0]) + abs(b - coord[1]) > .05 for a, b in leidas[1:]):
+        avisos.append("El parte trae dos ubicaciones distintas: se usó la primera")
+    if not coord:
+        coord = leer_coordenadas(" ".join(re.findall(r"(?i)(?:maps[^\s]*|coordenadas?[^\n]{0,80})", texto)))
+    if not coord:
+        avisos.append("Sin coordenadas: hay que ubicarlo en el mapa")
+    elif not en_zona(*coord):
+        avisos.append("Las coordenadas caen fuera de la zona: verificar")
+
+    # dependencia
+    cpr = detectar_cpr("\n".join(texto.split("\n")[:12]), g("dependencia"), encabezado, libres["firma"], texto)
+    otro = None
+    if not cpr:
+        m = re.search(r"COMANDO\s+DE\s+PREVENCION\s+RURAL\s+([A-Z][A-Z ]+)", n)
+        otro = m[1].strip().title() if m and not cpr_remitente else None
+        cpr = cpr_remitente or detectar_cpr(asunto, nombre_archivo)
+        avisos.append("El CPR no figura en el parte" + (": se dedujo del mail" if cpr else ""))
+    elif cpr_remitente and cpr_remitente != cpr:
+        avisos.append(f"El mail salió de CPR {cpr_remitente} pero el parte dice CPR {cpr}")
+
+    calif = g("calificacion")
+    extracto = re.sub(r"(?i)^(?:C\.?P\.?R\.?[^:\n]{0,30}|C?CC?AR?)\s*:[.\s]*", "", g("extracto"))
+    extracto = _limpiar(re.sub(r"(?i)\b(?:I?PP\W{0,3})?\d\d-\d\d-\d{5,6}-\d\d(?:/\d\d)?", "", extracto))
+    tipo = clasificar(calif, extracto, g("modalidad"))
+    if tipo == "Otros":
+        avisos.append("No se pudo clasificar el tipo de hecho")
+    m = re.search(r"\d{2}\s?-\s?\d{2}\s?-\s?\d{5,6}\s?-\s?\d{2}(?:\s?/\s?\d{2})?", texto)
+    zn = norm(g("zona"))
+    zona = "Suburbana" if re.search(r"(?:SUB|SEMI|PERI)\s*-?URB", zn) else "Rural" if "RURAL" in zn else "Urbana" if "URBAN" in zn else ""
+    localidades = [x for x in map(_titulo, d["localidad"]) if x]
+    partido = _titulo(g("partido"))
+    cuartel = cuartel_romano(g("cuartel"))
+    if not cuartel:
+        mc = re.search(r"(?:CUARTEL|CTEL\.?)\s+(?:(?:NRO|N)\s*[.°º]*\s*)?([IVXL]+|\d{1,2})\b", n)
+        cuartel = cuartel_romano(mc[1]) if mc else ""
+    lugar, localidad = g("lugar"), localidades[-1] if localidades else ""
+    ciudades = {norm(x) for x in (partido, cpr or "", *CPRS)} | {"BENITO JUAREZ"}
+    if norm(lugar) in ciudades and localidad and norm(localidad) not in ciudades:
+        lugar, localidad = g("localidad") if len(d["localidad"]) < 2 else _limpiar(d["localidad"][-1]), _titulo(lugar)
+    if norm(partido) == "BENITO JUAREZ":
+        partido = "Benito Juárez"
+    if norm(localidad) in ("BENITO JUAREZ", "BTO. JUAREZ"):
+        localidad = "Benito Juárez"
+    esclarecido = "Sí" if re.search(r"ESCLARECID", n) and not re.search(r"(?:NO|SIN|A)\s+(?:SER\s+)?ESCLARECID", n) else ""
+    if not libres["sintesis"]:
+        avisos.append("Falta la síntesis del hecho")
+
+    una = lambda s: re.sub(r"\s+", " ", s).strip()
+    r = {
+        "cpr": cpr, "nro": nro, "anio": anio, "extracto": extracto, "tipo": tipo,
+        "fecha": fecha, "hora": hora, "fecha_conocimiento": " ".join(x for x in (cfecha, chora) if x),
+        "lugar": lugar, "localidad": localidad, "partido": partido,
+        "cuartel": cuartel, "lat": coord[0] if coord else None, "lon": coord[1] if coord else None,
+        "jurisdiccion": g("jurisdiccion"), "juzgado": g("juzgado") or g("ministerio"), "fiscalia": g("fiscalia"),
+        "calificacion": calif, "ipp": re.sub(r"\s", "", m[0]) if m else "", "modalidad": g("modalidad"),
+        "zona": zona, "periodo": periodo, "esclarecido": esclarecido, "sustraidos": libres["sustraidos"], "secuestrados": libres["secuestrados"],
+        "sintesis": libres["sintesis"], "personal": una(libres["personal"]),
+        "confeccion": una(libres["confeccion"]), "firma": una(libres["firma"]),
+    }
+    leidos = sum(bool(r[k]) for k in ("nro", "fecha", "calificacion", "sintesis", "lugar", "extracto", "ipp", "fiscalia"))
+    parece = leidos >= 4 or (leidos >= 2 and bool(re.search(r"PARTE\s+URGENTE|P\.\s?U\.", n)))
+    return {"datos": r, "personas": personas, "avisos": avisos, "es_parte": parece and not otro,
+            "otro_cpr": otro if parece else None}
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+    for f in sys.argv[1:]:
+        print(json.dumps(leer_parte(*texto_de_archivo(open(f, "rb").read())), ensure_ascii=False, indent=1))

@@ -1,0 +1,1026 @@
+"""Partes Urgentes - servidor web. Uso: python app.py [--demo]"""
+import csv
+import hashlib
+import io
+import json
+import logging
+import os
+import re
+import secrets
+import socket
+import sqlite3
+import sys
+import threading
+import time
+from datetime import date, datetime, timedelta
+from functools import wraps
+from pathlib import Path
+
+from flask import Flask, Response, abort, g, jsonify, request, send_file, send_from_directory, session
+from werkzeug.security import check_password_hash, generate_password_hash
+
+import actualizar
+import correo
+import lector
+import nube
+import secreto
+
+DEMO = "--demo" in sys.argv
+BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+# instalada, los datos van fuera de la carpeta del programa: una actualización nunca los toca
+CASA = Path(os.environ.get("PARTES_DATOS") or (Path(os.environ["LOCALAPPDATA"]) / "Partes Urgentes Datos" if actualizar.INSTALADA else BASE))
+DATOS = CASA / ("datos_demo" if DEMO else "datos")
+DATOS.mkdir(parents=True, exist_ok=True)
+(DATOS / "originales").mkdir(exist_ok=True)
+(DATOS / "respaldos").mkdir(exist_ok=True)
+BD = DATOS / "partes.db"
+PUERTO = 8011 if DEMO else 8010
+
+CAMPOS = ["cpr", "nro", "anio", "extracto", "tipo", "fecha", "hora", "fecha_conocimiento", "lugar", "localidad",
+          "partido", "cuartel", "lat", "lon", "jurisdiccion", "juzgado", "fiscalia", "calificacion", "ipp",
+          "modalidad", "zona", "periodo", "esclarecido", "sustraidos", "secuestrados", "sintesis", "personal", "confeccion", "firma"]
+CAMPOS_PERSONA = ["rol", "nombre", "dni", "edad", "nacimiento", "nacionalidad", "domicilio", "localidad",
+                  "ocupacion", "apodo", "telefono"]
+REMITENTES = {}  # se cargan en Ajustes; mientras esté vacío, el CPR sale de la dirección o del texto del parte
+ROLES = ("coordinacion", "turno", "cpr")
+
+ESQUEMA = f"""
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS usuarios(id INTEGER PRIMARY KEY, usuario TEXT UNIQUE COLLATE NOCASE, nombre TEXT,
+  clave TEXT, rol TEXT, cpr TEXT, activo INTEGER DEFAULT 1, version INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS hechos(id INTEGER PRIMARY KEY, {", ".join(
+    c + (" REAL" if c in ("lat", "lon") else " INTEGER" if c in ("nro", "anio") else " TEXT") for c in CAMPOS)},
+  avisos TEXT DEFAULT '[]', estado TEXT DEFAULT 'ok', editado INTEGER DEFAULT 0, origen TEXT, archivo TEXT,
+  nombre_archivo TEXT, creado TEXT, modificado TEXT);
+CREATE INDEX IF NOT EXISTS i_hechos ON hechos(cpr, anio, nro);
+CREATE TABLE IF NOT EXISTS personas(id INTEGER PRIMARY KEY, hecho_id INTEGER, {", ".join(c + " TEXT" for c in CAMPOS_PERSONA)});
+CREATE INDEX IF NOT EXISTS i_personas ON personas(hecho_id);
+CREATE TABLE IF NOT EXISTS archivos(hash TEXT PRIMARY KEY, hecho_id INTEGER, nombre TEXT, ruta TEXT, recibido TEXT);
+CREATE TABLE IF NOT EXISTS correos(id INTEGER PRIMARY KEY, mid TEXT, de TEXT, asunto TEXT, fecha TEXT, archivo TEXT,
+  ruta TEXT, resultado TEXT, detalle TEXT, pendiente INTEGER DEFAULT 0, hecho_id INTEGER);
+CREATE TABLE IF NOT EXISTS fichas(clave TEXT PRIMARY KEY, datos TEXT, quien TEXT, modificado TEXT);
+CREATE TABLE IF NOT EXISTS nube_ops(id TEXT PRIMARY KEY, cuando TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
+CREATE TABLE IF NOT EXISTS auditoria(id INTEGER PRIMARY KEY, cuando TEXT, usuario TEXT, accion TEXT, detalle TEXT);
+"""
+
+
+def abrir():
+    c = sqlite3.connect(BD, timeout=30)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def ahora():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def cfg(c, clave, defecto=None):
+    r = c.execute("SELECT valor FROM config WHERE clave=?", (clave,)).fetchone()
+    return json.loads(r[0]) if r else defecto
+
+
+def cfg_poner(c, clave, valor):
+    c.execute("INSERT INTO config VALUES(?,?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor",
+              (clave, json.dumps(valor, ensure_ascii=False)))
+
+
+def auditar(c, usuario, accion, detalle=""):
+    c.execute("INSERT INTO auditoria(cuando,usuario,accion,detalle) VALUES(?,?,?,?)", (ahora(), usuario, accion, detalle))
+
+
+with abrir() as _c:
+    _c.executescript(ESQUEMA)
+    _hay = {x[1] for x in _c.execute("PRAGMA table_info(hechos)")}
+    for _k in CAMPOS:  # bases creadas con una versión anterior
+        if _k not in _hay:
+            _c.execute(f"ALTER TABLE hechos ADD COLUMN {_k} TEXT")
+    if not cfg(_c, "secreto"):
+        cfg_poner(_c, "secreto", secrets.token_hex(32))
+    _SECRETO = cfg(_c, "secreto")
+
+app = Flask(__name__, static_folder=None)
+app.secret_key = _SECRETO
+app.config.update(MAX_CONTENT_LENGTH=60_000_000, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_NAME="partes_demo" if DEMO else "partes", PERMANENT_SESSION_LIFETIME=timedelta(days=7))
+candado = threading.Lock()  # una sola importación por vez
+
+
+# ------------------------------------------------------------ guardar partes
+def guardar_archivo(datos, nombre):
+    h = hashlib.sha256(datos).hexdigest()
+    ext = {b"PK": ".docx", b"\xd0\xcf": ".doc", b"{\\": ".rtf", b"%P": ".pdf"}.get(datos[:2], ".bin")
+    ruta = h + ext
+    destino = DATOS / "originales" / ruta
+    if not destino.exists():
+        destino.write_bytes(datos)
+    return h, ruta
+
+
+def canon(direccion):
+    """Gmail y otros ignoran los puntos: c.p.r.azul@ y cprazul@ son la misma casilla."""
+    usuario, _, dominio = direccion.lower().strip().partition("@")
+    return usuario.replace(".", "") + "@" + dominio
+
+
+def cpr_por_direccion(d):
+    u = canon(d).partition("@")[0]
+    hallado = [c for k, c in (("azul", "Azul"), ("tandil", "Tandil"), ("juarez", "Juárez"), ("rauch", "Rauch"), ("flores", "Las Flores")) if k in u]
+    return hallado[0] if u.startswith("cpr") and len(hallado) == 1 else None
+
+
+def mismo_hecho(c, h, d, personas):
+    """Los CPR a veces repiten el número para otro hecho: el número solo no alcanza."""
+    if h["ipp"] and d["ipp"]:
+        return h["ipp"][-15:] == d["ipp"][-15:]
+    dnis = {p.get("dni") for p in personas if p.get("dni")}
+    comunes = dnis & {x[0] for x in c.execute("SELECT dni FROM personas WHERE hecho_id=? AND dni<>''", (h["id"],))}
+    if h["fecha"] and d["fecha"] and h["fecha"] != d["fecha"]:
+        return bool(comunes) and h["tipo"] == d["tipo"]
+    return bool(comunes) or (h["tipo"] == d["tipo"] and h["hora"] == d["hora"])
+
+
+def poner_personas(c, hid, personas):
+    c.execute("DELETE FROM personas WHERE hecho_id=?", (hid,))
+    for p in personas:
+        v = [str(p.get(k) or "").strip()[:300] for k in CAMPOS_PERSONA]
+        if v[1] or v[2]:
+            c.execute(f"INSERT INTO personas(hecho_id,{','.join(CAMPOS_PERSONA)}) VALUES(?{',?' * len(v)})", [hid] + v)
+
+
+def importar(c, *a, **k):
+    """Importa un archivo; si algo falla no deja nada a medio guardar."""
+    c.execute("SAVEPOINT parte")
+    try:
+        r = _importar(c, *a, **k)
+        c.execute("RELEASE parte")
+        return r
+    except Exception:
+        c.execute("ROLLBACK TO parte")
+        c.execute("RELEASE parte")
+        raise
+
+
+def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_extra=(), manual=False, exigir_parte=True):
+    """Devuelve (resultado, detalle, hecho_id). Resultado: nuevo, actualizado, repetido, no_es_parte."""
+    h, ruta = guardar_archivo(datos, nombre)
+    previo = c.execute("SELECT a.hecho_id, h.id FROM archivos a LEFT JOIN hechos h ON h.id=a.hecho_id WHERE a.hash=?", (h,)).fetchone()
+    if previo and (previo["id"] or not manual):
+        return "repetido", "Este archivo ya estaba cargado", previo["id"]
+    texto, encabezado = lector.texto_de_archivo(datos)
+    r = lector.leer_parte(texto, encabezado, nombre, asunto, cpr_remitente)
+    if exigir_parte and not r["es_parte"]:
+        return "no_es_parte", f"Es de otro CPR ({r['otro_cpr']})" if r["otro_cpr"] else "El documento no parece un parte urgente", None
+    d, avisos = r["datos"], r["avisos"] + list(avisos_extra)
+    viejo = None
+    if d["cpr"] and d["nro"] and d["anio"]:
+        iguales = c.execute("SELECT * FROM hechos WHERE cpr=? AND nro=? AND anio=?", (d["cpr"], d["nro"], d["anio"])).fetchall()
+        viejo = next((x for x in iguales if mismo_hecho(c, x, d, r["personas"])), None)
+        if iguales and not viejo:
+            avisos.append(f"El CPR ya usó el número {d['nro']} para otro hecho ({iguales[0]['tipo']}, {'/'.join(reversed((iguales[0]['fecha'] or '').split('-')))})")
+    if viejo and not viejo["editado"] and all((d[k] or None) == (viejo[k] or None) for k in CAMPOS):
+        c.execute("INSERT OR REPLACE INTO archivos VALUES(?,?,?,?,?)", (h, viejo["id"], nombre, ruta, ahora()))
+        return "repetido", "Mismo parte, sin cambios", viejo["id"]
+    if viejo:
+        hid, resultado = viejo["id"], "actualizado"
+        avisos = json.loads(viejo["avisos"]) if viejo["editado"] else avisos
+        if viejo["editado"]:
+            avisos.append("Llegó otra versión de este parte; no se pisaron las correcciones hechas a mano: comparar con el original")
+        else:
+            avisos.append("Llegó otra versión de este parte y se actualizaron los datos: verificar")
+            nuevos = {k: v for k, v in d.items() if v not in (None, "") and k not in ("cpr", "nro", "anio")}
+            if d["tipo"] == "Otros":
+                nuevos.pop("tipo", None)
+            c.execute(f"UPDATE hechos SET {','.join(k + '=?' for k in nuevos)} WHERE id=?", [*nuevos.values(), hid])
+            if nuevos.get("lat") is None and viejo["lat"] is not None:
+                avisos = [a for a in avisos if not a.startswith("Sin coordenadas")]
+            if r["personas"]:
+                poner_personas(c, hid, r["personas"])
+        c.execute("UPDATE hechos SET avisos=?,estado='revisar',archivo=?,nombre_archivo=?,modificado=? WHERE id=?",
+                  (json.dumps(list(dict.fromkeys(avisos)), ensure_ascii=False), ruta, nombre, ahora(), hid))
+    else:
+        resultado = "nuevo"
+        cur = c.execute(
+            f"INSERT INTO hechos({','.join(CAMPOS)},avisos,estado,origen,archivo,nombre_archivo,creado,modificado) "
+            f"VALUES({','.join('?' * (len(CAMPOS) + 7))})",
+            [d[k] for k in CAMPOS] + [json.dumps(avisos, ensure_ascii=False), "revisar" if avisos else "ok",
+                                      origen, ruta, nombre, ahora(), ahora()])
+        hid = cur.lastrowid
+        poner_personas(c, hid, r["personas"])
+    c.execute("INSERT OR REPLACE INTO archivos VALUES(?,?,?,?,?)", (h, hid, nombre, ruta, ahora()))
+    return resultado, "; ".join(avisos), hid
+
+
+# ------------------------------------------------------------ lectura del mail
+def leer_correo(quien="automático"):
+    if not candado.acquire(timeout=1):
+        return {"error": "Ya hay una lectura en curso."}
+    c = abrir()
+    try:
+        conf = cfg(c, "correo")
+        if not conf or not conf.get("clave"):
+            return {"error": "Falta configurar la casilla de Gmail."}
+        conf = dict(conf, clave=secreto.descifrar(conf["clave"]))
+        remitentes = {canon(k): v for k, v in cfg(c, "remitentes", REMITENTES).items()}
+        cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0}
+
+        def procesar(info, adj):
+            cpr = remitentes.get(canon(info["de"])) if remitentes else cpr_por_direccion(info["de"])
+            conocido = bool(cpr)
+            hay_word = any(k == "word" for k, _, _ in adj)
+            for clase, nombre, datos in adj:
+                # por la misma casilla llegan planillas y radiogramas: solo reclama lo que se anuncia como parte
+                rotulo = lector.norm(info["asunto"] + " " + nombre)
+                sospecha = re.search(r"\bP\.?\s?U\b|PARTE\s+URG", rotulo) and not re.search(r"PLANILLA|RADIOGRAMA|\bRAD\b|\bAVL\b", rotulo)
+                ruta = hid = None
+                pendiente = 0
+                if clase == "pdf":
+                    if hay_word or not sospecha:
+                        continue
+                    res, det = "sin_leer", "Llegó en PDF: hay que cargarlo a mano"
+                else:
+                    try:
+                        extra = () if conocido or not remitentes else (f"El remitente {info['de']} no está registrado como CPR",)
+                        res, det, hid = importar(c, datos, nombre, "mail", info["asunto"], cpr, extra)
+                    except lector.NoLegible as e:
+                        res, det = "sin_leer", str(e)
+                    except Exception as e:
+                        logging.exception("Error leyendo %s", nombre)
+                        res, det = "sin_leer", f"Error al leer el archivo: {e}"
+                if res in ("sin_leer", "no_es_parte") and sospecha:
+                    pendiente = 1
+                    ruta = guardar_archivo(datos, nombre)[1]
+                    cuenta["pendiente"] += 1
+                if res in cuenta:
+                    cuenta[res] += 1
+                ya = c.execute("SELECT 1 FROM correos WHERE mid=? AND archivo=?", (info["mid"], nombre)).fetchone()
+                if not ya:
+                    c.execute("INSERT INTO correos(mid,de,asunto,fecha,archivo,ruta,resultado,detalle,pendiente,hecho_id) "
+                              "VALUES(?,?,?,?,?,?,?,?,?,?)", (info["mid"], info["de"], info["asunto"], info["fecha"], nombre,
+                                                              ruta, res, det, pendiente, hid))
+            c.commit()
+
+        def avanzar(validez, uid):
+            guardado = cfg(c, "correo")
+            guardado.update(uidvalidity=validez, ultimo_uid=uid)
+            cfg_poner(c, "correo", guardado)
+            c.commit()
+
+        try:
+            cuenta["mails"] = correo.leer_nuevos(conf, procesar, avanzar)
+            cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": True, **cuenta})
+            c.commit()
+            return cuenta
+        except (correo.ErrorCorreo, secreto.NoSePuede) as e:
+            c.rollback()
+            cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": False, "error": str(e)})
+            c.commit()
+            return {"error": str(e)}
+    finally:
+        c.close()
+        candado.release()
+
+
+def respaldar():
+    destino = DATOS / "respaldos" / f"partes-{date.today().isoformat()}.db"
+    if destino.exists():
+        return
+    tmp = destino.with_suffix(".tmp")
+    o, d = sqlite3.connect(BD), sqlite3.connect(tmp)
+    try:
+        o.backup(d)
+    finally:
+        d.close()
+        o.close()
+    tmp.replace(destino)
+    for v in sorted((DATOS / "respaldos").glob("partes-*.db"))[:-30]:
+        v.unlink()
+
+
+def completar_telefonos():
+    """Una sola vez: agrega los teléfonos a los partes cargados con el lector anterior."""
+    c = abrir()
+    try:
+        if cfg(c, "telefonos"):
+            return
+        for h in c.execute("SELECT id,archivo FROM hechos WHERE archivo IS NOT NULL").fetchall():
+            try:
+                r = lector.leer_parte(*lector.texto_de_archivo((DATOS / "originales" / h["archivo"]).read_bytes()))
+            except (OSError, lector.NoLegible):
+                continue
+            for p in r["personas"]:
+                if p.get("telefono"):
+                    c.execute("UPDATE personas SET telefono=? WHERE hecho_id=? AND COALESCE(telefono,'')='' AND (dni=? OR nombre=?)",
+                              (p["telefono"], h["id"], p.get("dni") or "-", p.get("nombre") or "-"))
+        cfg_poner(c, "telefonos", True)
+        c.commit()
+    finally:
+        c.close()
+
+
+def tarea_periodica():
+    try:
+        completar_telefonos()
+    except Exception:
+        logging.exception("Error completando teléfonos")
+    while True:
+        espera = 5
+        try:
+            respaldar()
+            c = abrir()
+            conf = cfg(c, "correo")
+            c.close()
+            if conf and conf.get("activo"):
+                espera = max(1, int(conf.get("minutos", 5)))
+                r = leer_correo()
+                if r.get("error"):
+                    logging.warning("Lectura de mail: %s", r["error"])
+        except Exception:
+            logging.exception("Error en la tarea periódica")
+        time.sleep(espera * 60)
+
+
+# ------------------------------------------------------------ web
+def bd():
+    if "bd" not in g:
+        g.bd = abrir()
+    return g.bd
+
+
+@app.teardown_appcontext
+def _cerrar(_):
+    c = g.pop("bd", None)
+    if c:
+        c.close()
+
+
+@app.before_request
+def _anti_csrf():
+    if request.method not in ("GET", "HEAD") and request.headers.get("X-Partes") != "1":
+        abort(403)
+
+
+@app.after_request
+def _cabeceras(r):
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    r.headers["X-Frame-Options"] = "DENY"
+    r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    r.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com https://wms.ign.gob.ar; "
+        "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+    if request.path.startswith("/api/"):
+        r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+def falla(msg, codigo=400):
+    return jsonify(error=msg), codigo
+
+
+@app.errorhandler(Exception)
+def _error(e):
+    codigo = getattr(e, "code", 500)
+    if codigo == 500:
+        logging.exception("Error interno")
+    textos = {403: "No tiene permiso para esto.", 404: "No se encontró.", 413: "El archivo es demasiado grande.",
+              500: "Error interno. Quedó anotado en el registro del servidor."}
+    return falla(textos.get(codigo, "Pedido no válido."), codigo)
+
+
+def usuario_actual():
+    if "celular" in g:  # cambio que llegó cifrado desde un celular vinculado
+        return g.celular
+    if "uid" not in session:
+        return None
+    u = bd().execute("SELECT * FROM usuarios WHERE id=? AND activo=1", (session["uid"],)).fetchone()
+    return u if u and u["version"] == session.get("v") else None
+
+
+def requiere(*roles):
+    def deco(f):
+        @wraps(f)
+        def w(*a, **k):
+            g.u = usuario_actual()
+            if not g.u:
+                return falla("Hay que iniciar sesión.", 401)
+            if roles and g.u["rol"] not in roles:
+                return falla("No tiene permiso para esto.", 403)
+            return f(*a, **k)
+        return w
+    return deco
+
+
+GESTION = ("coordinacion", "turno")
+
+
+def cuerpo():
+    j = request.get_json(silent=True)
+    if not isinstance(j, dict):
+        abort(400)
+    return j
+
+
+def es_local():
+    """True solo si se abre desde la misma PC, sin pasar por un proxy (Tailscale, etc.)."""
+    return request.remote_addr in ("127.0.0.1", "::1") and not any(
+        request.headers.get(h) for h in ("X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "Tailscale-User-Login"))
+
+
+@app.get("/")
+def inicio():
+    return send_from_directory(BASE / "static", "index.html", max_age=0)
+
+
+@app.get("/static/<path:p>")
+def estaticos(p):
+    return send_from_directory(BASE / "static", p, max_age=86400 if p.startswith("vendor/") else 0)
+
+
+@app.get("/api/estado")
+def estado():
+    hay = bd().execute("SELECT 1 FROM usuarios LIMIT 1").fetchone()
+    u = usuario_actual()
+    r = {"instalado": bool(hay), "local": es_local(), "demo": DEMO, "usuario": None, "version": actualizar.VERSION,
+         "cprs": lector.CPRS, "tipos": [[n, s] for n, s, _ in lector.TIPOS], "contravenciones": lector.CONTRAVENCIONES}
+    if u:
+        r["usuario"] = {k: u[k] for k in ("id", "usuario", "nombre", "rol", "cpr")}
+        q, p = "SELECT COUNT(*), MAX(modificado), COALESCE(SUM(estado='revisar'),0) FROM hechos", []
+        if u["rol"] == "cpr":
+            q, p = q + " WHERE cpr=?", [u["cpr"]]
+        t = bd().execute(q, p).fetchone()
+        r["marca"] = f"{t[0]}|{t[1]}"
+        if u["rol"] != "cpr":
+            r["pendientes"] = t[2] + bd().execute("SELECT COUNT(*) FROM correos WHERE pendiente=1").fetchone()[0]
+            r["lectura"] = cfg(bd(), "ultima_lectura")
+            r["celulares_error"] = NUBE.estado["error"]
+            if es_local():
+                r["actualizacion"] = {**actualizar.estado, "puede": actualizar.INSTALADA}
+            r["correo_listo"] = bool((cfg(bd(), "correo") or {}).get("clave"))
+    return jsonify(r)
+
+
+def clave_valida(k):
+    return isinstance(k, str) and 8 <= len(k) <= 200
+
+
+def entrar(u):
+    session.clear()
+    session.permanent = True
+    session["uid"], session["v"] = u["id"], u["version"]
+
+
+@app.post("/api/instalar")
+def instalar():
+    if not es_local():
+        return falla("El primer usuario se crea desde la PC donde está instalada la app.", 403)
+    j = cuerpo()
+    us, no = str(j.get("usuario", "")).strip(), str(j.get("nombre", "")).strip()
+    if not us or not clave_valida(j.get("clave")):
+        return falla("Completar usuario y una contraseña de 8 caracteres o más.")
+    c = bd()
+    c.execute("BEGIN IMMEDIATE")
+    if c.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone():
+        return falla("La app ya está instalada.", 403)
+    c.execute("INSERT INTO usuarios(usuario,nombre,clave,rol) VALUES(?,?,?,'coordinacion')", (us, no or us, generate_password_hash(j["clave"])))
+    auditar(c, us, "Instalación")
+    c.commit()
+    entrar(c.execute("SELECT * FROM usuarios WHERE usuario=?", (us,)).fetchone())
+    return jsonify(ok=True)
+
+
+_fallos = {}
+_CLAVE_FALSA = generate_password_hash(secrets.token_hex(8))
+
+
+@app.post("/api/login")
+def login():
+    j = cuerpo()
+    us = str(j.get("usuario", "")).strip()[:100]
+    llave, t = us.lower(), time.time()
+    if len(_fallos) > 5000:
+        _fallos.clear()
+    recientes = [x for x in _fallos.get(llave, []) if t - x < 600]
+    if len(recientes) >= 6:
+        return falla("Demasiados intentos. Esperar 10 minutos.", 429)
+    u = bd().execute("SELECT * FROM usuarios WHERE usuario=? AND activo=1", (us,)).fetchone()
+    if not check_password_hash(u["clave"] if u else _CLAVE_FALSA, str(j.get("clave", ""))) or not u:
+        _fallos[llave] = recientes + [t]
+        return falla("Usuario o contraseña incorrectos.", 401)
+    _fallos.pop(llave, None)
+    entrar(u)
+    auditar(bd(), u["usuario"], "Ingreso")
+    bd().commit()
+    return jsonify(ok=True)
+
+
+@app.post("/api/salir")
+def salir():
+    session.clear()
+    return jsonify(ok=True)
+
+
+@app.post("/api/clave")
+@requiere()
+def cambiar_clave():
+    j = cuerpo()
+    if not check_password_hash(g.u["clave"], str(j.get("actual", ""))):
+        return falla("La contraseña actual no es correcta.")
+    if not clave_valida(j.get("nueva")):
+        return falla("La contraseña nueva debe tener 8 caracteres o más.")
+    bd().execute("UPDATE usuarios SET clave=?,version=version+1 WHERE id=?", (generate_password_hash(j["nueva"]), g.u["id"]))
+    auditar(bd(), g.u["usuario"], "Cambio de contraseña")
+    bd().commit()
+    session["v"] = g.u["version"] + 1
+    return jsonify(ok=True)
+
+
+# ---- hechos
+def alcance():
+    return (" AND h.cpr=?", [g.u["cpr"]]) if g.u["rol"] == "cpr" else ("", [])
+
+
+@app.get("/api/hechos")
+@requiere()
+def hechos():
+    filtro, p = alcance()
+    filas = bd().execute(
+        "SELECT h.id,h.cpr,h.nro,h.anio,h.tipo,h.extracto,h.fecha,h.hora,h.lugar,h.localidad,h.partido,h.cuartel,h.zona,"
+        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,"
+        "(SELECT COUNT(*) FROM personas p WHERE p.hecho_id=h.id AND p.rol='Imputado') imputados,"
+        "(SELECT GROUP_CONCAT(p.nombre||' '||COALESCE(p.dni,''),' ') FROM personas p WHERE p.hecho_id=h.id) gente "
+        f"FROM hechos h WHERE 1=1{filtro} ORDER BY h.fecha IS NULL DESC, h.fecha DESC, h.hora DESC, h.id DESC", p).fetchall()
+    r = [dict(f) for f in filas]
+    for f in r:
+        f["avisos"] = json.loads(f["avisos"])
+    return jsonify(r)
+
+
+@app.get("/api/personas")
+@requiere()
+def personas():
+    filtro, p = alcance()
+    r = [dict(x) for x in bd().execute(f"SELECT p.* FROM personas p JOIN hechos h ON h.id=p.hecho_id WHERE 1=1{filtro} ORDER BY p.id", p)]
+    auditar(bd(), g.u["usuario"], "Consulta del registro de personas")
+    bd().commit()
+    return jsonify(r)
+
+
+@app.get("/api/fichas")
+@requiere()
+def fichas():
+    r = {x["clave"]: json.loads(x["datos"]) for x in bd().execute("SELECT * FROM fichas")}
+    if g.u["rol"] == "cpr":  # cada CPR ve solo los contactos de personas de sus propios partes
+        propios = {x[0] for x in bd().execute("SELECT p.dni FROM personas p JOIN hechos h ON h.id=p.hecho_id WHERE h.cpr=?", (g.u["cpr"],))}
+        r = {k: v for k, v in r.items() if k in propios}
+    return jsonify(r)
+
+
+@app.put("/api/fichas")
+@requiere(*GESTION)
+def poner_ficha():
+    j = cuerpo()
+    clave, d = str(j.get("clave", ""))[:200], j.get("datos")
+    if not clave or not isinstance(d, dict):
+        abort(400)
+    v, e = validar({k: d.get(k) for k in ("lat", "lon")})
+    if e:
+        return falla(e)
+    limpio = {**v, **{k: str(d.get(k) or "").strip()[:1000] for k in ("telefono", "campo", "nota")}}
+    bd().execute("INSERT INTO fichas VALUES(?,?,?,?) ON CONFLICT(clave) DO UPDATE SET datos=excluded.datos,quien=excluded.quien,modificado=excluded.modificado",
+                 (clave, json.dumps(limpio, ensure_ascii=False), g.u["usuario"], ahora()))
+    auditar(bd(), g.u["usuario"], "Edición de contacto", clave)
+    bd().commit()
+    return jsonify(ok=True)
+
+
+def buscar(hid):
+    filtro, p = alcance()
+    h = bd().execute(f"SELECT * FROM hechos h WHERE h.id=?{filtro}", [hid] + p).fetchone()
+    if not h:
+        abort(404)
+    return h
+
+
+def etiqueta(h):
+    return f"CPR {h['cpr'] or '?'} PU {h['nro'] or 's/n'}/{h['anio'] or ''}"
+
+
+@app.get("/api/hechos/<int:hid>")
+@requiere()
+def hecho(hid):
+    h = dict(buscar(hid))
+    h["avisos"] = json.loads(h["avisos"])
+    h["personas"] = [dict(p) for p in bd().execute("SELECT * FROM personas WHERE hecho_id=? ORDER BY id", (hid,))]
+    h["archivos"] = [dict(a) for a in bd().execute("SELECT hash,nombre,recibido FROM archivos WHERE hecho_id=? ORDER BY recibido DESC", (hid,))]
+    auditar(bd(), g.u["usuario"], "Consulta", etiqueta(h))
+    bd().commit()
+    return jsonify(h)
+
+
+def validar(j):
+    v = {}
+    for k in CAMPOS:
+        if k not in j:
+            continue
+        x = j[k]
+        x = x.strip() if isinstance(x, str) else x
+        if k in ("lat", "lon"):
+            if x in (None, ""):
+                x = None
+            else:
+                try:
+                    x = float(str(x).replace(",", "."))
+                except ValueError:
+                    return None, "Las coordenadas no son válidas."
+                if not (-56 < x < -21 if k == "lat" else -74 < x < -53):
+                    return None, "Las coordenadas están fuera de Argentina. Van con signo menos, por ejemplo -37.47 y -58.83."
+        elif k in ("nro", "anio"):
+            try:
+                x = int(x) if x not in (None, "") else None
+            except (ValueError, TypeError):
+                return None, "El número y el año del parte van solo con números."
+        else:
+            x = str(x or "")[:20000]
+            if k == "fecha" and x:
+                try:
+                    date.fromisoformat(x)
+                except ValueError:
+                    return None, "La fecha no es válida."
+            if k == "hora" and x and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x):
+                return None, "La hora no es válida."
+            if k == "cpr" and x not in lector.CPRS:
+                return None, "Elegir el CPR."
+            if k == "tipo" and x not in [t[0] for t in lector.TIPOS]:
+                return None, "Elegir el tipo de hecho."
+            x = x or None if k in ("fecha", "hora", "cpr") else x
+        v[k] = x
+    if ("lat" in v or "lon" in v) and (v.get("lat") is None) != (v.get("lon") is None):
+        return None, "Faltan la latitud o la longitud."
+    return v, None
+
+
+@app.post("/api/hechos")
+@requiere(*GESTION)
+def crear():
+    j = cuerpo()
+    v, e = validar(j)
+    if e:
+        return falla(e)
+    if not v.get("cpr") or not v.get("fecha") or not v.get("tipo"):
+        return falla("Completar al menos CPR, fecha y tipo de hecho.")
+    c = bd()
+    if v.get("nro"):
+        v["anio"] = v.get("anio") or int(v["fecha"][:4])
+        if c.execute("SELECT 1 FROM hechos WHERE cpr=? AND nro=? AND anio=? AND fecha=?", (v["cpr"], v["nro"], v["anio"], v["fecha"])).fetchone():
+            return falla("Ese parte ya está cargado para ese CPR y esa fecha.")
+    v.update(origen="manual", editado=1, estado="ok", creado=ahora(), modificado=ahora())
+    cur = c.execute(f"INSERT INTO hechos({','.join(v)}) VALUES({','.join('?' * len(v))})", list(v.values()))
+    poner_personas(c, cur.lastrowid, [p for p in j.get("personas") or [] if isinstance(p, dict)])
+    auditar(c, g.u["usuario"], "Alta manual", etiqueta({"cpr": v["cpr"], "nro": v.get("nro"), "anio": v.get("anio")}))
+    c.commit()
+    return jsonify(id=cur.lastrowid)
+
+
+@app.put("/api/hechos/<int:hid>")
+@requiere(*GESTION)
+def editar(hid):
+    h, j, c = buscar(hid), cuerpo(), bd()
+    v, e = validar(j)
+    if e:
+        return falla(e)
+    cambios = [k for k, x in v.items() if (x or None) != (h[k] or None)]
+    if cambios or "personas" in j:
+        v["editado"] = 1
+    if j.get("confirmar"):
+        v.update(estado="ok", avisos="[]")
+    elif v.get("lat") is not None:
+        a = [x for x in json.loads(h["avisos"]) if "oordenadas" not in x]
+        v.update(avisos=json.dumps(a, ensure_ascii=False), estado="revisar" if a else "ok")
+    if v:
+        v["modificado"] = ahora()
+        c.execute(f"UPDATE hechos SET {','.join(k + '=?' for k in v)} WHERE id=?", [*v.values(), hid])
+    if isinstance(j.get("personas"), list):
+        poner_personas(c, hid, [p for p in j["personas"] if isinstance(p, dict)])
+    auditar(c, g.u["usuario"], "Edición" if cambios or "personas" in j else "Confirmación",
+            etiqueta(h) + (": " + ", ".join(cambios) if cambios else ""))
+    c.commit()
+    return jsonify(ok=True)
+
+
+@app.delete("/api/hechos/<int:hid>")
+@requiere("coordinacion")
+def borrar(hid):
+    h, c = buscar(hid), bd()
+    c.execute("DELETE FROM personas WHERE hecho_id=?", (hid,))
+    c.execute("DELETE FROM hechos WHERE id=?", (hid,))
+    auditar(c, g.u["usuario"], "Borrado", etiqueta(h))
+    c.commit()
+    return jsonify(ok=True)
+
+
+@app.get("/api/hechos/<int:hid>/archivo/<h>")
+@requiere()
+def original(hid, h):
+    buscar(hid)
+    a = bd().execute("SELECT * FROM archivos WHERE hash=? AND hecho_id=?", (h, hid)).fetchone()
+    if not a:
+        abort(404)
+    return send_file(DATOS / "originales" / a["ruta"], as_attachment=True, download_name=a["nombre"], mimetype="application/octet-stream")
+
+
+@app.post("/api/subir")
+@requiere(*GESTION)
+def subir():
+    r = []
+    with candado:
+        c = bd()
+        for f in request.files.getlist("archivos")[:100]:
+            nombre = Path(f.filename or "parte").name[:200]
+            try:
+                res, det, hid = importar(c, f.read(), nombre, "subido", manual=True)
+            except lector.NoLegible as e:
+                res, det, hid = "sin_leer", str(e), None
+            except Exception as e:
+                logging.exception("Error leyendo %s", nombre)
+                res, det, hid = "sin_leer", f"Error al leer el archivo: {e}", None
+            r.append({"archivo": nombre, "resultado": res, "detalle": det, "id": hid})
+        auditar(c, g.u["usuario"], "Carga de archivos", f"{len(r)} archivo(s)")
+        c.commit()
+    return jsonify(r)
+
+
+@app.post("/api/exportar")
+@requiere()
+def exportar():
+    ids = [i for i in cuerpo().get("ids", []) if isinstance(i, int)]
+    filtro, p = alcance()
+    pedidos = set(ids)
+    columnas = ["cpr", "nro", "anio", "fecha", "hora", "tipo", "extracto", "calificacion", "modalidad", "lugar", "localidad",
+                "partido", "cuartel", "zona", "esclarecido", "lat", "lon", "ipp", "juzgado", "fiscalia", "sustraidos", "secuestrados", "sintesis"]
+    b = io.StringIO()
+    w = csv.writer(b, delimiter=";")
+    w.writerow(columnas + ["imputados"])
+    n = 0
+
+    def seguro(x):
+        if x is None:
+            return ""
+        if isinstance(x, float):
+            return str(x).replace(".", ",")
+        x = str(x)
+        return "'" + x if x[:1] in "=+-@\t\r" else x
+    for h in bd().execute(f"SELECT * FROM hechos h WHERE 1=1{filtro} ORDER BY fecha,hora", p).fetchall():
+        if h["id"] in pedidos:
+            imp = bd().execute("SELECT nombre,dni FROM personas WHERE hecho_id=? AND rol='Imputado'", (h["id"],)).fetchall()
+            w.writerow([seguro(h[k]) for k in columnas] + [seguro("; ".join(f"{i['nombre']} DNI {i['dni']}" for i in imp))])
+            n += 1
+    auditar(bd(), g.u["usuario"], "Exportación", f"{n} hechos")
+    bd().commit()
+    return Response("\ufeff" + b.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename=hechos-{date.today()}.csv"})
+
+
+# ---- mails
+@app.get("/api/correos")
+@requiere(*GESTION)
+def correos():
+    return jsonify([dict(x) for x in bd().execute(
+        "SELECT id,de,asunto,fecha,archivo,ruta IS NOT NULL tiene,resultado,detalle,pendiente,hecho_id FROM correos "
+        "ORDER BY pendiente DESC, fecha DESC, id DESC LIMIT 200")])
+
+
+@app.get("/api/correos/<int:i>/archivo")
+@requiere(*GESTION)
+def correo_archivo(i):
+    x = bd().execute("SELECT archivo,ruta FROM correos WHERE id=?", (i,)).fetchone()
+    if not x or not x["ruta"]:
+        abort(404)
+    return send_file(DATOS / "originales" / x["ruta"], as_attachment=True, download_name=x["archivo"], mimetype="application/octet-stream")
+
+
+@app.post("/api/correos/<int:i>/resolver")
+@requiere(*GESTION)
+def correo_resolver(i):
+    bd().execute("UPDATE correos SET pendiente=0 WHERE id=?", (i,))
+    auditar(bd(), g.u["usuario"], "Mail resuelto", str(i))
+    bd().commit()
+    return jsonify(ok=True)
+
+
+@app.post("/api/correo/leer")
+@requiere(*GESTION)
+def correo_leer():
+    r = leer_correo(g.u["usuario"])
+    return (jsonify(r), 400) if r.get("error") else jsonify(r)
+
+
+@app.get("/api/config")
+@requiere("coordinacion")
+def ver_config():
+    x = cfg(bd(), "correo") or {}
+    return jsonify(correo={"usuario": x.get("usuario", ""), "carpeta": x.get("carpeta", "INBOX"), "minutos": x.get("minutos", 5),
+                           "desde": x.get("desde", f"{date.today().year}-01-01"), "activo": bool(x.get("activo")),
+                           "tiene_clave": bool(x.get("clave"))},
+                   remitentes=cfg(bd(), "remitentes", REMITENTES), cifrado=secreto.CIFRA, red=bool(cfg(bd(), "red")), direcciones=[f"http://{d}:{PUERTO}" for d in direcciones()],
+                   auditoria=[dict(a) for a in bd().execute("SELECT * FROM auditoria ORDER BY id DESC LIMIT 100")],
+                   usuarios=[dict(u) for u in bd().execute("SELECT id,usuario,nombre,rol,cpr,activo FROM usuarios ORDER BY nombre")])
+
+
+@app.put("/api/config/correo")
+@requiere("coordinacion")
+def poner_correo():
+    j, c = cuerpo(), bd()
+    viejo = cfg(c, "correo") or {}
+    try:
+        n = {"usuario": str(j.get("usuario", "")).strip(), "carpeta": str(j.get("carpeta") or "INBOX").strip(),
+             "minutos": min(120, max(1, int(j.get("minutos") or 5))), "desde": date.fromisoformat(j.get("desde", "")).isoformat(),
+             "activo": bool(j.get("activo"))}
+    except (ValueError, TypeError):
+        return falla("Revisar la fecha y los minutos.")
+    nueva = str(j.get("clave") or "")
+    if not nueva and n["usuario"] != viejo.get("usuario"):
+        return falla("Poner la contraseña de aplicación de esta casilla.")
+    try:
+        clara = nueva or secreto.descifrar(viejo["clave"])
+        correo.conectar(n["usuario"], clara, n["carpeta"]).logout()
+        n["clave"] = secreto.cifrar(clara)
+    except (correo.ErrorCorreo, secreto.NoSePuede) as e:
+        return falla(str(e))
+    if all(viejo.get(k) == n[k] for k in ("usuario", "carpeta", "desde")):
+        n.update({k: viejo[k] for k in ("uidvalidity", "ultimo_uid") if k in viejo})
+    with candado:
+        cfg_poner(c, "correo", n)
+        auditar(c, g.u["usuario"], "Configuración de mail", n["usuario"])
+        c.commit()
+    return jsonify(ok=True)
+
+
+@app.put("/api/config/remitentes")
+@requiere("coordinacion")
+def poner_remitentes():
+    r = {}
+    for k, v in cuerpo().items():
+        k = str(k).strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", k) or v not in lector.CPRS:
+            return falla(f"Revisar la dirección «{k}».")
+        r[k] = v
+    cfg_poner(bd(), "remitentes", r)
+    auditar(bd(), g.u["usuario"], "Remitentes", f"{len(r)} direcciones")
+    bd().commit()
+    return jsonify(ok=True)
+
+
+@app.put("/api/config/red")
+@requiere("coordinacion")
+def poner_red():
+    v = bool(cuerpo().get("red"))
+    cfg_poner(bd(), "red", v)
+    auditar(bd(), g.u["usuario"], "Acceso desde otras PC", "sí" if v else "no")
+    bd().commit()
+    return jsonify(ok=True)
+
+
+# ---- celulares (Firebase) y versión
+@app.get("/api/nube")
+@requiere("coordinacion")
+def ver_nube():
+    x = NUBE.conf(bd())
+    return jsonify(activa=bool(x), url=x["url"] if x else "", celulares=NUBE.celulares, **NUBE.estado)
+
+
+@app.put("/api/nube")
+@requiere("coordinacion")
+def poner_nube():
+    url, clave = nube.leer_config(cuerpo().get("texto"))
+    if not url:
+        return falla("Falta la dirección de la base (databaseURL). Aparece recién después de crear la Realtime Database.")
+    if not clave:
+        return falla("Falta la clave web (apiKey). Empieza con AIza.")
+    try:
+        NUBE.guardar(bd(), url, clave)
+    except nube.ErrorNube as e:
+        return falla(str(e))
+    auditar(bd(), g.u["usuario"], "Celulares", "Firebase conectado")
+    bd().commit()
+    return jsonify(ok=True)
+
+
+@app.post("/api/nube/codigo")
+@requiere("coordinacion")
+def codigo_nube():
+    nombre = str(cuerpo().get("nombre", "")).strip()
+    if not nombre:
+        return falla("Poner de quién es el celular.")
+    try:
+        r = NUBE.codigo(bd(), nombre)
+    except (nube.ErrorNube, secreto.NoSePuede) as e:
+        return falla(str(e))
+    auditar(bd(), g.u["usuario"], "Código para vincular un celular", nombre)
+    bd().commit()
+    return jsonify(codigo=r)
+
+
+@app.post("/api/nube/baja")
+@requiere("coordinacion")
+def baja_nube():
+    seguir = not cuerpo().get("apagar")
+    try:
+        NUBE.dar_de_baja(bd(), seguir)
+    except (nube.ErrorNube, secreto.NoSePuede) as e:
+        return falla(str(e))
+    auditar(bd(), g.u["usuario"], "Celulares dados de baja", "se cambió la clave" if seguir else "se apagó la copia")
+    bd().commit()
+    return jsonify(ok=True)
+
+
+@app.get("/api/version")
+def ver_version():
+    return jsonify({k: actualizar.estado[k] for k in ("version", "bajando", "error")})
+
+
+@app.post("/api/actualizar")
+@requiere(*GESTION)
+def actualizar_app():
+    if not es_local():
+        return falla("La actualización se hace desde la PC donde está instalada la app.", 403)
+    if cuerpo().get("buscar"):
+        try:
+            return jsonify(nueva=actualizar.buscar())
+        except (OSError, ValueError, KeyError):
+            return falla("No se pudo consultar GitHub. Revisar internet y probar de nuevo.")
+    try:
+        actualizar.instalar(CASA / "actualizacion", lambda: os._exit(0))
+    except RuntimeError as e:
+        return falla(str(e))
+    auditar(bd(), g.u["usuario"], "Actualización", str(actualizar.estado["nueva"]))
+    bd().commit()
+    return jsonify(ok=True)
+
+
+@app.post("/api/usuarios")
+@requiere("coordinacion")
+def poner_usuario():
+    j, c = cuerpo(), bd()
+    rol, us = j.get("rol"), str(j.get("usuario", "")).strip()[:100]
+    cpr = j.get("cpr") if rol == "cpr" else None
+    if not us or rol not in ROLES or (rol == "cpr" and cpr not in lector.CPRS):
+        return falla("Completar usuario, permiso y CPR.")
+    no, activo = str(j.get("nombre", "")).strip()[:100] or us, 1 if j.get("activo", True) else 0
+    clave = j.get("clave")
+    if clave and not clave_valida(clave):
+        return falla("La contraseña debe tener 8 caracteres o más.")
+    try:
+        if j.get("id"):
+            if j["id"] == g.u["id"] and (rol != "coordinacion" or not activo):
+                return falla("No se puede quitar el permiso a uno mismo.")
+            c.execute("UPDATE usuarios SET usuario=?,nombre=?,rol=?,cpr=?,activo=? WHERE id=?", (us, no, rol, cpr, activo, j["id"]))
+            if clave:
+                c.execute("UPDATE usuarios SET clave=?,version=version+1 WHERE id=?", (generate_password_hash(clave), j["id"]))
+                if j["id"] == g.u["id"]:
+                    session["v"] = g.u["version"] + 1
+        else:
+            if not clave:
+                return falla("Poner una contraseña inicial.")
+            c.execute("INSERT INTO usuarios(usuario,nombre,clave,rol,cpr) VALUES(?,?,?,?,?)", (us, no, generate_password_hash(clave), rol, cpr))
+    except sqlite3.IntegrityError:
+        return falla("Ese usuario ya existe.")
+    auditar(c, g.u["usuario"], "Usuario", us)
+    c.commit()
+    return jsonify(ok=True)
+
+
+def direcciones():
+    r = set()
+    try:
+        r |= {i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+    except OSError:
+        pass
+    return sorted(x for x in r if not x.startswith("127."))
+
+
+NUBE = nube.Nube(sys.modules[__name__])
+
+
+def preparar():
+    logging.basicConfig(filename=DATOS / "servidor.log", level=logging.INFO, encoding="utf-8",
+                        format="%(asctime)s %(levelname)s %(message)s")
+    if DEMO:
+        import demo
+        demo.cargar(sys.modules[__name__])
+    else:
+        threading.Thread(target=tarea_periodica, daemon=True).start()
+    threading.Thread(target=NUBE.correr, daemon=True).start()
+
+
+def servir():
+    from waitress import serve
+    c = abrir()
+    red = cfg(c, "red")
+    c.close()
+    serve(app, host="0.0.0.0" if red and not DEMO else "127.0.0.1", port=PUERTO, threads=8)
+
+
+if __name__ == "__main__":
+    preparar()
+    print(f"Partes Urgentes en http://localhost:{PUERTO}" + ("  (DEMO: usuario demo, contraseña demo1234)" if DEMO else ""))
+    servir()

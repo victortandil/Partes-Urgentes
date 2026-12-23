@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+def v = new Properties(); rootProject.file('../version.properties').withInputStream { v.load(it) }
+def web = layout.buildDirectory.dir('web')
+// la pantalla es la misma de la PC (pc/static) más lo propio del celular (android/www)
+tasks.register('armarWeb', Sync) { into web; from(rootProject.file('www')) { into 'www' }; from(rootProject.file('../pc/static')) { into 'www/static'; exclude 'index.html', 'arranque.js', 'celulares.js', 'manifest.json', 'vendor/qrcode.js' } }
+android {
+    namespace 'com.victortandil.partesurgentes'
+    compileSdk 35
+    defaultConfig { applicationId 'com.victortandil.partesurgentes'; minSdk 29; targetSdk 35; versionCode v['code'].toInteger(); versionName v['name'] }
+    dependenciesInfo { includeInApk false }
+    buildFeatures { buildConfig true }
+    sourceSets { main { assets.srcDirs = [web] } }
+    signingConfigs { release { def ks = System.getenv('KEYSTORE_FILE'); if (ks) { storeFile file(ks); storePassword System.getenv('KEYSTORE_PASSWORD'); keyAlias 'partes'; keyPassword System.getenv('KEYSTORE_PASSWORD') } } }
+    buildTypes {
+        debug { if (project.hasProperty('firmaDebug')) signingConfig signingConfigs.release }
+        release { minifyEnabled false; signingConfig System.getenv('KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+tasks.named('preBuild') { dependsOn 'armarWeb' }
+dependencies { implementation 'androidx.core:core:1.13.1' }
