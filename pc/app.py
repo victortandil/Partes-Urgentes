@@ -1,5 +1,7 @@
 """Partes Urgentes - servidor web. Uso: python app.py [--demo]"""
+import base64
 import csv
+import email.utils
 import hashlib
 import io
 import json
@@ -20,9 +22,9 @@ from flask import Flask, Response, abort, g, jsonify, request, send_file, send_f
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import actualizar
+import casilla
 import correo
 import lector
-import nube
 import secreto
 
 DEMO = "--demo" in sys.argv
@@ -59,7 +61,7 @@ CREATE TABLE IF NOT EXISTS archivos(hash TEXT PRIMARY KEY, hecho_id INTEGER, nom
 CREATE TABLE IF NOT EXISTS correos(id INTEGER PRIMARY KEY, mid TEXT, de TEXT, asunto TEXT, fecha TEXT, archivo TEXT,
   ruta TEXT, resultado TEXT, detalle TEXT, pendiente INTEGER DEFAULT 0, hecho_id INTEGER);
 CREATE TABLE IF NOT EXISTS fichas(clave TEXT PRIMARY KEY, datos TEXT, quien TEXT, modificado TEXT);
-CREATE TABLE IF NOT EXISTS nube_ops(id TEXT PRIMARY KEY, cuando TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS mails_leidos(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
 CREATE TABLE IF NOT EXISTS auditoria(id INTEGER PRIMARY KEY, cuando TEXT, usuario TEXT, accion TEXT, detalle TEXT);
 """
@@ -104,6 +106,7 @@ app.secret_key = _SECRETO
 app.config.update(MAX_CONTENT_LENGTH=60_000_000, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_NAME="partes_demo" if DEMO else "partes", PERMANENT_SESSION_LIFETIME=timedelta(days=7))
 candado = threading.Lock()  # una sola importación por vez
+LECTURA, PARAR, AVANCE = threading.Lock(), threading.Event(), {}  # una sola lectura de la casilla por vez
 
 
 # ------------------------------------------------------------ guardar partes
@@ -213,8 +216,8 @@ def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_ex
 
 # ------------------------------------------------------------ lectura del mail
 def leer_correo(quien="automático"):
-    if not candado.acquire(timeout=1):
-        return {"error": "Ya hay una lectura en curso."}
+    if not LECTURA.acquire(timeout=1):
+        return {"error": "Ya se está leyendo la casilla. Los partes van apareciendo a medida que se leen."}
     c = abrir()
     try:
         conf = cfg(c, "correo")
@@ -225,7 +228,11 @@ def leer_correo(quien="automático"):
         cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0}
 
         def procesar(info, adj):
-            cpr = remitentes.get(canon(info["de"])) if remitentes else cpr_por_direccion(info["de"])
+            with candado:
+                _procesar(info, adj)
+
+        def _procesar(info, adj):
+            cpr = remitentes.get(canon(info["de"])) if remitentes else info.get("cpr") or cpr_por_direccion(info["de"])
             conocido = bool(cpr)
             hay_word = any(k == "word" for k, _, _ in adj)
             for clase, nombre, datos in adj:
@@ -266,8 +273,20 @@ def leer_correo(quien="automático"):
             cfg_poner(c, "correo", guardado)
             c.commit()
 
+        def anotar(ids, ultima):
+            c.executemany("INSERT OR IGNORE INTO mails_leidos VALUES(?)", [(i,) for i in ids])
+            if ultima:
+                cfg_poner(c, "correo", {**cfg(c, "correo"), "ultima": ultima})
+            c.commit()
+
         try:
-            cuenta["mails"] = correo.leer_nuevos(conf, procesar, avanzar)
+            if conf.get("metodo") == "google":
+                cuenta["mails"] = casilla.leer_nuevos(
+                    conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(),
+                    lambda de: (remitentes.get(canon(email.utils.parseaddr(de)[1])) if remitentes else None) or casilla.cpr_de(de),
+                    procesar, anotar, lambda n, t: AVANCE.update(x=[n, t] if t > 8 else None), PARAR.is_set)
+            else:
+                cuenta["mails"] = correo.leer_nuevos(conf, procesar, avanzar)
             cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": True, **cuenta})
             c.commit()
             return cuenta
@@ -278,7 +297,8 @@ def leer_correo(quien="automático"):
             return {"error": str(e)}
     finally:
         c.close()
-        candado.release()
+        AVANCE.clear()
+        LECTURA.release()
 
 
 def respaldar():
@@ -388,8 +408,6 @@ def _error(e):
 
 
 def usuario_actual():
-    if "celular" in g:  # cambio que llegó cifrado desde un celular vinculado
-        return g.celular
     if "uid" not in session:
         return None
     u = bd().execute("SELECT * FROM usuarios WHERE id=? AND activo=1", (session["uid"],)).fetchone()
@@ -452,7 +470,7 @@ def estado():
         if u["rol"] != "cpr":
             r["pendientes"] = t[2] + bd().execute("SELECT COUNT(*) FROM correos WHERE pendiente=1").fetchone()[0]
             r["lectura"] = cfg(bd(), "ultima_lectura")
-            r["celulares_error"] = NUBE.estado["error"]
+            r["leyendo"] = AVANCE.get("x")
             if es_local():
                 r["actualizacion"] = {**actualizar.estado, "puede": actualizar.INSTALADA}
             r["correo_listo"] = bool((cfg(bd(), "correo") or {}).get("clave"))
@@ -820,7 +838,8 @@ def ver_config():
     x = cfg(bd(), "correo") or {}
     return jsonify(correo={"usuario": x.get("usuario", ""), "carpeta": x.get("carpeta", "INBOX"), "minutos": x.get("minutos", 5),
                            "desde": x.get("desde", f"{date.today().year}-01-01"), "activo": bool(x.get("activo")),
-                           "tiene_clave": bool(x.get("clave"))},
+                           "tiene_clave": bool(x.get("clave")) and x.get("metodo") != "google", "metodo": x.get("metodo") or ("clave" if x.get("clave") else ""),
+                           "url": x.get("url", ""), "casilla": x.get("casilla", "")},
                    remitentes=cfg(bd(), "remitentes", REMITENTES), cifrado=secreto.CIFRA, red=bool(cfg(bd(), "red")), direcciones=[f"http://{d}:{PUERTO}" for d in direcciones()],
                    auditoria=[dict(a) for a in bd().execute("SELECT * FROM auditoria ORDER BY id DESC LIMIT 100")],
                    usuarios=[dict(u) for u in bd().execute("SELECT id,usuario,nombre,rol,cpr,activo FROM usuarios ORDER BY nombre")])
@@ -848,10 +867,14 @@ def poner_correo():
         return falla(str(e))
     if all(viejo.get(k) == n[k] for k in ("usuario", "carpeta", "desde")):
         n.update({k: viejo[k] for k in ("uidvalidity", "ultimo_uid") if k in viejo})
-    with candado:
+    if not LECTURA.acquire(timeout=5):
+        return falla("Se está leyendo la casilla. Probar de nuevo en unos minutos.")
+    try:
         cfg_poner(c, "correo", n)
         auditar(c, g.u["usuario"], "Configuración de mail", n["usuario"])
         c.commit()
+    finally:
+        LECTURA.release()
     return jsonify(ok=True)
 
 
@@ -880,59 +903,78 @@ def poner_red():
     return jsonify(ok=True)
 
 
-# ---- celulares (Firebase) y versión
-@app.get("/api/nube")
+# ---- lector instalado en la cuenta de Google, y celulares
+@app.post("/api/lector/codigo")
 @requiere("coordinacion")
-def ver_nube():
-    x = NUBE.conf(bd())
-    return jsonify(activa=bool(x), url=x["url"] if x else "", celulares=NUBE.celulares, **NUBE.estado)
-
-
-@app.put("/api/nube")
-@requiere("coordinacion")
-def poner_nube():
-    url, clave = nube.leer_config(cuerpo().get("texto"))
-    if not url:
-        return falla("Falta la dirección de la base (databaseURL). Aparece recién después de crear la Realtime Database.")
-    if not clave:
-        return falla("Falta la clave web (apiKey). Empieza con AIza.")
+def codigo_lector():
+    """Código para pegar en Apps Script. Con cambiar=1 se genera otra clave: los equipos vinculados dejan de entrar."""
+    c = bd()
+    x = cfg(c, "lector_clave")
     try:
-        NUBE.guardar(bd(), url, clave)
-    except nube.ErrorNube as e:
+        if not x or cuerpo().get("cambiar"):
+            x = secreto.cifrar(casilla.clave_nueva())
+            cfg_poner(c, "lector_clave", x)
+            auditar(c, g.u["usuario"], "Lector de Gmail", "clave nueva")
+            c.commit()
+        return jsonify(casilla.codigo(secreto.descifrar(x)))
+    except secreto.NoSePuede as e:
         return falla(str(e))
-    auditar(bd(), g.u["usuario"], "Celulares", "Firebase conectado")
-    bd().commit()
-    return jsonify(ok=True)
 
 
-@app.post("/api/nube/codigo")
+@app.put("/api/config/lector")
 @requiere("coordinacion")
-def codigo_nube():
-    nombre = str(cuerpo().get("nombre", "")).strip()
+def poner_lector():
+    j, c = cuerpo(), bd()
+    viejo = cfg(c, "correo") or {}
+    try:
+        n = {"metodo": "google", "minutos": min(120, max(1, int(j.get("minutos") or 5))), "desde": date.fromisoformat(j.get("desde", "")).isoformat(), "activo": bool(j.get("activo"))}
+    except (ValueError, TypeError):
+        return falla("Revisar la fecha y los minutos.")
+    if not cfg(c, "lector_clave"):
+        return falla("Primero copiar el código del lector y pegarlo en Google.")
+    try:
+        n["url"] = casilla.direccion(j.get("url"))
+        n["clave"] = cfg(c, "lector_clave")
+        n["casilla"] = casilla.pedir(n["url"], secreto.descifrar(n["clave"]), "quien")["casilla"]
+        casilla.pedir(n["url"], secreto.descifrar(n["clave"]), "listar", desde=int(datetime.now().timestamp()) - 86400)
+    except (correo.ErrorCorreo, secreto.NoSePuede) as e:
+        return falla(str(e))
+    PARAR.set()
+    try:
+        with LECTURA:
+            if viejo.get("casilla") == n["casilla"] and viejo.get("desde") == n["desde"]:
+                n["ultima"] = viejo.get("ultima")
+            elif viejo.get("casilla") != n["casilla"]:
+                c.execute("DELETE FROM mails_leidos")
+            cfg_poner(c, "correo", n)
+            auditar(c, g.u["usuario"], "Configuración de mail", n["casilla"])
+            c.commit()
+    finally:
+        PARAR.clear()
+    if n["activo"]:
+        threading.Thread(target=leer_correo, daemon=True).start()
+    return jsonify(ok=True, casilla=n["casilla"])
+
+
+@app.post("/api/celular")
+@requiere("coordinacion")
+def codigo_celular():
+    nombre = str(cuerpo().get("nombre", "")).strip()[:60]
+    x = cfg(bd(), "correo") or {}
+    if x.get("metodo") != "google":
+        return falla("Primero hay que conectar la casilla con el lector de Google.")
     if not nombre:
         return falla("Poner de quién es el celular.")
     try:
-        r = NUBE.codigo(bd(), nombre)
-    except (nube.ErrorNube, secreto.NoSePuede) as e:
+        d = {"u": x["url"], "k": secreto.descifrar(x["clave"]), "n": nombre, "c": x["casilla"]}
+    except secreto.NoSePuede as e:
         return falla(str(e))
     auditar(bd(), g.u["usuario"], "Código para vincular un celular", nombre)
     bd().commit()
-    return jsonify(codigo=r)
+    return jsonify(codigo="PU2." + base64.urlsafe_b64encode(json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode()).decode().rstrip("="))
 
 
-@app.post("/api/nube/baja")
-@requiere("coordinacion")
-def baja_nube():
-    seguir = not cuerpo().get("apagar")
-    try:
-        NUBE.dar_de_baja(bd(), seguir)
-    except (nube.ErrorNube, secreto.NoSePuede) as e:
-        return falla(str(e))
-    auditar(bd(), g.u["usuario"], "Celulares dados de baja", "se cambió la clave" if seguir else "se apagó la copia")
-    bd().commit()
-    return jsonify(ok=True)
-
-
+# ---- versión
 @app.get("/api/version")
 def ver_version():
     return jsonify({k: actualizar.estado[k] for k in ("version", "bajando", "error")})
@@ -998,9 +1040,6 @@ def direcciones():
     return sorted(x for x in r if not x.startswith("127."))
 
 
-NUBE = nube.Nube(sys.modules[__name__])
-
-
 def preparar():
     logging.basicConfig(filename=DATOS / "servidor.log", level=logging.INFO, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(message)s")
@@ -1009,7 +1048,6 @@ def preparar():
         demo.cargar(sys.modules[__name__])
     else:
         threading.Thread(target=tarea_periodica, daemon=True).start()
-    threading.Thread(target=NUBE.correr, daemon=True).start()
 
 
 def servir():

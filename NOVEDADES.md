@@ -1,1 +1,4 @@
-- Escudo de la Superintendencia de Seguridad Rural como logo e ícono de la app
+- Cada equipo lee los partes por su cuenta al abrir la app o al tocar "Actualizar partes". El celular ya no depende de la PC ni de Firebase
+- La casilla se conecta sin contraseña de Gmail, con un lector propio que solo puede ver los mails
+- Los celulares se vuelven a vincular con un código nuevo desde la PC
+- Las correcciones quedan en el equipo donde se hacen

@@ -1,5 +1,5 @@
-"""Prueba la app instalada en un Android emulado, junto con la PC (demo) y un Firebase simulado."""
-import json, os, re, subprocess, sys, tempfile, time, traceback, urllib.request, http.cookiejar
+"""Prueba la app instalada en un Android emulado, con el lector de Google verdadero sobre un Gmail inventado."""
+import json, re, subprocess, sys, time, traceback, urllib.request
 from pathlib import Path
 import websocket
 R = Path(__file__).resolve().parent.parent; PKG = "com.victortandil.partesurgentes"; OUT = R / "salida"; OUT.mkdir(exist_ok=True); LOG, MAL = [], []; APK = str(R / "android/app/build/outputs/apk/debug/app-debug.apk")
@@ -38,28 +38,26 @@ class Web:
 def pin(): time.sleep(4); sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); time.sleep(3)
 def abrir(): sh(f"am start -n {PKG}/.MainActivity"); pin(); return Web()
 def app():
-    sys.path.insert(0, str(R / "pruebas")); import firebase_falso; firebase_falso.abrir(9400); FB = "http://127.0.0.1:9400"
-    pc = subprocess.Popen([sys.executable, "app.py", "--demo"], cwd=R / "pc", env={**os.environ, "PARTES_DATOS": tempfile.mkdtemp(), "PARTES_PRUEBA_NUBE": FB})
+    sys.path[:0] = [str(R / "pruebas"), str(R / "pc")]; import base64, casilla, partes_inventados as P
+    G = subprocess.Popen(["node", str(R / "pruebas/google_falso.js"), "9400"]); gf = lambda ruta, b="": json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:9400" + ruta, b.encode())))
     try:
-        op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        def api(ruta, metodo="GET", d=None):
-            with op.open(urllib.request.Request("http://127.0.0.1:8011/api/" + ruta, None if d is None else json.dumps(d).encode(), {"X-Partes": "1", "Content-Type": "application/json"}, method=metodo), timeout=60) as r: return json.load(r)
-        ok("PC en marcha", hasta(lambda: api("estado"))); api("login", "POST", dict(usuario="demo", clave="demo1234")); api("nube", "PUT", dict(texto=f'AIza{"x" * 35} {FB}')); cod = api("nube/codigo", "POST", dict(nombre="Jefe"))["codigo"]
+        k = casilla.clave_nueva(); hasta(lambda: gf("/codigo", casilla.codigo(k)["codigo"]) == {}); gf("/mails", json.dumps(P.casilla())); cod = "PU2." + base64.urlsafe_b64encode(json.dumps(dict(u="http://127.0.0.1:9400/exec", k=k, n="Jefe", c="casilla@ejemplo.test")).encode()).decode().rstrip("=")
         log(adb("install", "-r", APK, t=300)); adb("reverse", "tcp:9400", "tcp:9400"); log(sh("dumpsys webviewupdate | grep -i 'current webview'").strip())
-        sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5); foto("a1_bloqueo"); ok("no abre sin el PIN", not re.search("webview_devtools", sh("cat /proc/net/unix")))
+        sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5); ok("no abre sin el PIN", not re.search("webview_devtools", sh("cat /proc/net/unix")))
         sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); w = Web(); time.sleep(3); foto("a2_vincular"); ok("pide vincular", "Escanear el código" in w.js("return document.body.innerText"))
-        w.js(f"vincularCon({json.dumps(cod)}).catch(e=>console.error(e.message))"); ok("se vincula y baja los partes", hasta(lambda: w.js("return !!document.querySelector('#marco')&&M.hechos.length===240")), w.js("return document.querySelector('#app').innerText.slice(0,200)+' '+M.error")); time.sleep(2); foto("a3_inicio")
+        n = lambda: w.js("return HECHOS.length"); w.js(f"vincularCon({json.dumps(cod)}).catch(e=>console.error(e.message))"); ok("se vincula y lee la casilla solo", hasta(lambda: n() == 40 and w.js("return SIN.estado") == "listo", 120), w.js("return [HECHOS.length,SIN.estado,SIN.error]")); time.sleep(3); foto("a3_inicio")
         ok("deja lugar a la barra de estado", w.js("return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st'))") > 10)
         w.js("ir('mapa')"); time.sleep(12); foto("a4_mapa"); log("mapas de internet cargados", w.js("return document.querySelectorAll('.leaflet-tile-loaded').length")); w.js("ir('prevencion')"); time.sleep(6); foto("a5_prevencion"); w.js("ir('personas')"); time.sleep(3); foto("a6_personas"); w.js("ficha(S.hechos[0].id)"); time.sleep(2); foto("a7_ficha")
         sh("input keyevent 4"); time.sleep(1); ok("atrás cierra la ficha", w.js("return !document.querySelector('dialog')&&S.vista==='personas'")); sh("input keyevent 4"); time.sleep(1); ok("atrás vuelve al inicio", w.js("return S.vista") == "inicio")
-        i = w.js("return S.hechos[0].id"); w.js(f"await api('hechos/{i}','PUT',{{lugar:'Desde Android'}})"); ok("la corrección llega a la PC", hasta(lambda: api(f"hechos/{i}")["lugar"] == "Desde Android")); ok("la PC confirma", hasta(lambda: w.js("return M.cola.length===0")))
-        guardado = sh(f"run-as {PKG} cat shared_prefs/guardado.xml"); ok("clave guardada cifrada", "vinculo" in guardado and "AIza" not in guardado)
+        i = w.js("return S.hechos[0].id"); w.js(f"await api('hechos/{i}','PUT',{{lugar:'Desde Android'}});await BD.cola")
+        g = sh(f"run-as {PKG} cat shared_prefs/guardado.xml"); ok("clave guardada cifrada", "vinculo" in g and k not in g and "9400" not in g)
         w.js("N.compartir('prueba.gpx','application/gpx+xml',btoa('hola'))"); time.sleep(4); foto("a8_compartir"); ok("abre el menú para guardar o enviar", re.search("resolver|chooser|intentresolver", sh("dumpsys activity activities | grep -i -E 'topResumedActivity|mResumedActivity|ResumedActivity'"), re.I)); sh("input keyevent 4"); time.sleep(1)
-        sh(f"am force-stop {PKG}"); w = abrir(); ok("vuelve a abrir con lo guardado", hasta(lambda: w.js("return !!document.querySelector('#marco')&&M.hechos.length===240"), 20)); w.js("ir('ajustes')"); time.sleep(2); foto("a9_ajustes")
-        sh("svc wifi disable; svc data disable"); adb("reverse", "--remove-all"); time.sleep(2); sh(f"am force-stop {PKG}"); w = abrir(); ok("abre sin internet", hasta(lambda: w.js("return M.hechos.length===240"), 20) and hasta(lambda: w.js("return M.red==='sin'"), 60)); foto("b1_sinred"); sh("svc wifi enable; svc data enable"); adb("reverse", "tcp:9400", "tcp:9400")
-        api("nube/baja", "POST", {}); ok("dado de baja borra los datos", hasta(lambda: w.js("return document.body.innerText.includes('desvinculado')&&(await G.op('readonly',s=>s.getAll())).length===0"), 60)); foto("b2_baja")
-        e = [l for l in adb("logcat", "-d", "-s", "Partes:*", "AndroidRuntime:E").decode(errors="replace").splitlines() if "ERROR" in l or "FATAL" in l]; ok("sin errores", not e, e[:6])
-    finally: pc.kill()
+        gf("/cuenta"); gf("/mas", json.dumps([P.mail(501, '"CPR Tandil" <cpr.tandil@ejemplo.test>', "P.U. 501", P.HOY, [("PU 501.docx", P.parte("Tandil", 501, P.HOY - P.timedelta(days=1), 501))])]))
+        sh(f"am force-stop {PKG}"); w = abrir(); ok("al volver a abrir trae el parte nuevo solo", hasta(lambda: n() == 41, 60), n()); q = gf("/cuenta"); ok("sin volver a bajar todo", q["bajar"] == 1, q); ok("conserva la corrección", w.js(f"return HECHOS.find(h=>h.id==={i}).lugar") == "Desde Android"); w.js("ir('ajustes')"); time.sleep(2); foto("a9_ajustes")
+        sh("svc wifi disable; svc data disable"); adb("reverse", "--remove-all"); time.sleep(2); sh(f"am force-stop {PKG}"); w = abrir(); ok("abre sin internet", hasta(lambda: n() == 41, 20) and hasta(lambda: w.js("return SIN.estado==='sinred'"), 90)); time.sleep(2); foto("b1_sinred"); sh("svc wifi enable; svc data enable"); adb("reverse", "tcp:9400", "tcp:9400")
+        gf("/codigo", casilla.codigo(casilla.clave_nueva())["codigo"]); time.sleep(5); w.js("sincronizar()"); ok("con la clave cambiada deja de mostrar", hasta(lambda: w.js("return document.body.innerText.includes('desvinculado')&&!document.querySelector('#marco')"), 60)); time.sleep(3); foto("b2_baja")
+        e = [l for l in adb("logcat", "-d", "-s", "Partes:*", "AndroidRuntime:E").decode(errors="replace").splitlines() if " ERROR " in l or "FATAL" in l]; ok("sin errores", not e, e[:6])
+    finally: G.kill()
 def actualizar():
     adb("uninstall", PKG); log(adb("install", APK, t=300)); sh(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow"); ver = lambda: (re.search(r"versionName=(\S+)", sh(f"dumpsys package {PKG}")) or [0, ""])[1]; log("antes", ver()); w = abrir(); time.sleep(4)
     ok("ve la versión nueva", hasta(lambda: w.js("try{const n=await buscarVersion();return n&&n.v}catch(e){return ''}") or time.sleep(12), 240), w.js("return NUEVA&&NUEVA.url")); w.js("N.instalar(NUEVA.url)")

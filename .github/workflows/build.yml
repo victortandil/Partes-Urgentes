@@ -17,7 +17,8 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -r pc/requirements.txt playwright && playwright install --with-deps chromium
       - run: python pruebas/correo_clave.py
-      - run: python pruebas/celular.py
+      - run: python pruebas/reglas.py --ver
+      - run: python pruebas/lector.py
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-navegador, path: salida }
@@ -32,7 +33,7 @@ jobs:
       - name: Compilar
         shell: bash
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name PartesUrgentes --icon pc/icono.ico --paths pc --add-data "pc/static;static" --add-data "version.properties;." --hidden-import demo --hidden-import waitress --collect-submodules pystray --distpath dist --workpath build pc/principal.py 2>&1 | tail -5 || true
+          pyinstaller --noconfirm --clean --windowed --onedir --name PartesUrgentes --icon pc/icono.ico --paths pc --add-data "pc/static;static" --add-data "version.properties;." --add-data "pc/lector_google.gs;." --add-data "pc/lector_google.json;." --hidden-import demo --hidden-import waitress --collect-submodules pystray --distpath dist --workpath build pc/principal.py 2>&1 | tail -5 || true
           test -f dist/PartesUrgentes/PartesUrgentes.exe
       - name: Instalador
         shell: pwsh

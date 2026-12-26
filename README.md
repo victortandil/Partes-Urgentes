@@ -13,22 +13,26 @@ En [la última versión](https://github.com/victortandil/Partes-Urgentes/release
 
 Las dos apps avisan cuando hay una versión nueva y se actualizan desde ahí.
 
-## Primera vez en la PC
+## Cómo lee los partes
 
-1. Instalar y abrir. Si Windows muestra "editor desconocido": Más información, Ejecutar de todas formas.
+Cada equipo, la PC y cada celular, lee la casilla de Gmail por su cuenta al abrir la app o al tocar "Actualizar partes". No dependen uno del otro.
+
+Lo hacen con un lector que se instala una sola vez dentro de la cuenta de Google de la casilla (Apps Script, `pc/lector_google.gs`). Tiene permiso solo para ver mails. Entrega los partes únicamente a los equipos que tienen la clave de la app; el código guarda la huella de esa clave, no la clave.
+
+## Primera vez
+
+1. Instalar y abrir en la PC. Si Windows muestra "editor desconocido": Más información, Ejecutar de todas formas.
 2. Crear el usuario de la sub coordinación.
-3. **Ajustes, Casilla de Gmail:** poner la dirección y una contraseña de aplicación (https://myaccount.google.com/apppasswords, requiere verificación en dos pasos). La app solo lee: no marca, mueve ni borra mails.
-4. **Ajustes, Celulares:** seguir los pasos de Firebase y tocar "Probar y conectar".
+3. **Ajustes, Casilla de Gmail, Conectar la casilla:** seguir los pasos que muestra la app.
+4. **Ajustes, Celulares, Vincular un celular:** escanear el código desde el teléfono, que tiene que tener PIN, patrón o huella.
 
-## Vincular un celular
-
-En la PC, Ajustes, Celulares, "Vincular un celular". En el teléfono, "Escanear el código". El teléfono necesita tener PIN, patrón o huella. Si se pierde, tocar "Se perdió un celular" y volver a vincular los demás.
+Si se pierde un celular, tocar "Se perdió un celular", pegar el código nuevo en el lector y volver a vincular los demás.
 
 ## Datos
 
 - En la PC: `%LOCALAPPDATA%\Partes Urgentes Datos`. Tiene la base, los partes originales y 30 copias diarias. Copiar esa carpeta seguido a un disco externo guardado bajo llave. Actualizar o desinstalar la app no la borra.
-- En Firebase: una copia cifrada con AES-256. La clave se crea en la PC y pasa al celular solo por el QR.
-- La PC tiene que estar prendida para leer mails nuevos y recibir correcciones. Si está apagada, los celulares muestran la última copia.
+- En el celular: cifrados, con la clave en el almacén seguro de Android.
+- Las correcciones quedan solo en el equipo donde se hacen.
 
 ## Publicar una versión
 
@@ -39,8 +43,8 @@ La firma del APK sale de los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYST
 
 ## Estructura
 
-- `pc`: servidor, lector de partes, copia a Firebase y pantallas
-- `android`: app de Android; usa las pantallas de `pc/static`
+- `pc`: servidor, lector de partes, lector de Google y pantallas
+- `android`: app de Android; usa las pantallas de `pc/static`. `www/lector.js` hace lo mismo que `pc/lector.py`; al cambiar uno hay que cambiar el otro y correr `pruebas/reglas.py`
 - `pruebas`: pruebas automáticas con datos inventados
 
-Componentes de terceros: Leaflet, Leaflet.markercluster, leaflet.heat, qrcode-generator, jsQR, Encode Sans, Flask, Waitress, olefile, striprtf, cryptography, pystray, Pillow. Cartografía: IGN, Natural Earth, GeoNames.
+Componentes de terceros: Leaflet, Leaflet.markercluster, leaflet.heat, qrcode-generator, jsQR, Encode Sans, Flask, Waitress, olefile, striprtf, pystray, Pillow. Cartografía: IGN, Natural Earth, GeoNames.

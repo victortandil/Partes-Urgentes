@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setSupportZoom(false); s.setMediaPlaybackRequiresUserGesture(false); s.setGeolocationEnabled(false);
-        if (BuildConfig.DEBUG) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW); // solo la prueba automática, contra un Firebase simulado
+        if (BuildConfig.DEBUG) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW); // solo la prueba automática, contra un lector simulado
         web.addJavascriptInterface(new Puente(), "Nativo");
         web.setWebViewClient(new Cliente());
         web.setWebChromeClient(new WebChromeClient() {
@@ -268,6 +268,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> startActivity(Intent.createChooser(i, "Guardar o enviar"))); return true;
             } catch (Exception e) { Log.e(TAG, "compartir", e); return false; }
         }
+        @JavascriptInterface public void despierto(boolean si) { runOnUiThread(() -> { if (web != null) web.setKeepScreenOn(si); }); }
         @JavascriptInterface public void barras(String color, boolean noche) { runOnUiThread(() -> { oscuro = noche; if (abierta) MainActivity.this.barras(noche); }); }
         @JavascriptInterface public void instalar(String url) {
             if (!url.toLowerCase().startsWith(VERSIONES)) { js("error", "Dirección no válida"); return; }

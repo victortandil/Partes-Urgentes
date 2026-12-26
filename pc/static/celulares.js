@@ -1,6 +1,5 @@
 'use strict';
-// Solo en la PC: versión nueva, vinculación de celulares y acceso desde otras PC
-const REGLAS = '{\n  "rules": {\n    "p": {\n      "$id": {\n        ".read": "auth != null && $id.length == 64",\n        ".write": "auth != null && $id.length == 64"\n      }\n    }\n  }\n}';
+// Solo en la PC: versión nueva, casilla de Gmail, vinculación de celulares y acceso desde otras PC
 const dosToques = (t, t2, f) => { const b = el('button.btn.peligro', { type: 'button', onclick: intentar(async () => { if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = t2; return; } await f(); }) }, t); return b; };
 
 // ---------------------------------------------------------------- versión nueva
@@ -25,7 +24,16 @@ async function actualizarApp() {
   };
   vuelta();
 }
-AL_ARMAR.push(avisoVersion, () => franja('fcel', gestiona() && S.est.celulares_error ? 'Los celulares no se están actualizando: ' + S.est.celulares_error : ''));
+AL_ARMAR.push(avisoVersion);
+
+// ---------------------------------------------------------------- lectura al abrir la app y avance
+let ABIERTA = false, MIRANDO = null;
+AL_ARMAR.push(() => {
+  const l = S.est.leyendo; if (!gestiona()) return;
+  franja('fleer', l ? `Leyendo la casilla: ${l[0]} de ${l[1]} mails con partes.` : '');
+  if (l && !MIRANDO) MIRANDO = setTimeout(() => { MIRANDO = null; refrescar(false); }, 4000);
+  if (!ABIERTA && S.est.correo_listo) { ABIERTA = true; api('correo/leer', 'POST', {}).then(r => { refrescar(false); if (r.nuevo) avisar(r.nuevo === 1 ? 'Llegó 1 parte nuevo.' : `Llegaron ${r.nuevo} partes nuevos.`); }).catch(() => refrescar(false)); setTimeout(() => refrescar(false), 6000); }
+});
 
 // ---------------------------------------------------------------- celulares
 function dibujarQR(txt) {
@@ -37,32 +45,39 @@ function dibujarQR(txt) {
 }
 function vincular() {
   const f = el('form', { style: 'display:grid;gap:12px', onsubmit: intentar(async () => {
-    const nombre = new FormData(f).get('nombre'), { codigo } = await api('nube/codigo', 'POST', { nombre });
+    const nombre = new FormData(f).get('nombre'), { codigo } = await api('celular', 'POST', { nombre });
     ventana('Vincular celular', nombre, [el('ol.pasos-n', {}, el('li', {}, 'Abrir la app Partes Urgentes en el celular.'), el('li', {}, 'Tocar "Escanear el código".'), el('li', {}, 'Apuntar a este cuadro.')), dibujarQR(codigo),
-      el('p.ojo', {}, 'Este código da acceso a todos los partes. No sacarle fotos ni mandarlo por WhatsApp o mail. Cerrar esta ventana al terminar.'),
+      el('p.ojo', {}, 'Este código da acceso a todos los partes de la casilla. No sacarle fotos ni mandarlo por WhatsApp o mail. Cerrar esta ventana al terminar.'),
       el('details', {}, el('summary', {}, 'La cámara no lo lee'), el('p.sub', {}, 'Escribirlo o pegarlo en la app, en "Pegar el código".'), el('div.codigo', {}, codigo))]);
-  }) }, el('label.c', {}, '¿De quién es el celular?', el('input', { name: 'nombre', required: true, maxlength: 60, placeholder: 'Jefe de turno' })), el('p.sub', { style: 'margin:0' }, 'Los cambios que haga desde el celular van a quedar anotados con ese nombre.'), el('div', {}, el('button.btn.p', {}, 'Mostrar el código')));
+  }) }, el('label.c', {}, '¿De quién es el celular?', el('input', { name: 'nombre', required: true, maxlength: 60, placeholder: 'Jefe de turno' })), el('div', {}, el('button.btn.p', {}, 'Mostrar el código')));
   ventana('Vincular celular', null, f);
 }
+// ---------------------------------------------------------------- casilla, con el lector instalado en la cuenta de Google
+const lineaCopia = (t, txt) => el('button.btn', { type: 'button', onclick: intentar(async () => { await navigator.clipboard.writeText(txt).catch(() => { throw new Error('No se pudo copiar.'); }); avisar('Copiado. Pegarlo en Google.'); }) }, t);
+async function asistente(c, cambiar) {
+  const { codigo, manifiesto } = await api('lector/codigo', 'POST', { cambiar }), m = c.correo, ex = (t, u) => el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, t), b = t => el('b', {}, t);
+  const f = el('form', { style: 'display:grid;gap:12px;margin-top:14px', onsubmit: intentar(async () => { const d = Object.fromEntries(new FormData(f)); d.activo = !!d.activo; const r = await api('config/lector', 'PUT', d); $('dialog').close(); avisar(`Casilla conectada: ${r.casilla}. Los partes van apareciendo a medida que se leen.`, 9000); await refrescar(true); verAjustes(); setTimeout(() => refrescar(false), 6000); }) },
+    el('label.c', {}, 'URL de la aplicación web', el('input', { name: 'url', required: true, autocomplete: 'off', placeholder: 'https://script.google.com/macros/s/.../exec', value: m.url || '' })),
+    el('div.form', {}, el('label.c', {}, 'Leer mails desde', el('input', { type: 'date', name: 'desde', required: true, value: m.desde })), el('label.c', {}, 'Leer cada (minutos)', el('input', { type: 'number', name: 'minutos', min: 1, max: 120, value: m.minutos }))),
+    el('label.k', {}, el('input', { type: 'checkbox', name: 'activo', checked: true }), 'Leer automáticamente'), el('div', {}, el('button.btn.p', {}, 'Probar y conectar')));
+  ventana(cambiar ? 'Cambiar la clave del lector' : 'Conectar la casilla', 'Se hace una sola vez, en esta PC, con la cuenta de Gmail de la sub coordinación', [cambiar ?
+    el('ol.pasos-n', {}, el('li', {}, 'Abrir ', ex('script.google.com', 'https://script.google.com/home'), ' con la cuenta de la casilla y entrar al proyecto del lector.'), el('li', {}, 'En ', b('Código.gs'), ', borrar todo, pegar el código nuevo y guardar. ', lineaCopia('Copiar código nuevo', codigo)), el('li', {}, 'Tocar ', b('Implementar, Administrar implementaciones'), ', el lápiz, y en Versión elegir ', b('Nueva versión'), '. Tocar Implementar.'), el('li', {}, 'La URL es la misma: tocar "Probar y conectar" acá abajo.'), el('li', {}, 'Volver a vincular los celulares que siguen en uso.')) :
+    el('ol.pasos-n', {}, el('li', {}, 'Abrir ', ex('script.google.com/create', 'https://script.google.com/create'), '. Arriba a la derecha tiene que figurar la cuenta de la casilla, no otra.'),
+      el('li', {}, 'En ', b('Código.gs'), ', borrar lo que hay y pegar esto. ', lineaCopia('Copiar código', codigo)),
+      el('li', {}, 'En la rueda de la izquierda, ', b('Configuración del proyecto'), ', tildar ', b('Mostrar el archivo de manifiesto "appsscript.json"'), '.'),
+      el('li', {}, 'Volver al ', b('Editor'), ', abrir ', b('appsscript.json'), ', borrar lo que hay y pegar esto. ', lineaCopia('Copiar appsscript.json', manifiesto)), el('li', {}, 'Guardar con Ctrl+S.'),
+      el('li', {}, 'Tocar ', b('Implementar, Nueva implementación'), '. Si no figura, en la rueda elegir ', b('Aplicación web'), '. Ejecutar como: ', b('Yo'), '. Quién tiene acceso: ', b('Cualquier persona'), '. Tocar Implementar.'),
+      el('li', {}, 'Tocar ', b('Autorizar acceso'), ' y elegir la misma cuenta. Google avisa que no verificó la app, porque es propia: ', b('Configuración avanzada, Ir a (no seguro)'), ' y Permitir. El único permiso que pide es ver los mails.'),
+      el('li', {}, 'Copiar la ', b('URL'), ' de la aplicación web, que termina en /exec, y pegarla acá abajo.')), f,
+    el('p.sub', {}, '"Cualquier persona" permite que la app llegue al lector sin iniciar sesión. Sin la clave que tiene la app, el lector no entrega nada.')]);
+}
 AL_AJUSTAR.push((sec, c) => {
-  const z = el('div', {}, el('p.sub', {}, 'Cargando...'));
-  const hace = t => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 2 ? 'recién' : m < 60 ? `hace ${m} minutos` : m < 2880 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
-  const conectar = editar => el('form', { onsubmit: intentar(async e => { await api('nube', 'PUT', { texto: new FormData(e.target).get('texto') }); avisar('Firebase conectado. La primera copia tarda unos segundos.'); pintarNube(); }) },
-    el('details', { open: !editar }, el('summary', {}, 'Cómo preparar Firebase (una sola vez)'), el('ol.pasos-n', { style: 'margin-top:10px' },
-      el('li', {}, 'En console.firebase.google.com, crear un proyecto nuevo, sin Analytics.'), el('li', {}, 'Realtime Database: tocar Crear y elegir modo bloqueado.'), el('li', {}, 'Authentication, Método de acceso: activar Anónimo.'),
-      el('li', {}, 'Realtime Database, Reglas: reemplazar todo por esto y publicar.', el('div.reglas', {}, REGLAS), el('button.btn', { type: 'button', onclick: intentar(async () => { await navigator.clipboard.writeText(REGLAS).catch(() => { throw new Error('No se pudo copiar.'); }); avisar('Reglas copiadas.'); }) }, 'Copiar reglas')),
-      el('li', {}, 'Configuración del proyecto, Tus apps: agregar una app Web y copiar el bloque firebaseConfig.'))),
-    el('label.c', {}, 'Pegar acá el bloque firebaseConfig', el('textarea', { name: 'texto', required: true, rows: 5, autocomplete: 'off', placeholder: 'apiKey: "AIza...",\ndatabaseURL: "https://...firebaseio.com"' })), el('div', {}, el('button.btn.p', {}, 'Probar y conectar')));
-  async function pintarNube() {
-    let n; try { n = await api('nube'); } catch (e) { z.textContent = e.message; return; }
-    if (!n.activa) { z.replaceChildren(el('p', {}, 'El jefe y el jefe de turno pueden ver los partes en el celular desde cualquier lugar. La PC sube una copia cifrada a Firebase: Google la guarda, pero no la puede leer.'), conectar(false)); return; }
-    z.replaceChildren(el('p', {}, n.error ? el('span.err', {}, n.error) : n.ok ? `Copia al día. Última revisión: ${n.cuando.slice(11, 16)}.` : 'Preparando la primera copia...'), el('p.sub', {}, n.url),
-      n.celulares.length ? el('div.ancha', {}, el('table', {}, el('tr', {}, ['Celular', 'Equipo', 'Se conectó'].map(t => el('th', {}, t))), n.celulares.map(x => el('tr', {}, el('td', {}, x.nombre), el('td', {}, x.equipo), el('td', {}, hace(x.cuando)))))) : el('p.sub', {}, 'Todavía no hay celulares vinculados.'),
-      el('div.linea', { style: 'margin-top:12px' }, el('button.btn.p', { onclick: vincular }, 'Vincular un celular'), dosToques('Se perdió un celular', 'Tocar otra vez: se desvinculan todos', async () => { await api('nube/baja', 'POST', {}); avisar('Clave cambiada. Hay que volver a vincular los celulares que siguen en uso.', 9000); pintarNube(); }), dosToques('Dejar de usar celulares', 'Tocar otra vez: se borra la copia', async () => { await api('nube/baja', 'POST', { apagar: true }); avisar('Copia borrada de Firebase.'); pintarNube(); })),
-      el('p.sub', { style: 'margin-top:10px' }, 'Si se pierde un celular, se cambia la clave: ese equipo deja de recibir partes y borra los que tenía la próxima vez que abra la app con internet.'),
-      el('details', {}, el('summary', {}, 'Cambiar de proyecto de Firebase'), conectar(true)));
-  }
-  pintarNube(); return sec('Celulares', z);
+  const m = c.correo, google = m.metodo === 'google', l = S.est.lectura;
+  return [sec('Casilla de Gmail', google ? [el('p', {}, `Conectada: ${m.casilla}.`), el('p.sub', {}, l ? l.ok ? `Última lectura: ${fch(l.cuando.slice(0, 10))} ${l.cuando.slice(11, 16)}. Se lee al abrir la app y cada ${m.minutos} minutos.` : el('span.err', {}, l.error) : 'Primera lectura en curso.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); verAjustes(); }) }, 'Actualizar partes'), el('button.btn', { onclick: intentar(() => asistente(c)) }, 'Cambiar la configuración'))] :
+    [el('p', {}, 'La app lee los partes con un lector chico que se instala en la cuenta de Google de la casilla. No hace falta la contraseña de Gmail ni la contraseña de aplicación. Solo lee: no puede enviar, mover ni borrar mails.'), el('button.btn.p', { onclick: intentar(() => asistente(c)) }, 'Conectar la casilla')]),
+    sec('Celulares', el('p', {}, 'Cada celular lee la casilla por su cuenta, al abrir la app o al tocar "Actualizar partes". No depende de esta PC.'), el('p.sub', {}, 'Lo que se corrige en un equipo queda solo en ese equipo.'),
+      google ? el('div.linea', {}, el('button.btn.p', { onclick: vincular }, 'Vincular un celular'), dosToques('Se perdió un celular', 'Tocar otra vez: se cambia la clave', () => asistente(c, true))) : el('p.sub', {}, 'Primero hay que conectar la casilla.'),
+      google ? el('p.sub', { style: 'margin-top:10px' }, 'Si se pierde un celular, se cambia la clave del lector. Ese equipo deja de recibir partes y, al abrir la app con internet, deja de mostrar los que tenía. Los demás se vuelven a vincular y conservan sus correcciones.') : null)];
 }, (sec, c) => {
   const a = S.est.actualizacion || {};
   return [sec('Otras PC de la oficina', el('label.k', {}, el('input', { type: 'checkbox', checked: c.red, onchange: intentar(async e => { await api('config/red', 'PUT', { red: e.target.checked }); avisar('Guardado. Se aplica al cerrar y volver a abrir la app.', 8000); }) }), 'Permitir que otras PC de la misma red abran la app'), el('p.sub', {}, 'Esa conexión no va cifrada: usarla solo en una red de confianza. ', c.direcciones.length ? 'Dirección: ' + c.direcciones.join(' o ') : '')),

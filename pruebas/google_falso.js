@@ -1,0 +1,40 @@
+// Imita lo justo de Google: corre el lector de verdad (pc/lector_google.gs) con un Gmail inventado, y responde con la misma redirección que usa Apps Script.
+const http = require('http'), vm = require('vm'), crypto = require('crypto');
+let CTX = null, MAILS = [], salida = new Map(), cuenta = { listar: 0, datos: 0, bajar: 0 }, modo = '';
+const firmados = b => [...b].map(x => x > 127 ? x - 256 : x);
+const Gmail = { Users: {
+  getProfile: () => ({ emailAddress: 'casilla@ejemplo.test' }),
+  Messages: {
+    list(yo, o) {
+      const d = +/after:(\d+)/.exec(o.q)[1], h = /before:(\d+)/.exec(o.q); if (!/^has:attachment \{filename:doc /.test(o.q) || o.maxResults > 500) throw new Error('consulta rara ' + o.q);
+      const l = MAILS.filter(m => m.fecha / 1000 >= d && (!h || m.fecha / 1000 < +h[1])).sort((a, b) => b.fecha - a.fecha), i = +(o.pageToken || 0), n = 15; // páginas chicas, para probar la paginación
+      return { messages: l.length ? l.slice(i, i + n).map(m => ({ id: m.id })) : undefined, nextPageToken: i + n < l.length ? String(i + n) : undefined };
+    },
+    get(yo, id, o) {
+      const m = MAILS.find(x => x.id === id); if (!m) throw new Error('Requested entity was not found.');
+      const headers = [['From', m.de], ['Subject', m.asunto], ['Message-ID', `<${m.id}@ejemplo.test>`]].map(([name, value]) => ({ name, value }));
+      if (o.format === 'metadata') return { id, internalDate: String(m.fecha), payload: { headers } };
+      return { id, payload: { mimeType: 'multipart/mixed', filename: '', headers, parts: [{ mimeType: 'text/plain', filename: '', body: { size: 3, data: firmados(Buffer.from('hola')) } }, ...m.adj.map((a, i) => ({ mimeType: a.nombre.endsWith('pdf') ? 'application/pdf' : 'application/octet-stream', filename: a.nombre, body: { attachmentId: String(i), size: a.b64.length } }))] } };
+    },
+    Attachments: { get(yo, id, i) { return { data: firmados(Buffer.from(MAILS.find(x => x.id === id).adj[+i].b64, 'base64')) }; } } // Apps Script entrega bytes con signo
+  }
+} };
+const Utilities = { DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, s) => firmados(crypto.createHash('sha256').update(s, 'utf8').digest()), base64Encode: d => Buffer.from(d.map(x => x & 255)).toString('base64') };
+const ContentService = { MimeType: { JSON: 'application/json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) };
+http.createServer((q, r) => {
+  let c = []; q.on('data', x => c.push(x)); q.on('end', () => {
+    const b = Buffer.concat(c).toString('utf8'), fin = (n, t, h = {}) => { r.writeHead(n, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', ...h }); r.end(t); };
+    if (q.url === '/codigo') { CTX = vm.createContext({ Gmail, Utilities, ContentService }); vm.runInContext(b, CTX); return fin(200, '{}'); }
+    if (q.url === '/mails') { MAILS = JSON.parse(b); return fin(200, '{}'); }
+    if (q.url === '/mas') { MAILS.push(...JSON.parse(b)); return fin(200, '{}'); }
+    if (q.url === '/modo') { modo = b; return fin(200, '{}'); }
+    if (q.url === '/cuenta') { const t = JSON.stringify(cuenta); cuenta = { listar: 0, datos: 0, bajar: 0 }; return fin(200, t); }
+    if (q.url.startsWith('/eco')) { const t = salida.get(q.url); salida.delete(q.url); return fin(t ? 200 : 404, t || ''); }
+    if (q.url === '/exec' && q.method === 'POST') {
+      if (modo === 'ingreso') return fin(200, '<html>accounts.google.com</html>', { 'Content-Type': 'text/html' }); if (modo === 'caido') return fin(500, 'x');
+      if (!/^text\/plain/.test(q.headers['content-type'] || '')) return fin(400, 'x'); const t = JSON.parse(b).t; if (t in cuenta) cuenta[t]++;
+      CTX.pedido = b; const o = vm.runInContext('doPost({ postData: { contents: pedido } })', CTX).t, k = '/eco?' + crypto.randomUUID(); salida.set(k, o); return fin(302, '', { Location: k });
+    }
+    fin(404, '');
+  });
+}).listen(+process.argv[2], '0.0.0.0');

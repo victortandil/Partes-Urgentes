@@ -194,6 +194,7 @@ dt{color:var(--tinta2);font-size:13px;padding-top:1px}dd{margin:0;overflow-wrap:
 summary{cursor:pointer;min-height:32px;font-weight:600}nav .mas{display:none}
 @media (max-width:760px){nav .secun{display:none}nav .mas{display:flex}.prev{grid-template-columns:minmax(0,1fr);grid-template-rows:44vh auto;height:auto}.pmapa{position:sticky;top:0;z-index:5}.ppanel{border:0;padding:12px;overflow:visible;background:var(--fondo);z-index:6}.capas button{padding:0 11px}}
 
+.porta .acc2 button:disabled{opacity:.6}details.seccion summary{font-weight:600}
 /* avisos fijos, celulares */
 .franja{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:var(--calido-f);border-bottom:1px solid var(--linea);font-size:14px;font-weight:600}.franja span{flex:1;min-width:180px}.franja .btn{min-height:38px}
 .qr{width:min(320px,76vw);height:auto;display:block;margin:10px auto;background:#fff;border-radius:12px;image-rendering:pixelated}

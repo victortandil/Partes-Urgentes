@@ -1,0 +1,152 @@
+"""Lee la casilla con el lector que se instala dentro de la cuenta de Google (Apps Script), sin contraseña de Gmail.
+
+Cada equipo vinculado tiene la dirección del lector y una clave. El lector guarda solo la huella de esa clave."""
+import base64
+import email.utils
+import hashlib
+import json
+import os
+import re
+import secrets
+import time
+import urllib.error
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from correo import ErrorCorreo
+from lector import norm
+
+PRUEBA = os.environ.get("PARTES_PRUEBA_LECTOR", "")  # solo para las pruebas automáticas
+DIRECCION = re.compile(r"https://script\.google\.com/(?:a/macros/[\w.-]+/|macros/(?:u/\d+/)?)s/[\w-]{20,}/exec")
+RUIDO = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b")
+SENAL = re.compile(r"\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA")
+ARGENTINA = timezone(timedelta(hours=-3))
+
+
+def clave_nueva():
+    return secrets.token_urlsafe(32)
+
+
+def codigo(clave):
+    base = Path(__file__).resolve().parent
+    return {"codigo": (base / "lector_google.gs").read_text("utf-8").replace("__HUELLA__", hashlib.sha256(clave.encode()).hexdigest()),
+            "manifiesto": (base / "lector_google.json").read_text("utf-8")}
+
+
+def direccion(t):
+    t = str(t or "").strip()
+    if PRUEBA and t == PRUEBA:
+        return t
+    m = DIRECCION.search(t)
+    if m:
+        return m[0]
+    if "script.google.com" in t and "/dev" in t:
+        raise ErrorCorreo("Esa es la dirección de prueba. Copiar la que termina en /exec.")
+    if "script.google.com" in t:
+        raise ErrorCorreo("Esa es la dirección del editor. Copiar la URL de la aplicación web, que termina en /exec.")
+    raise ErrorCorreo("Pegar la URL de la aplicación web. Empieza con https://script.google.com y termina en /exec.")
+
+
+def pedir(url, clave, tipo, **d):
+    cuerpo = json.dumps({"k": clave, "t": tipo, **d}).encode()
+    ultimo = "Google no responde. Se vuelve a intentar en la próxima lectura."
+    for i in range(3):
+        if i:
+            time.sleep(0.5 if PRUEBA else 3 * i)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, cuerpo, {"Content-Type": "text/plain;charset=utf-8"}), timeout=330) as r:
+                t = r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise ErrorCorreo("Google no deja entrar al lector. En Implementar, Administrar implementaciones, elegir en Quién tiene acceso: Cualquier persona.") from e
+            if e.code == 404:
+                raise ErrorCorreo("Google no encuentra el lector. Puede que se haya borrado o archivado la implementación.") from e
+            continue
+        except OSError:
+            ultimo = "No se pudo conectar con Google. Revisar la conexión a internet."
+            continue
+        try:
+            j = json.loads(t)
+        except ValueError:
+            if b"accounts.google.com" in t or b"ServiceLogin" in t:
+                raise ErrorCorreo("Google pide iniciar sesión para usar el lector. En Implementar, Administrar implementaciones, elegir en Quién tiene acceso: Cualquier persona.") from None
+            ultimo = "El lector respondió algo inesperado. Revisar que el código se haya pegado completo y que la implementación sea una versión nueva."
+            continue
+        if j.get("error") == "clave":
+            raise ErrorCorreo("El lector tiene otro código. Copiar de nuevo el código que muestra la app, guardarlo y crear una versión nueva de la implementación.")
+        if j.get("error"):
+            x = str(j.get("detalle", ""))
+            if re.search(r"Gmail is not defined|not enabled|has not been used", x):
+                raise ErrorCorreo("Falta pegar el archivo appsscript.json en el lector, o no se creó una versión nueva después de pegarlo.")
+            if re.search(r"permission|authoriz|scope", x, re.I):
+                raise ErrorCorreo("Falta autorizar el lector. Volver a implementarlo y aceptar el permiso con la cuenta de la casilla.")
+            if re.search(r"too many times|quota|limit", x, re.I):
+                raise ErrorCorreo("Google limitó las lecturas por hoy. Sigue sola más tarde.")
+            ultimo = f"Gmail respondió con un error: {x[:150]}"
+            continue
+        return j
+    raise ErrorCorreo(ultimo)
+
+
+def cpr_de(de):
+    """CPR que figura en el nombre o la dirección del remitente."""
+    q = norm(" ".join(email.utils.parseaddr(de))).replace(".", "")
+    if "CPR" not in q and "PREVENCION RURAL" not in q:
+        return None
+    return next((c for k, c in (("AZUL", "Azul"), ("JUAREZ", "Juárez"), ("RAUCH", "Rauch"), ("FLORES", "Las Flores"), ("TANDIL", "Tandil")) if k in q), None)
+
+
+def interesa(de, asunto, conocido):
+    a = norm(asunto)
+    return bool(SENAL.search(a)) or bool(conocido) and not RUIDO.search(a)
+
+
+def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
+    """ya_leido(id), conocido(de) -> CPR o None, procesar(info, adjuntos), avanzar(ids, ultima). Devuelve cuántos mails nuevos leyó."""
+    def hablar(tipo, **d):
+        if parar():
+            raise ErrorCorreo("La lectura se detuvo para cambiar la configuración.")
+        return pedir(conf["url"], conf["clave"], tipo, **d)
+    empezo = int(time.time())
+    desde = int(datetime.combine(date.fromisoformat(conf["desde"]), datetime.min.time(), ARGENTINA).timestamp())
+    if conf.get("ultima"):
+        desde = max(desde, int(conf["ultima"]) - 3 * 86400)  # margen por si un mail entró tarde
+    faltan, pag = [], None
+    while True:
+        r = hablar("listar", desde=desde, pag=pag)
+        faltan += [i for i in r["ids"] if not ya_leido(i)]
+        pag = r.get("pag")
+        if not pag:
+            break
+    casilla, cola = conf.get("casilla", "").lower(), []
+    for k in range(0, len(faltan), 50):
+        ajenos = []
+        for m in hablar("datos", ids=faltan[k:k + 50])["mails"]:
+            dir_ = email.utils.parseaddr(m["de"])[1].lower()
+            cpr = conocido(m["de"])
+            if dir_ != casilla and interesa(m["de"], m["asunto"], cpr):
+                cola.append((m["fecha"], m["id"], m, dir_, cpr))
+            else:
+                ajenos.append(m["id"])
+        avanzar(ajenos, None)
+    cola.sort(key=lambda x: x[:2])  # de lo más viejo a lo más nuevo: una versión corregida pisa a la anterior
+    total = len(cola)
+    avance(0, total)
+    while cola:
+        g = {x[1]: x for x in cola[:8]}
+        r = hablar("bajar", ids=list(g), pdf=True)["mails"]
+        if not r:
+            raise ErrorCorreo("El lector no entregó los adjuntos. Se reintenta en la próxima lectura.")
+        for m in r:
+            f, i, d, dir_, cpr = g[m["id"]]
+            adj = [("pdf" if a["pdf"] else "word", a["nombre"], base64.b64decode(a["b64"] + "==") if a.get("b64") else b"") for a in m["adj"]]
+            if adj:
+                procesar({"mid": d["mid"].strip() or "g:" + i, "de": dir_, "asunto": d["asunto"][:300], "cpr": cpr,
+                          "fecha": datetime.fromtimestamp(f / 1000, ARGENTINA).strftime("%Y-%m-%d %H:%M")}, adj)
+            avanzar([i], None)
+        hechos = {m["id"] for m in r}
+        cola = [x for x in cola if x[1] not in hechos]
+        avance(total - len(cola), total)
+    avanzar([], empezo)
+    return total

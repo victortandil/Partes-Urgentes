@@ -10,3 +10,5 @@
 .camara:after{content:"";position:absolute;inset:14%;border:3px solid #fff;border-radius:14px}
 .vinc{background:var(--sup);border-radius:14px;padding:20px;width:min(420px,100%);display:grid;gap:12px;position:relative}
 .vinc p{margin:0}
+.cab .act{padding:0 12px}.cab .act.gira .ico{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.cab .act.gira .ico{animation:none;opacity:.5}}
+@media (max-width:760px){.cab .aj span{display:none}}
