@@ -1,0 +1,19 @@
+b'Performing Streamed Install\nSuccess\n'
+Current WebView Update Service state
+  Current WebView package (name, version): (com.google.android.webview, 113.0.5672.136)
+OK  no abre sin el PIN 
+OK  pide vincular 
+OK  se vincula y lee la casilla solo [40, 'listo', '']
+OK  deja lugar a la barra de estado 
+mapas de internet cargados 9
+OK  atrás cierra la ficha 
+OK  atrás vuelve al inicio 
+OK  clave guardada cifrada 
+OK  abre el menú para guardar o enviar 
+OK  al volver a abrir trae el parte nuevo solo 41
+OK  sin volver a bajar todo {'listar': 2, 'datos': 2, 'bajar': 1}
+OK  conserva la corrección 
+OK  abre sin internet 
+OK  con la clave cambiada deja de mostrar 
+OK  sin errores []
+TODO BIEN
