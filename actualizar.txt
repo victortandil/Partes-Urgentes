@@ -1,0 +1,5 @@
+b'Performing Streamed Install\nSuccess\n'
+antes 0.0.1
+OK  ve la versión nueva https://github.com/victortandil/Partes-Urgentes/releases/download/v1.1.0/Partes-Urgentes.apk
+OK  se actualizó 1.1.0
+TODO BIEN

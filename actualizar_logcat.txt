@@ -1,0 +1,338 @@
+12-26 13:01:49.057   334   334 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-26 13:01:49.063   334   334 I AndroidRuntime: Using default boot image
+12-26 13:01:49.063   334   334 I AndroidRuntime: Leaving lock profiling enabled
+12-26 13:01:49.510   334   334 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 13:01:50.940   334   334 D nativeloader: InitDefaultPublicLibraries for_preload=0: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libclang_rt.hwasan-aarch64-android.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 13:01:52.702   520   520 I PackageManager: /system/priv-app/GooglePackageInstaller changed; collecting certs
+12-26 13:01:57.005   520   520 V UserSystemPackageInstaller: Checking that all system packages are whitelisted.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: checkWhitelistedSystemPackages(mode=d) has 60 warnings:
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.color.amethyst is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.icon.pebble is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.color.sand is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.icon.vessel is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.color.cinnamon is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.victor.settings is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.rounded.systemui is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.icon.taperedrect is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.documentsui is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.quicksearchbox is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.messaging is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.rounded.android is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.internal.systemui.onehanded.gestural is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.victor.systemui is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.circular.themepicker is allowlisted but not present.
+12-26 13:01:57.005   520   520 W UserSystemPackageInstaller: com.android.theme.color.tangerine is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.aquamarine is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.black is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.green is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.ocean is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.space is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.contacts is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.rounded.launcher is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.kai.settings is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.sam.settings is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.calendar is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.kai.themepicker is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.victor.launcher is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.filled.settings is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.kai.systemui is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.circular.settings is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.sam.systemui is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon.teardrop is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.rounded.themepicker is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.dialer is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.gallery3d is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.filled.systemui is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.sam.android is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.filled.android is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.circular.systemui is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.inputmethod.latin is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.kai.android is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.kai.launcher is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.sam.launcher is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon.squircle is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.victor.android is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.palette is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.filled.launcher is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.carbon is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.circular.launcher is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.filled.themepicker is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.victor.themepicker is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.orchid is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.deskclock is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.color.purple is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.sam.themepicker is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.wallpaperpicker is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon.roundedrect is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.rounded.settings is allowlisted but not present.
+12-26 13:01:57.006   520   520 W UserSystemPackageInstaller: com.android.theme.icon_pack.circular.android is allowlisted but not present.
+12-26 13:01:57.006   520   520 I UserSystemPackageInstaller: Reviewing whitelisted packages due to [firstBoot]
+12-26 13:01:57.475   520   520 D SystemServerTiming: OnBootPhase_200_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:01:57.475   520   520 V SystemServerTiming: OnBootPhase_200_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:01.627   520   637 I ArtService: Dexopt result: [packageName = com.google.android.packageinstaller] DexContainerFileDexoptResult{dexContainerFile=/system/priv-app/GooglePackageInstaller/GooglePackageInstaller.apk, primaryAbi=true, abi=x86_64, actualCompilerFilter=verify, status=SKIPPED, dex2oatWallTimeMillis=0, dex2oatCpuTimeMillis=0, sizeBytes=0, sizeBeforeBytes=0}
+12-26 13:02:04.478   520   520 D SystemServerTiming: StartBiometricService
+12-26 13:02:04.478   520   520 I SystemServiceManager: Starting com.android.server.biometrics.BiometricService
+12-26 13:02:04.478   520   520 V SystemServerTiming: StartBiometricService took to complete: 0ms
+12-26 13:02:04.493   520   797 D BiometricService: Registering ID: 4 Modality: 8 Strength: 15
+12-26 13:02:04.493   520   797 D BiometricStrengthController: updateStrengths: revert sensorId=4 to oemStrength=15
+12-26 13:02:04.493   520   797 D BiometricService/Sensor: updateStrength: Before(ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0) After(ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0)
+12-26 13:02:04.534   520   796 D BiometricService: Registering ID: 0 Modality: 2 Strength: 15
+12-26 13:02:04.535   520   796 D BiometricStrengthController: updateStrengths: revert sensorId=4 to oemStrength=15
+12-26 13:02:04.535   520   796 D BiometricService/Sensor: updateStrength: Before(ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0) After(ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0)
+12-26 13:02:04.535   520   796 D BiometricStrengthController: updateStrengths: revert sensorId=0 to oemStrength=15
+12-26 13:02:04.535   520   796 D BiometricService/Sensor: updateStrength: Before(ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0) After(ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0)
+12-26 13:02:04.540   520   520 D SystemServerTiming: OnBootPhase_480_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:04.540   520   520 V SystemServerTiming: OnBootPhase_480_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:04.548   520   520 D SystemServerTiming: OnBootPhase_480_com.android.server.biometrics.BiometricService
+12-26 13:02:04.548   520   520 V SystemServerTiming: OnBootPhase_480_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:04.581   520   520 D SystemServerTiming: OnBootPhase_500_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:04.581   520   520 V SystemServerTiming: OnBootPhase_500_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:04.635   520   520 D SystemServerTiming: OnBootPhase_500_com.android.server.biometrics.BiometricService
+12-26 13:02:04.635   520   520 V SystemServerTiming: OnBootPhase_500_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:04.777   520   520 D SystemServerTiming: OnBootPhase_520_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:04.777   520   520 V SystemServerTiming: OnBootPhase_520_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:04.790   520   520 D SystemServerTiming: OnBootPhase_520_com.android.server.biometrics.BiometricService
+12-26 13:02:04.790   520   520 V SystemServerTiming: OnBootPhase_520_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:04.834   520   520 D SystemServerTiming: OnBootPhase_550_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:04.834   520   520 V SystemServerTiming: OnBootPhase_550_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:04.911   520   520 D SystemServerTiming: OnBootPhase_550_com.android.server.biometrics.BiometricService
+12-26 13:02:04.911   520   520 V SystemServerTiming: OnBootPhase_550_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:05.235   835   835 D BiometricsRepositoryImpl: Registering StrongAuthTracker
+12-26 13:02:05.237   835   835 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+12-26 13:02:05.238   835   835 D BiometricsRepositoryImpl: isNonStrongBiometricAllowed changed for current user
+12-26 13:02:05.346   520   520 D SystemServerTiming: OnBootPhase_600_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:05.346   520   520 V SystemServerTiming: OnBootPhase_600_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:05.379   962   962 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 13:02:05.417   520   520 D BiometricService: Sensor ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0, sensorId 4, hasEnrollments: false cannot participate in Keystore operations
+12-26 13:02:05.417   520   520 D BiometricService: Sensor ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0, sensorId 0, hasEnrollments: false cannot participate in Keystore operations
+12-26 13:02:05.421   520   520 D SystemServerTiming: OnBootPhase_600_com.android.server.biometrics.BiometricService
+12-26 13:02:05.421   520   520 V SystemServerTiming: OnBootPhase_600_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:05.435   520   520 D SystemServerTimingAsync: ssm.onStartUser-0_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:05.435   520   520 V SystemServerTimingAsync: ssm.onStartUser-0_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:05.625   520   520 D SystemServerTimingAsync: ssm.onStartUser-0_com.android.server.biometrics.BiometricService
+12-26 13:02:05.625   520   520 V SystemServerTimingAsync: ssm.onStartUser-0_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:05.703   835   835 V SystemUIBootTiming: StartServices com.android.keyguard.KeyguardBiometricLockoutLogger took to complete: 0ms
+12-26 13:02:05.732   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Added] {[0] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, new queue size: 1
+12-26 13:02:05.732   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Starting User] {[1] com.android.server.biometrics.sensors.face.aidl.FaceStartUserClient, proto=17, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:05.736   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Added] {[2] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, new queue size: 1
+12-26 13:02:05.736   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Starting User] {[3] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintStartUserClient, proto=17, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.135   835   835 V SystemUIBootTiming: StartServices com.android.systemui.biometrics.BiometricNotificationService took to complete: 1ms
+12-26 13:02:06.185   835   835 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+12-26 13:02:06.357   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Added] {[4] com.android.server.biometrics.sensors.face.aidl.FaceGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, new queue size: 2
+12-26 13:02:06.357   520   520 V UaBiometricScheduler/FaceProvider/default/4: Not idle, current operation: {[1] com.android.server.biometrics.sensors.face.aidl.FaceStartUserClient, proto=17, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.357   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Added] {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, new queue size: 3
+12-26 13:02:06.357   520   520 V UaBiometricScheduler/FaceProvider/default/4: Not idle, current operation: {[1] com.android.server.biometrics.sensors.face.aidl.FaceStartUserClient, proto=17, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.357   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Client finished] {[1] com.android.server.biometrics.sensors.face.aidl.FaceStartUserClient, proto=17, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.357   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Polled] {[0] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 0
+12-26 13:02:06.357   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Started] {[0] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.357   520   520 W BiometricStateCallback: Other authentication client: FaceInternalCleanupClient
+12-26 13:02:06.357   520   520 D BiometricStateCallback: State updated from 0 to 0, client {[0] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.357   520   520 D Biometrics/InternalCleanupClient: Starting enumerate: {[6] com.android.server.biometrics.sensors.face.aidl.FaceInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0} enrolledList size:0
+12-26 13:02:06.361   520   520 V BiometricSchedulerOperation: started: {[0] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.361   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Added] {[7] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, new queue size: 2
+12-26 13:02:06.361   520   520 V UaBiometricScheduler/FingerprintProvider/default/0: Not idle, current operation: {[3] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintStartUserClient, proto=17, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.361   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Added] {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, new queue size: 3
+12-26 13:02:06.361   520   520 V UaBiometricScheduler/FingerprintProvider/default/0: Not idle, current operation: {[3] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintStartUserClient, proto=17, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.361   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Client finished] {[3] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintStartUserClient, proto=17, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.361   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Polled] {[2] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 0
+12-26 13:02:06.361   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Started] {[2] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.361   520   520 W BiometricStateCallback: Other authentication client: FingerprintInternalCleanupClient
+12-26 13:02:06.361   520   520 D BiometricStateCallback: State updated from 0 to 0, client {[2] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.361   520   520 D Biometrics/InternalCleanupClient: Starting enumerate: {[9] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0} enrolledList size:0
+12-26 13:02:06.362   520   520 V BiometricSchedulerOperation: started: {[2] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.649   520   520 D Biometrics/InternalCleanupClient: onEnumerated, remaining: 0
+12-26 13:02:06.649   520   520 D Biometrics/InternalEnumerateClient: Null identifier
+12-26 13:02:06.649   520   520 D Biometrics/InternalCleanupClient: Enumerate onClientFinished: {[9] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.649   520   520 D BiometricStateCallback: Client finished, state updated to 0, client {[2] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.649   520   520 D BiometricStateCallback: Enrollment state changed: false
+12-26 13:02:06.649   520   520 D BiometricSchedulerOperation: [Finished / destroy]: {[2] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.652   520   520 D Biometrics/InternalCleanupClient: onEnumerated, remaining: 0
+12-26 13:02:06.652   520   520 D Biometrics/InternalEnumerateClient: Null identifier
+12-26 13:02:06.652   520   520 D Biometrics/InternalCleanupClient: Enumerate onClientFinished: {[6] com.android.server.biometrics.sensors.face.aidl.FaceInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.652   520   520 D BiometricStateCallback: Client finished, state updated to 0, client {[0] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.652   520   520 D BiometricStateCallback: Enrollment state changed: false
+12-26 13:02:06.652   520   520 D BiometricSchedulerOperation: [Finished / destroy]: {[0] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.660   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Finishing] {[2] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.660   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Polled] {[7] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, State: 0
+12-26 13:02:06.660   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Started] {[7] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.661   520   520 V BiometricSchedulerOperation: started: {[7] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.663   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Finishing] {[0] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.663   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Polled] {[4] com.android.server.biometrics.sensors.face.aidl.FaceGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, State: 0
+12-26 13:02:06.663   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Started] {[4] com.android.server.biometrics.sensors.face.aidl.FaceGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.663   520   520 V BiometricSchedulerOperation: started: {[4] com.android.server.biometrics.sensors.face.aidl.FaceGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.683   520   520 D BiometricSchedulerOperation: [Finished / destroy]: {[7] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.683   520   520 D BiometricSchedulerOperation: [Finished / destroy]: {[4] com.android.server.biometrics.sensors.face.aidl.FaceGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.683   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Finishing] {[7] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.683   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Polled] {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 0
+12-26 13:02:06.683   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Started] {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.683   520   520 W BiometricStateCallback: Other authentication client: FingerprintInternalCleanupClient
+12-26 13:02:06.683   520   520 D BiometricStateCallback: State updated from 0 to 0, client {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.683   520   520 D Biometrics/InternalCleanupClient: Starting enumerate: {[10] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0} enrolledList size:0
+12-26 13:02:06.683   520   520 V BiometricSchedulerOperation: started: {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.683   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Finishing] {[4] com.android.server.biometrics.sensors.face.aidl.FaceGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.683   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Polled] {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 0
+12-26 13:02:06.683   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Started] {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.683   520   520 W BiometricStateCallback: Other authentication client: FaceInternalCleanupClient
+12-26 13:02:06.683   520   520 D BiometricStateCallback: State updated from 0 to 0, client {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.683   520   520 D Biometrics/InternalCleanupClient: Starting enumerate: {[11] com.android.server.biometrics.sensors.face.aidl.FaceInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0} enrolledList size:0
+12-26 13:02:06.684   520   520 V BiometricSchedulerOperation: started: {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+12-26 13:02:06.684   520   520 D Biometrics/InternalCleanupClient: onEnumerated, remaining: 0
+12-26 13:02:06.684   520   520 D Biometrics/InternalEnumerateClient: Null identifier
+12-26 13:02:06.684   520   520 D Biometrics/InternalCleanupClient: Enumerate onClientFinished: {[10] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.684   520   520 D BiometricStateCallback: Client finished, state updated to 0, client {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.684   520   520 D BiometricStateCallback: Enrollment state changed: false
+12-26 13:02:06.684   520   520 D BiometricSchedulerOperation: [Finished / destroy]: {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.684   520   520 D Biometrics/InternalCleanupClient: onEnumerated, remaining: 0
+12-26 13:02:06.684   520   520 D Biometrics/InternalEnumerateClient: Null identifier
+12-26 13:02:06.684   520   520 D Biometrics/InternalCleanupClient: Enumerate onClientFinished: {[11] com.android.server.biometrics.sensors.face.aidl.FaceInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.684   520   520 D BiometricStateCallback: Client finished, state updated to 0, client {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.684   520   520 D BiometricStateCallback: Enrollment state changed: false
+12-26 13:02:06.684   520   520 D BiometricSchedulerOperation: [Finished / destroy]: {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+12-26 13:02:06.684   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: [Finishing] {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.684   520   520 D UaBiometricScheduler/FingerprintProvider/default/0: No operations, returning to idle
+12-26 13:02:06.684   520   520 D UaBiometricScheduler/FaceProvider/default/4: [Finishing] {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+12-26 13:02:06.684   520   520 D UaBiometricScheduler/FaceProvider/default/4: No operations, returning to idle
+12-26 13:02:07.104   835   835 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+12-26 13:02:08.732   520   540 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:08.732   520   540 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:08.765   520   540 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.biometrics.BiometricService
+12-26 13:02:08.765   520   540 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:08.997   835   835 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-26 13:02:08.997   835   835 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-26 13:02:08.997   835   835 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+12-26 13:02:08.997   835   835 D BiometricsRepositoryImpl: onStrongAuthRequiredChanged for userId: 0, flag value: 0
+12-26 13:02:09.347   520   547 D SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:09.347   520   547 V SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:09.474   520   547 D SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.biometrics.BiometricService
+12-26 13:02:09.474   520   547 V SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:10.513  1885  1885 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 13:02:10.527  1885  1885 I AndroidRuntime: Using default boot image
+12-26 13:02:10.527  1885  1885 I AndroidRuntime: Leaving lock profiling enabled
+12-26 13:02:10.642  1885  1885 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 13:02:10.744  1885  1885 D AndroidRuntime: Calling main entry com.android.commands.locksettings.LockSettingsCmd
+12-26 13:02:11.333  1885  1885 D AndroidRuntime: Shutting down VM
+12-26 13:02:12.309  2280  2280 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 13:02:12.312  2280  2280 I AndroidRuntime: Using default boot image
+12-26 13:02:12.312  2280  2280 I AndroidRuntime: Leaving lock profiling enabled
+12-26 13:02:12.469  2280  2280 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 13:02:12.540   520   546 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderSearch} won't be persisted.
+12-26 13:02:12.540   520   546 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderDino} won't be persisted.
+12-26 13:02:12.540   520   546 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.searchwidget.SearchWidgetProvider} won't be persisted.
+12-26 13:02:12.678  2280  2280 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc
+12-26 13:02:12.687  2280  2280 D AndroidRuntime: Shutting down VM
+12-26 13:02:12.692  2280  2327 I AndroidRuntime: NOTE: attach of thread 'binder:2280_1' failed
+12-26 13:02:15.523   520   548 I ActivityManager: Start proc 2758:com.android.chrome/u0a150 for service {com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService}
+12-26 13:02:15.882   520   547 D SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:15.882   520   547 V SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:15.883   520   547 D SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.biometrics.BiometricService
+12-26 13:02:15.883   520   547 V SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:30)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at sy0.f(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:7)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at CR0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at n3.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at Ji.call(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:10)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at Ki.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:26)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at LJ2.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at fj3.f(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:64)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at dj3.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+12-26 13:02:16.735  2758  2852 E GoogleCertificates: 	at TK.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:8)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at fT0.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:139)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at sy0.f(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:7)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at CR0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at n3.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at Ji.call(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:10)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at Ki.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:26)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at LJ2.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at fj3.f(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:64)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at dj3.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+12-26 13:02:16.736  2758  2852 E GoogleCertificates: 	at TK.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:8)
+12-26 13:02:18.824   520   546 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderSearch} won't be persisted.
+12-26 13:02:18.824   520   546 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderDino} won't be persisted.
+12-26 13:02:18.824   520   546 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.searchwidget.SearchWidgetProvider} won't be persisted.
+12-26 13:02:19.877   520   548 I ActivityManager: Start proc 3155:com.google.android.webview:webview_service/u0a135 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-26 13:02:21.098   520  3265 D SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.pm.PackageInstallerService$Lifecycle
+12-26 13:02:21.098   520  3265 V SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+12-26 13:02:21.107   520  3265 D SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.biometrics.BiometricService
+12-26 13:02:21.107   520  3265 V SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.biometrics.BiometricService took to complete: 0ms
+12-26 13:02:24.239  3562  3562 D nativeloader: Configuring clns-shared-6 for other apk /system/priv-app/GooglePackageInstaller/GooglePackageInstaller.apk. target_sdk_version=34, uses_libraries=, library_path=/system/priv-app/GooglePackageInstaller/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user_de/0/com.google.android.packageinstaller:/system/priv-app/GooglePackageInstaller:/system/lib64:/system_ext/lib64
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:30)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at fI.J(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:41)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at fI.d(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:32)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at m80.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at g21.onTransact(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:498)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at fT0.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:139)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at fI.J(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:41)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at fI.d(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:32)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at m80.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+12-26 13:02:24.811  2758  2830 E GoogleCertificates: 	at g21.onTransact(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:498)
+12-26 13:02:24.835  2758  2830 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+12-26 13:02:24.835  2758  2830 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+12-26 13:02:24.835  2758  2830 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:30)
+12-26 13:02:24.835  2758  2830 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+12-26 13:02:24.835  2758  2830 E GoogleCertificates: 	at fI.J(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:41)
+12-26 13:02:24.835  2758  2830 E GoogleCertificates: 	at fI.d(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:32)
+12-26 13:02:24.835  2758  2830 E GoogleCertificates: 	at m80.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+12-26 13:02:24.835  2758  2830 E GoogleCertificates: 	at g21.onTransact(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:498)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at fT0.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:139)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at fI.J(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:41)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at fI.d(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:32)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at m80.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+12-26 13:02:24.838  2758  2830 E GoogleCertificates: 	at g21.onTransact(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:498)
+12-26 13:02:26.184  1521  1597 I Environment: Environment.isPackageInstalled():237 com.bitstrips.imoji is not installed
+12-26 13:02:27.011  1053  1089 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricFaceStatusPreferenceController
+12-26 13:02:27.020  1053  1089 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricFingerprintStatusPreferenceController
+12-26 13:02:27.033  1053  1089 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricSettingsKeyguardPreferenceController
+12-26 13:02:27.033  1053  1089 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricSettingsAppPreferenceController
+12-26 13:02:39.700   520   571 D PackageInstallerSession: Marking session 1178794626 as applied
+12-26 13:02:41.065   520   520 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+12-26 13:02:41.066   520   520 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+12-26 13:02:41.066   520   520 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+12-26 13:02:41.066   520   520 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 1 promptInfo.isIgnoreEnrollmentState: false
+12-26 13:02:41.066   520   520 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+12-26 13:02:41.069   520   520 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+12-26 13:02:41.214   520   534 D CoreBackPreview: Window{c8c473e u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@af6fbee, mPriority=0, mIsAnimationCallback=false}
+12-26 13:02:42.109   520  1971 D CoreBackPreview: Window{c8c473e u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@71fff02, mPriority=0, mIsAnimationCallback=false}
+12-26 13:02:45.280   520   754 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+12-26 13:02:45.285   520   754 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+12-26 13:02:45.285   520   754 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+12-26 13:02:45.286   520   754 D BiometricService: resetLockout(userId=0, hat=present)
+12-26 13:02:45.623   520  2651 D CoreBackPreview: Window{c8c473e u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@66af625, mPriority=0, mIsAnimationCallback=false}
+12-26 13:02:45.650   520   928 D CoreBackPreview: Window{c8c473e u0 BiometricPrompt}: Setting back callback null
+12-26 13:02:45.657   520   520 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798290165657
+12-26 13:02:45.657   520   520 E BiometricService/AuthSession: mTokenEscrow is null
+12-26 13:02:45.693   520   928 W InputManager-JNI: Input channel object 'c8c473e BiometricPrompt (client)' was disposed without first being removed with the input manager!
+12-26 13:02:46.090   520   548 I ActivityManager: Start proc 4392:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.victortandil.partesurgentes/org.chromium.content.app.SandboxedProcessService0:0}
+12-26 13:02:46.117  4392  4392 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-26 13:02:46.159  4213  4405 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-26 13:02:46.232   520   548 I ActivityManager: Start proc 4442:com.google.android.webview:webview_apk/u0a135 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-26 13:02:46.531  4442  4479 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:48)
+12-26 13:02:54.101   520  2671 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 1
+12-26 13:02:54.101   520   520 W BiometricService: handleClientDied: AuthSession is not current
+12-26 13:02:54.137   520   547 W ActivityManager: Exception when unbinding service com.victortandil.partesurgentes/org.chromium.content.app.SandboxedProcessService0:0
+12-26 13:02:54.139   520   547 I ActivityManager: Killing 4392:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i0 (adj 900): isolated not needed
+12-26 13:02:55.146   520   571 D PackageInstallerSession: Marking session 680113407 as applied
+12-26 13:02:55.147   520   589 W BroadcastLoopers: Found previously unknown looper Thread[PackageInstaller,5,main]
+12-26 13:02:55.367  4632  4632 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 13:02:55.370  4632  4632 I AndroidRuntime: Using default boot image
+12-26 13:02:55.370  4632  4632 I AndroidRuntime: Leaving lock profiling enabled
+12-26 13:02:55.418  4632  4632 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 13:02:55.446  4632  4632 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 13:02:56.477  4632  4632 D AndroidRuntime: Shutting down VM
