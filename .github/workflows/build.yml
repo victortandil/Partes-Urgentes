@@ -18,7 +18,7 @@ jobs:
       - run: pip install -r pc/requirements.txt playwright && playwright install --with-deps chromium
       - run: python pruebas/correo_clave.py
       - run: python pruebas/reglas.py --ver
-      - run: python pruebas/lector.py
+      - run: python pruebas/lectura.py
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-navegador, path: salida }
