@@ -1,4 +1,1 @@
-- Aspecto renovado: avisos, tarjetas, menú y botones más prolijos en todos los temas
-- La lupa de la cabecera abre la búsqueda; hasta entonces no ocupa lugar
-- Actualizar partes queda solo en la cabecera, con una línea que se mueve mientras busca
-- Cargar parte pasa a Hechos y al menú Más
+- El mapa de la pantalla principal muestra los once partidos de la Coordinación Zonal Olavarría: los de Tandil con sus hechos y, más oscuros, los de la Sub Coordinación Olavarría

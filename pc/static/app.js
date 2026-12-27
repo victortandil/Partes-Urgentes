@@ -221,14 +221,16 @@ function botonSalir() {
   return el('button.bsalir', { onclick: async e => { if (Date.now() - SALE > 6000) { SALE = Date.now(); poner(); setTimeout(poner, 6100); return; } await intentar(f)(e); } }, t());
 }
 // los partidos de la jurisdicción, más claros cuantos más hechos
+// y, más oscuros y sin número, los de la Sub Coordinación Olavarría: de esos no llegan partes a esta casilla
+const OLAVARRIA = { 'General Alvear': 'Alvear', Tapalque: 'Tapalqué', Laprida: 'Laprida', Bolivar: 'Bolívar', Olavarria: 'Olavarría', 'General La Madrid': 'Lamadrid' };
 function jurisdiccion(por, mx, alTocar) {
-  const P = CARTO.partidos.filter(p => p[1]), k = Math.cos(37 * Math.PI / 180), pts = P.flatMap(p => p[2].flat()), x0 = Math.min(...pts.map(p => p[1])), x1 = Math.max(...pts.map(p => p[1])), y0 = Math.min(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[0]));
+  const P = CARTO.partidos.filter(p => p[1]), V = CARTO.partidos.filter(p => OLAVARRIA[p[0]]), k = Math.cos(37 * Math.PI / 180), pts = [...P, ...V].flatMap(p => p[2].flat()), x0 = Math.min(...pts.map(p => p[1])), x1 = Math.max(...pts.map(p => p[1])), y0 = Math.min(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[0]));
   const H = 460, e = H / (y1 - y0), W = (x1 - x0) * k * e, X = b => ((b - x0) * k * e).toFixed(1), Y = a => ((y1 - a) * e).toFixed(1);
-  return el('figure', {}, svg('svg', { class: 'juris', viewBox: `-60 -4 ${(W + 120).toFixed(0)} ${H + 8}`, role: 'group', 'aria-label': 'Hechos por partido en los últimos 30 días' }, ...P.map(([n, , pol, c]) => {
+  return el('figure', {}, svg('svg', { class: 'juris', viewBox: `-6 -4 ${(W + 12).toFixed(0)} ${H + 8}`, role: 'group', 'aria-label': 'Coordinación Zonal Olavarría: hechos por partido de la Sub Coordinación Tandil en los últimos 30 días' }, ...V.map(([n, , pol, c]) => svg('g', { class: 'vec' }, svg('title', {}, `${OLAVARRIA[n]}, Sub Coordinación Zonal Olavarría`), svg('path', { d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 6 }, OLAVARRIA[n]))), ...P.map(([n, , pol, c]) => {
     const cpr = n === 'Benito Juárez' ? 'Juárez' : n, v = por[cpr], r = v / mx, t = v === undefined ? .06 : r < .5 ? .1 + .44 * r : .62 + .6 * (r - .5), f = () => { if (v !== undefined) alTocar(cpr); };
     return svg('g', { class: t > .55 ? 'osc' : '', tabindex: 0, role: 'button', 'aria-label': `${n}: ${v || 0} hechos`, onclick: f, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } } },
       svg('path', { style: `fill:color-mix(in srgb,var(--jur) ${Math.round(t * 100)}%,var(--marca))`, d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'n', x: X(c[1]), y: +Y(c[0]) + 4 }, v === undefined ? '' : String(v)), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 25 }, n));
-  })), el('figcaption', {}, 'Hechos (delitos) por CPR en los últimos 30 días'));
+  })), el('figcaption', {}, 'Hechos (delitos) por CPR en los últimos 30 días', el('span', {}, el('i'), 'Sub Coordinación Zonal Olavarría')));
 }
 
 // ---------------------------------------------------------------- filtros

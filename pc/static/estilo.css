@@ -256,3 +256,6 @@ input[type=radio]{width:20px;height:20px;min-height:0;flex:none;margin:0;padding
 .franja{margin-bottom:12px}#bbus{margin-bottom:12px;order:-1}.franja+.franja,#bbus~.franja{margin-top:0}
 .caja>.vsec:first-child{margin-top:0}.caja>.rfila:first-child,.caja>button.rfila:first-child{border-top:0}
 .hbar{padding:12px 18px;border-bottom:1px solid var(--borde)}.hbar>b{flex:1;white-space:nowrap}@media (max-width:760px){.hbar{padding:12px}.hbar>b{flex:1 0 100%;font-size:17px}.hbar .btn{flex:1;padding:0 8px}}
+.juris g.vec{cursor:default}.juris g.vec path,.juris g.vec:hover path{fill:color-mix(in srgb,#000 46%,var(--marca));stroke:color-mix(in srgb,var(--jur) 26%,var(--marca));stroke-width:1.5}.juris g.vec text{fill:#ffffffb3;font-weight:400}
+.porta figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px;margin-top:8px}.porta figcaption span{display:inline-flex;align-items:center;gap:7px}.porta figcaption i{width:13px;height:13px;border-radius:3px;background:color-mix(in srgb,#000 46%,var(--marca));border:1px solid #ffffff70}
+@media (max-width:760px){.juris .n{font-size:38px}.juris .c{font-size:21px}.juris{max-height:none}}
