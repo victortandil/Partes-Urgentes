@@ -1,0 +1,34 @@
+name: Prueba del emulador
+on: { push: { branches: [prueba-emulador] } }
+permissions: { contents: read }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: [1, 2]
+        c:
+          - { n: chico, wm: "540x1200", emu: "-gpu swiftshader_indirect", wv: "" }
+          - { n: chico-sinraster, wm: "540x1200", emu: "-gpu swiftshader_indirect", wv: "--disable-gpu-rasterization" }
+          - { n: grande-sinraster, wm: "1080x2400", emu: "-gpu swiftshader_indirect", wv: "--disable-gpu-rasterization" }
+          - { n: chico-singpu, wm: "540x1200", emu: "-gpu swiftshader_indirect", wv: "--disable-gpu --disable-gpu-compositing" }
+          - { n: chico-swangle, wm: "540x1200", emu: "-gpu swangle_indirect", wv: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: |
+          cd android && gradle --no-daemon assembleDebug; cd ..
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          pip install -q websocket-client -r pc/requirements.txt
+          sed -i "s/wm size 540x1200; wm density 210;/${{ matrix.c.wm == '540x1200' && 'wm size 540x1200; wm density 210;' || '' }}/" pruebas/emulador.py
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 12414864, ram-size: 4096M, emulator-options: "-no-window ${{ matrix.c.emu }} -noaudio -no-boot-anim -camera-back none", script: "adb shell \"echo '_ ${{ matrix.c.wv }}' > /data/local/tmp/webview-command-line\"; python pruebas/emulador.py app" }
+      - if: always()
+        run: sudo dmesg | grep -iE "segf|oom|killed|trap|qemu" | tail -5; ls /tmp/android-runner 2>/dev/null; free -m
