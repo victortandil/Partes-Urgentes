@@ -1,4 +1,5 @@
-- Cada equipo lee los partes por su cuenta al abrir la app o al tocar "Actualizar partes". El celular ya no depende de la PC ni de Firebase
-- La casilla se conecta sin contraseña de Gmail, con un lector propio que solo puede ver los mails
-- Los celulares se vuelven a vincular con un código nuevo desde la PC
-- Las correcciones quedan en el equipo donde se hacen
+- Nueva sección Móviles: lee las planillas diarias de choferes y A.V.L. de los cinco CPR
+- Muestra qué móviles recorren hoy, quién maneja, por qué no salieron los demás y qué CPR no mandó la planilla
+- Kilómetros, cobertura por CPR, historial por móvil y por chofer
+- Los partes por Resolución SENASA 723/2025 ya no quedan como "Otros"
+- Avisa si el DNI del relato no coincide con el de los datos, y completa altura del domicilio y ocupación

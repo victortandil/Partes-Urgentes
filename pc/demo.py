@@ -13,6 +13,9 @@ CASOS = [("Abigeato", 26, "Faltante de vacunos del potrero", "6 novillos Angus")
          ("Infracción SENASA", 24, "Traslado de hacienda sin documentación", ""), ("Siniestro vial", 5, "Vuelco en camino rural", "")]
 
 
+FLOTA = ["Azul", "Tandil", "Juárez", "Rauch", "Las Flores"]
+
+
 def cargar(m):
     c = m.abrir()
     if c.execute("SELECT 1 FROM hechos LIMIT 1").fetchone():
@@ -37,5 +40,19 @@ def cargar(m):
             c.execute("INSERT INTO personas(hecho_id,rol,nombre,dni,edad,telefono,domicilio) VALUES(?,'Víctima',?,?,?,?,?)", (cur.lastrowid, f"PRODUCTOR FICTICIO {v}", str(90000000 + v), str(30 + v), f"0000{v:06d}", f"Calle Inventada {v}"))
         if r.random() < .3:
             c.execute("INSERT INTO personas(hecho_id,rol,nombre,dni,edad) VALUES(?,'Imputado',?,?,?)", (cur.lastrowid, f"PERSONA FICTICIA {i % 40}", str(80000000 + i % 40), str(16 if i % 40 == 5 else r.randint(19, 60))))
+    # móviles y choferes inventados, para ver la sección Móviles
+    for k, cpr in enumerate(FLOTA):
+        for d in range(45):
+            f = date.today() - timedelta(days=d)
+            if r.random() < .12 and d:
+                continue
+            mv = []
+            for i in range(6):
+                e = r.choices(["recorre", "radiado", "combustible", "mecanica", "base"], [6, 1, 2, 1, 1])[0]
+                ch = r.randint(1, 14)
+                mv.append({"ro": f"9{k}{i + 1:03d}", "estado": e, "lugar": "", "detalle": "", "choferes": [{"grado": "OFICIAL", "legajo": f"9{k}0{ch:03d}", "nombre": f"Efectivo Ficticio {ch}"}] if e == "recorre" else []})
+            n = sum(x["estado"] == "recorre" for x in mv)
+            p = {"cpr": cpr, "fecha": f.isoformat(), "efectivos": r.randint(6, 14), "superficie": 400000, "recorren": n, "total": 6, "km": r.randint(300, 900) if d and k < 3 else None, "moviles": mv, "avisos": []}
+            c.execute("INSERT OR IGNORE INTO planillas VALUES(?,?,?,?,?,?)", (f"demo{k}-{d}", cpr, p["fecha"], p["fecha"] + " 07:30", "planilla demo.docx", json.dumps(p, ensure_ascii=False)))
     c.commit()
     c.close()

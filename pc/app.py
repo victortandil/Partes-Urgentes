@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS archivos(hash TEXT PRIMARY KEY, hecho_id INTEGER, nom
 CREATE TABLE IF NOT EXISTS correos(id INTEGER PRIMARY KEY, mid TEXT, de TEXT, asunto TEXT, fecha TEXT, archivo TEXT,
   ruta TEXT, resultado TEXT, detalle TEXT, pendiente INTEGER DEFAULT 0, hecho_id INTEGER);
 CREATE TABLE IF NOT EXISTS fichas(clave TEXT PRIMARY KEY, datos TEXT, quien TEXT, modificado TEXT);
+CREATE TABLE IF NOT EXISTS planillas(hash TEXT PRIMARY KEY, cpr TEXT, fecha TEXT, recibido TEXT, nombre TEXT, datos TEXT);
 CREATE TABLE IF NOT EXISTS mails_leidos(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
 CREATE TABLE IF NOT EXISTS auditoria(id INTEGER PRIMARY KEY, cuando TEXT, usuario TEXT, accion TEXT, detalle TEXT);
@@ -164,13 +165,18 @@ def importar(c, *a, **k):
         raise
 
 
-def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_extra=(), manual=False, exigir_parte=True):
+def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_extra=(), manual=False, exigir_parte=True, recibido=None):
     """Devuelve (resultado, detalle, hecho_id). Resultado: nuevo, actualizado, repetido, no_es_parte."""
     h, ruta = guardar_archivo(datos, nombre)
     previo = c.execute("SELECT a.hecho_id, h.id FROM archivos a LEFT JOIN hechos h ON h.id=a.hecho_id WHERE a.hash=?", (h,)).fetchone()
     if previo and (previo["id"] or not manual):
         return "repetido", "Este archivo ya estaba cargado", previo["id"]
     texto, encabezado = lector.texto_de_archivo(datos)
+    pl = lector.leer_planilla(texto, encabezado, recibido)
+    if pl:
+        ya = c.execute("SELECT 1 FROM planillas WHERE hash=?", (h,)).fetchone()
+        c.execute("INSERT OR IGNORE INTO planillas VALUES(?,?,?,?,?,?)", (h, pl["cpr"], pl["fecha"], recibido or ahora(), nombre, json.dumps(pl, ensure_ascii=False)))
+        return "repetido" if ya else "planilla", f"Móviles de CPR {pl['cpr']} del {'/'.join(reversed(pl['fecha'].split('-')))}", None
     r = lector.leer_parte(texto, encabezado, nombre, asunto, cpr_remitente)
     if exigir_parte and not r["es_parte"]:
         return "no_es_parte", f"Es de otro CPR ({r['otro_cpr']})" if r["otro_cpr"] else "El documento no parece un parte urgente", None
@@ -225,7 +231,7 @@ def leer_correo(quien="automático"):
             return {"error": "Falta configurar la casilla de Gmail."}
         conf = dict(conf, clave=secreto.descifrar(conf["clave"]))
         remitentes = {canon(k): v for k, v in cfg(c, "remitentes", REMITENTES).items()}
-        cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0}
+        cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0, "planilla": 0}
 
         def procesar(info, adj):
             with candado:
@@ -248,7 +254,7 @@ def leer_correo(quien="automático"):
                 else:
                     try:
                         extra = () if conocido or not remitentes else (f"El remitente {info['de']} no está registrado como CPR",)
-                        res, det, hid = importar(c, datos, nombre, "mail", info["asunto"], cpr, extra)
+                        res, det, hid = importar(c, datos, nombre, "mail", info["asunto"], cpr, extra, recibido=info["fecha"])
                     except lector.NoLegible as e:
                         res, det = "sin_leer", str(e)
                     except Exception as e:
@@ -276,7 +282,7 @@ def leer_correo(quien="automático"):
         def anotar(ids, ultima):
             c.executemany("INSERT OR IGNORE INTO mails_leidos VALUES(?)", [(i,) for i in ids])
             if ultima:
-                cfg_poner(c, "correo", {**cfg(c, "correo"), "ultima": ultima})
+                cfg_poner(c, "correo", {**cfg(c, "correo"), "ultima": ultima, "planillas": True})
             c.commit()
 
         try:
@@ -338,9 +344,30 @@ def completar_telefonos():
         c.close()
 
 
+def reclasificar():
+    """Una vez por versión del lector: los partes sin tipo y sin tocar se vuelven a interpretar."""
+    c = abrir()
+    try:
+        if cfg(c, "tipos_v") == 2:
+            return
+        for h in c.execute("SELECT id,archivo,avisos,estado FROM hechos WHERE tipo='Otros' AND NOT COALESCE(editado,0) AND archivo IS NOT NULL").fetchall():
+            try:
+                tipo = lector.leer_parte(*lector.texto_de_archivo((DATOS / "originales" / h["archivo"]).read_bytes()))["datos"]["tipo"]
+            except (OSError, lector.NoLegible):
+                continue
+            if tipo != "Otros":
+                av = [a for a in json.loads(h["avisos"] or "[]") if a != "No se pudo clasificar el tipo de hecho"]
+                c.execute("UPDATE hechos SET tipo=?,avisos=?,estado=?,modificado=? WHERE id=?", (tipo, json.dumps(av, ensure_ascii=False), "revisar" if av else "ok", ahora(), h["id"]))
+        cfg_poner(c, "tipos_v", 2)
+        c.commit()
+    finally:
+        c.close()
+
+
 def tarea_periodica():
     try:
         completar_telefonos()
+        reclasificar()
     except Exception:
         logging.exception("Error completando teléfonos")
     while True:
@@ -466,7 +493,7 @@ def estado():
         if u["rol"] == "cpr":
             q, p = q + " WHERE cpr=?", [u["cpr"]]
         t = bd().execute(q, p).fetchone()
-        r["marca"] = f"{t[0]}|{t[1]}"
+        r["marca"] = f"{t[0]}|{t[1]}|" + str(bd().execute("SELECT COUNT(*) FROM planillas").fetchone()[0])
         if u["rol"] != "cpr":
             r["pendientes"] = t[2] + bd().execute("SELECT COUNT(*) FROM correos WHERE pendiente=1").fetchone()[0]
             r["lectura"] = cfg(bd(), "ultima_lectura")
@@ -798,6 +825,15 @@ def exportar():
                     headers={"Content-Disposition": f"attachment; filename=hechos-{date.today()}.csv"})
 
 
+@app.get("/api/planillas")
+@requiere()
+def ver_planillas():
+    q, p = "SELECT datos,recibido,nombre FROM planillas", []
+    if g.u["rol"] == "cpr":
+        q, p = q + " WHERE cpr=?", [g.u["cpr"]]
+    return jsonify([{**json.loads(x["datos"]), "recibido": x["recibido"], "nombre": x["nombre"]} for x in bd().execute(q + " ORDER BY recibido", p)])
+
+
 # ---- mails
 @app.get("/api/correos")
 @requiere(*GESTION)
@@ -943,7 +979,7 @@ def poner_lector():
     try:
         with LECTURA:
             if viejo.get("casilla") == n["casilla"] and viejo.get("desde") == n["desde"]:
-                n["ultima"] = viejo.get("ultima")
+                n["ultima"], n["planillas"] = viejo.get("ultima"), viejo.get("planillas")
             elif viejo.get("casilla") != n["casilla"]:
                 c.execute("DELETE FROM mails_leidos")
             cfg_poner(c, "correo", n)

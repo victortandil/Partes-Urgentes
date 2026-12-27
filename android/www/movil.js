@@ -2,7 +2,7 @@
 // App del celular: lee la casilla por su cuenta, con el lector instalado en la cuenta de Google,
 // interpreta los partes en el teléfono y los guarda cifrados. No depende de la PC ni de otro servidor.
 const N = window.Nativo || null, EN_PRUEBA = N ? N.prueba() : !!window.__prueba;
-const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 2; // VERSION: del lector de partes
+const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 3; // VERSION: del lector de partes
 const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), poner: (k, v) => N ? N.guardar(k, v) : v === null ? localStorage.removeItem('s-' + k) : localStorage.setItem('s-' + k, v) };
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla
@@ -31,7 +31,7 @@ const BD = {
 };
 
 // ------------------------------------------------------------ armar los hechos
-let HECHOS = [], PENDIENTES = [], marca = 1;
+let HECHOS = [], PENDIENTES = [], PLANILLAS = [], marca = 1;
 const numero = id => parseInt(id.slice(-12), 16);
 function mismoHecho(h, d, ps) {
   if (h.ipp && d.ipp) return h.ipp.slice(-15) === d.ipp.slice(-15);
@@ -42,13 +42,14 @@ function mismoHecho(h, d, ps) {
 // cuando mejora el lector de partes, vuelve a interpretar el texto ya guardado, sin bajar nada
 async function releer() {
   const l = [...BD.mem.docs].filter(([, x]) => x.r && x.v !== VERSION); if (!l.length) return; let t = performance.now();
-  for (const [k, x] of l) { if (x.r.es_parte || x.texto) try { x.r = Lector.parte(x.texto, x.cab, x.archivo, x.asunto, x.cprMail); } catch (e) { console.error(e); } x.v = VERSION; BD.poner('docs', k, x); if (performance.now() - t > 40) { await esperar(0); t = performance.now(); } }
+  for (const [k, x] of l) { if (x.r.es_parte || x.texto) try { x.plan = Lector.planilla(x.texto, x.cab, x.hora || x.fecha); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, x.archivo, x.asunto, x.cprMail); } catch (e) { console.error(e); } x.v = VERSION; BD.poner('docs', k, x); if (performance.now() - t > 40) { await esperar(0); t = performance.now(); } }
   mostrar();
 }
 function armar() {
-  const l = [], por = new Map(); PENDIENTES = [];
+  const l = [], por = new Map(); PENDIENTES = []; PLANILLAS = [];
   for (const [k, x] of [...BD.mem.docs].sort((a, b) => a[1].recibido - b[1].recibido || (a[0] < b[0] ? -1 : 1))) {
     const res = BD.mem.edits.has('R|' + k); if (x.error) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: x.error }); continue; }
+    if (x.plan) { PLANILLAS.push({ ...x.plan, recibido: x.hora || x.fecha, nombre: x.archivo }); continue; }
     if (!x.r.es_parte) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: 'El documento no parece un parte urgente' }); continue; }
     const d = x.r.datos, ps = x.r.personas, av = [...x.r.avisos], a = { hash: k, nombre: x.archivo, recibido: x.fecha, url: x.url };
     const clave = d.cpr && d.nro && d.anio ? `${d.cpr}|${d.nro}|${d.anio}` : null, ig = clave && por.get(clave) || [], v = ig.find(h => mismoHecho(h, d, ps));
@@ -90,26 +91,29 @@ async function pedir(t, d) {
   throw ult;
 }
 // por la casilla también pasan planillas, radiogramas y mails de otras dependencias
-const RUIDO = /PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b/, SENAL = /\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA/;
+const RUIDO = /PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b/, PLANILLA = /PLANIL|CHOFER|\bAVL\b|\bALV\b|MOVILES/, SENAL = /\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA/;
 function interesa(m) {
   const x = /^\s*"?([^"<]*)"?\s*<([^>]+)>/.exec(m.de) || [0, '', m.de], de = x[2].trim().toLowerCase(), q = Lector.norm(x[1] + ' ' + de).replaceAll('.', ''), a = Lector.norm(m.asunto);
   if (de === (VIN.c || '').toLowerCase()) return null; const cpr = !/CPR|PREVENCION RURAL/.test(q) ? null : /AZUL/.test(q) ? 'Azul' : /JUAREZ/.test(q) ? 'Juárez' : /RAUCH/.test(q) ? 'Rauch' : /FLORES/.test(q) ? 'Las Flores' : /TANDIL/.test(q) ? 'Tandil' : null;
-  return SENAL.test(a) || cpr && !RUIDO.test(a) ? { de, cpr } : null;
+  return SENAL.test(a) || cpr && (!RUIDO.test(a) || PLANILLA.test(a) && m.fecha > Date.now() - 100 * 864e5) ? { de, cpr } : null;
 }
 const seg = d => Math.floor(+d / 1000);
-async function listar(desde, hasta) {
+// repaso: mails ya vistos que la versión anterior salteaba y ahora pueden traer una planilla de móviles
+const saltado = m => m.nada || m.listo && m.cpr && !SENAL.test(Lector.norm(m.asunto || ''));
+async function listar(desde, hasta, repaso) {
   let pag; do {
-    const p = await pedir('listar', { desde: seg(desde), hasta: hasta ? seg(hasta) : null, pag }), nuevos = p.ids.filter(i => !BD.mem.mails.has(i)), g = []; for (let i = 0; i < nuevos.length; i += 50) g.push(nuevos.slice(i, i + 50));
+    const p = await pedir('listar', { desde: seg(desde), hasta: hasta ? seg(hasta) : null, pag }), nuevos = p.ids.filter(i => !BD.mem.mails.has(i) || repaso && saltado(BD.mem.mails.get(i))), g = []; for (let i = 0; i < nuevos.length; i += 50) g.push(nuevos.slice(i, i + 50));
     for (const ids of g) for (const m of (await pedir('datos', { ids })).mails) { const x = interesa(m); BD.poner('mails', m.id, x ? { listo: false, cpr: x.cpr, asunto: m.asunto, de: x.de, fecha: new Date(m.fecha).toISOString() } : { listo: true, nada: true }); }
     pag = p.pag; barra();
   } while (pag);
 }
+const NADA = { es_parte: false, datos: {}, personas: [], avisos: [] }, horaMail = f => { const d = new Date(f); return `${iso(d)} ${d.toTimeString().slice(0, 5)}`; };
 async function anotar(mid, m, adj) {
   const pdf = adj.filter(a => a.pdf), word = adj.filter(a => !a.pdf); let i = 0;
   for (const a of word.length ? word : pdf) {
     const nom = a.nombre, rot = Lector.norm(m.asunto + ' ' + nom), x = { mid, i: Math.min(i, 7), archivo: nom, asunto: m.asunto, de: m.de, cprMail: m.cpr, url: '', recibido: +new Date(m.fecha) || 0, fecha: iso(new Date(m.fecha)), importa: /\bP\.?\s?U\b|PARTE\s+URG/.test(rot) && !RUIDO.test(rot) };
     if (a.pdf) x.error = 'Llegó en PDF: hay que cargarlo a mano'; else if (a.error) x.error = a.error;
-    else try { [x.texto, x.cab] = await Lector.texto(deB64(a.b64)); x.r = Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
+    else try { [x.texto, x.cab] = await Lector.texto(deB64(a.b64)); x.hora = horaMail(m.fecha); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
     if (!x.error || x.importa) BD.poner('docs', `${mid}#${i}`, x); i++;
   }
   BD.poner('mails', mid, { ...m, listo: true });
@@ -135,7 +139,9 @@ function sincronizar() {
   return corriendo = (async () => {
     SIN.error = ''; SIN.mes = null; SIN.estado = 'leyendo'; barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (N) N.despierto(true);
     try {
+      if (!ult) BD.poner('meta', 'planillas', 1);
       await listar(ult ? ult - 3 * 864e5 : mesesLeer()[0]); await vaciarCola();
+      if (!BD.mem.meta.has('planillas')) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', 'planillas', 1); }
       for (const d of mesesLeer()) { // de lo más nuevo a lo más viejo; cada mes completo se anota y no se vuelve a leer
         if (BD.mem.meta.has(claveMes(d))) continue; SIN.mes = d; barra(); await listar(d, new Date(d.getFullYear(), d.getMonth() + 1, 1)); await vaciarCola(); BD.poner('meta', claveMes(d), 1);
       }
@@ -176,12 +182,13 @@ window.API_PROPIA = async (ruta, metodo, d) => {
     if (metodo === 'DELETE') { if (e.nuevo) BD.poner('edits', h.clave, { nulo: true }); else BD.poner('edits', h.clave, { ...e, borrado: true }); } else { const o = limpiarEntrada(d), n = { ...e, datos: { ...e.datos, ...Object.fromEntries(Object.entries(o).filter(([k, v]) => (v || null) !== (h[k] || null) || k in e.datos)) } }; if (d.personas) n.personas = d.personas; if (d.confirmar) n.visto = h.archivos.length; BD.poner('edits', h.clave, n); }
     armar(); marca++; return {};
   }
+  if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
   if (ruta === 'personas') return HECHOS.flatMap(h => h.personas.map(p => ({ ...p, hecho_id: h.id })));
   if (ruta === 'fichas') { if (metodo === 'GET') return Object.fromEntries([...BD.mem.edits].filter(([k, e]) => k.startsWith('F|') && !e.nulo).map(([k, e]) => [k.slice(2), e.datos])); BD.poner('edits', 'F|' + d.clave, { datos: d.datos }); return {}; }
   if (ruta === 'subir') {
     const r = []; for (const f of d.getAll('archivos')) {
       const b = new Uint8Array(await f.arrayBuffer()), hx = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16), k = hx + '#0', ya = BD.mem.docs.has(k), hoy = new Date();
-      try { const [texto, cab] = await Lector.texto(b), p = Lector.parte(texto, cab, f.name); if (!p.es_parte) { r.push({ archivo: f.name, resultado: 'no_es_parte', detalle: 'No tiene los datos de un parte urgente' }); continue; } BD.poner('docs', k, { mid: hx, i: 0, archivo: f.name, asunto: '', cprMail: null, url: '', recibido: +hoy, fecha: iso(hoy), importa: false, texto, cab, r: p, v: VERSION }); BD.poner('mails', hx, { listo: true, manual: true, fecha: iso(hoy) }); armar(); const h = HECHOS.find(x => x.clave === k) || HECHOS.find(x => x.nro === p.datos.nro && x.cpr === p.datos.cpr && mismoHecho(x, p.datos, p.personas)); r.push({ archivo: f.name, resultado: ya ? 'repetido' : h && h.clave !== k ? 'actualizado' : 'nuevo', detalle: p.avisos.join('; '), id: h && h.id }); }
+      try { const [texto, cab] = await Lector.texto(b), plan = Lector.planilla(texto, cab); if (plan) { BD.poner('docs', k, { mid: hx, i: 0, archivo: f.name, asunto: '', cprMail: null, url: '', recibido: +hoy, fecha: iso(hoy), hora: horaMail(+hoy), importa: false, texto, cab, plan, r: NADA, v: VERSION }); armar(); r.push({ archivo: f.name, resultado: ya ? 'repetido' : 'planilla', detalle: `Móviles de CPR ${plan.cpr} del ${fch(plan.fecha)}` }); continue; } const p = Lector.parte(texto, cab, f.name); if (!p.es_parte) { r.push({ archivo: f.name, resultado: 'no_es_parte', detalle: 'No tiene los datos de un parte urgente' }); continue; } BD.poner('docs', k, { mid: hx, i: 0, archivo: f.name, asunto: '', cprMail: null, url: '', recibido: +hoy, fecha: iso(hoy), importa: false, texto, cab, r: p, v: VERSION }); BD.poner('mails', hx, { listo: true, manual: true, fecha: iso(hoy) }); armar(); const h = HECHOS.find(x => x.clave === k) || HECHOS.find(x => x.nro === p.datos.nro && x.cpr === p.datos.cpr && mismoHecho(x, p.datos, p.personas)); r.push({ archivo: f.name, resultado: ya ? 'repetido' : h && h.clave !== k ? 'actualizado' : 'nuevo', detalle: p.avisos.join('; '), id: h && h.id }); }
       catch (e) { r.push({ archivo: f.name, resultado: 'sin_leer', detalle: e.message }); }
     } marca++; return r;
   }
@@ -226,7 +233,7 @@ async function vincularCon(t) {
   const cas = String(j.c || ''); if (BD.mem.meta.has('casilla') && BD.mem.meta.get('casilla') !== cas) await BD.vaciar('docs', 'mails', 'edits', 'meta'); BD.poner('meta', 'casilla', cas);
   VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); sincronizar();
 }
-function salir() { VIN = null; guardado.poner('vinculo', null); S.u = null; S.hechos = []; HECHOS = []; PENDIENTES = []; if (MAPA) { MAPA.remove(); MAPA = null; } if ($('dialog')) $('dialog').remove(); }
+function salir() { VIN = null; guardado.poner('vinculo', null); S.u = null; S.hechos = []; HECHOS = []; PENDIENTES = []; PLANILLAS = []; PLAN = null; if (MAPA) { MAPA.remove(); MAPA = null; } if ($('dialog')) $('dialog').remove(); }
 // se cambió la clave desde la PC: no se muestra nada hasta volver a vincular; las correcciones quedan guardadas, cifradas
 async function bloquear() { salir(); await BD.cola; bienvenida('Este celular fue desvinculado desde la PC.'); }
 

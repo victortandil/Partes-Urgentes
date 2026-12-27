@@ -19,6 +19,8 @@ Cada equipo, la PC y cada celular, lee la casilla de Gmail por su cuenta al abri
 
 Lo hacen con un lector que se instala una sola vez dentro de la cuenta de Google de la casilla (Apps Script, `pc/lector_google.gs`). Tiene permiso solo para ver mails. Entrega los partes únicamente a los equipos que tienen la clave de la app; el código guarda la huella de esa clave, no la clave.
 
+También lee las planillas diarias de móviles y choferes (control A.V.L.) que manda cada CPR, de los últimos 100 días, y las muestra en Móviles: qué salió, quién manejó, por qué no salieron los demás, kilómetros y qué CPR no mandó la del día.
+
 ## Primera vez
 
 1. Instalar y abrir en la PC. Si Windows muestra "editor desconocido": Más información, Ejecutar de todas formas.

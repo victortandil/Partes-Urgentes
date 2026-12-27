@@ -20,6 +20,8 @@ from lector import norm
 PRUEBA = os.environ.get("PARTES_PRUEBA_LECTOR", "")  # solo para las pruebas automáticas
 DIRECCION = re.compile(r"https://script\.google\.com/(?:a/macros/[\w.-]+/|macros/(?:u/\d+/)?)s/[\w-]{20,}/exec")
 RUIDO = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b")
+PLANILLA = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|MOVILES")
+DIAS_PLANILLAS = 100
 SENAL = re.compile(r"\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA")
 ARGENTINA = timezone(timedelta(hours=-3))
 
@@ -97,9 +99,12 @@ def cpr_de(de):
     return next((c for k, c in (("AZUL", "Azul"), ("JUAREZ", "Juárez"), ("RAUCH", "Rauch"), ("FLORES", "Las Flores"), ("TANDIL", "Tandil")) if k in q), None)
 
 
-def interesa(de, asunto, conocido):
+def interesa(de, asunto, conocido, fecha=0):
+    """fecha: del mail, en milisegundos. Las planillas de móviles solo se leen si son recientes."""
     a = norm(asunto)
-    return bool(SENAL.search(a)) or bool(conocido) and not RUIDO.search(a)
+    if SENAL.search(a):
+        return True
+    return bool(conocido) and (not RUIDO.search(a) or bool(PLANILLA.search(a)) and fecha / 1000 > time.time() - DIAS_PLANILLAS * 86400)
 
 
 def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
@@ -110,6 +115,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
         return pedir(conf["url"], conf["clave"], tipo, **d)
     empezo = int(time.time())
     desde = int(datetime.combine(date.fromisoformat(conf["desde"]), datetime.min.time(), ARGENTINA).timestamp())
+    desde_conf = desde
     if conf.get("ultima"):
         desde = max(desde, int(conf["ultima"]) - 3 * 86400)  # margen por si un mail entró tarde
     faltan, pag = [], None
@@ -119,13 +125,24 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
         pag = r.get("pag")
         if not pag:
             break
+    if conf.get("ultima") and not conf.get("planillas"):
+        # primera lectura con esta versión: vuelve por las planillas de móviles que antes se salteaban
+        viejos, pag = [], None
+        while True:
+            r = hablar("listar", desde=max(empezo - DIAS_PLANILLAS * 86400, desde_conf), pag=pag)
+            viejos += [i for i in r["ids"] if i not in faltan and ya_leido(i)]
+            pag = r.get("pag")
+            if not pag:
+                break
+        for k in range(0, len(viejos), 50):
+            faltan += [m["id"] for m in hablar("datos", ids=viejos[k:k + 50])["mails"] if conocido(m["de"]) and not SENAL.search(norm(m["asunto"]))]
     casilla, cola = conf.get("casilla", "").lower(), []
     for k in range(0, len(faltan), 50):
         ajenos = []
         for m in hablar("datos", ids=faltan[k:k + 50])["mails"]:
             dir_ = email.utils.parseaddr(m["de"])[1].lower()
             cpr = conocido(m["de"])
-            if dir_ != casilla and interesa(m["de"], m["asunto"], cpr):
+            if dir_ != casilla and interesa(m["de"], m["asunto"], cpr, m["fecha"]):
                 cola.append((m["fecha"], m["id"], m, dir_, cpr))
             else:
                 ajenos.append(m["id"])

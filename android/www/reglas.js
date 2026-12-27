@@ -257,7 +257,7 @@ window.REGLAS = {
   [
    "Infracción SENASA",
    "SE",
-   "SENASA|806\\s*[/\\-]\\s*(?:20)?25|503\\s*/\\s*(?:20)?22|134\\s*/\\s*(?:20)?[12]\\d|LAVADO|TRANSITO\\s+DE\\s+(?:HACIENDA|ANIMALES)",
+   "SENASA|723\\s*/\\s*(?:20)?25|806\\s*[/\\-]\\s*(?:20)?25|503\\s*/\\s*(?:20)?22|134\\s*/\\s*(?:20)?[12]\\d|LAVADO|TRANSITO\\s+DE\\s+(?:HACIENDA|ANIMALES)",
    true
   ],
   [

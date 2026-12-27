@@ -385,7 +385,7 @@ _TIPOS = [
     ("Animales sueltos", "SU", r"ANIMALES?\s+(?:SUELTO|EN\s+(?:LA\s+)?(?:PERMANENCIA|VIA))", _C),
     ("Ingreso a campo sin permiso", "IC", r"ARTI?C?U?L?O?\.?\s*(?:N\s*[.°º]*\s*)?61\b", _C),
     ("Contravención Ley 8031", "CO", r"8\.?031", _C),
-    ("Infracción SENASA", "SE", r"SENASA|806\s*[/\-]\s*(?:20)?25|503\s*/\s*(?:20)?22|134\s*/\s*(?:20)?[12]\d|LAVADO|TRANSITO\s+DE\s+(?:HACIENDA|ANIMALES)", _C),
+    ("Infracción SENASA", "SE", r"SENASA|723\s*/\s*(?:20)?25|806\s*[/\-]\s*(?:20)?25|503\s*/\s*(?:20)?22|134\s*/\s*(?:20)?[12]\d|LAVADO|TRANSITO\s+DE\s+(?:HACIENDA|ANIMALES)", _C),
     ("Siniestro vial", "SV", r"ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE", _C),
     ("Infracción de tránsito", "TR", r"24\.?449|TRANSITO", _C),
     ("Otros", "OT", r"(?!)", _D),
@@ -521,6 +521,8 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     """Devuelve dict con los datos, las personas y los avisos para revisar."""
     texto = re.sub(r"(?i)(?:principio|final) del formulario", "", texto)
     texto = re.sub(r"(?im)^(\W*(?:nombres? y apellidos?|apellidos? y nombres?)(?:\s*/\s*raz[oó]n social)?)[ \t]+(?=[^:\n]+$)", r"\1: ", texto)
+    texto = re.sub(r"(?im)^(\W*ocupaci[oó]n)[ \t]+(?=[^:\n]+$)", r"\1: ", texto)
+    texto = re.sub(r"(?im)^(\W*domicilio[^\n]*?)[ \t]*\n\W*altura\s*:\s*(\d{1,5})\W*$", r"\1 \2", texto)
     texto = re.sub(r"\n\s*\n+", "\n", texto).strip()
     d = {k: [] for k in _GENERAL}
     libres = {k: "" for k in ("sustraidos", "secuestrados", "sintesis", "personal", "confeccion", "firma")}
@@ -632,6 +634,8 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     extracto = re.sub(r"(?i)^(?:C\.?P\.?R\.?[^:\n]{0,30}|C?CC?AR?)\s*:[.\s]*", "", g("extracto"))
     extracto = _limpiar(re.sub(r"(?i)\b(?:I?PP\W{0,3})?\d\d-\d\d-\d{5,6}-\d\d(?:/\d\d)?", "", extracto))
     tipo = clasificar(calif, extracto, g("modalidad"))
+    if tipo == "Otros" and "SENASA" in norm(g("juzgado") + g("ministerio")):
+        tipo = "Infracción SENASA"
     if tipo == "Otros":
         avisos.append("No se pudo clasificar el tipo de hecho")
     m = re.search(r"\d{2}\s?-\s?\d{2}\s?-\s?\d{5,6}\s?-\s?\d{2}(?:\s?/\s?\d{2})?", texto)
@@ -655,6 +659,16 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     if not libres["sintesis"]:
         avisos.append("Falta la síntesis del hecho")
 
+    # el mismo DNI tiene que figurar en los datos y en el relato
+    ns, dnis = norm(libres["sintesis"]), {p.get("dni") for p in personas}
+    for p in personas:
+        apellido = re.search(r"[A-Z]{4,}", norm(p.get("nombre") or ""))
+        if not apellido or not re.fullmatch(r"\d{7,8}", p.get("dni") or ""):
+            continue
+        otros = [m[1].replace(".", "") for m in re.finditer(rf"\b{apellido[0]}\b[^.;\n]{{0,60}}?D\.?\s?N\.?\s?I\.?\D{{0,8}}(\d{{1,2}}\.?\d{{3}}\.?\d{{3}})(?!\d)", ns)]
+        if otros and p["dni"] not in otros and otros[0] not in dnis:
+            avisos.append(f"El DNI de {p['nombre']} no coincide: {p['dni']} en los datos y {otros[0]} en el relato")
+
     una = lambda s: re.sub(r"\s+", " ", s).strip()
     r = {
         "cpr": cpr, "nro": nro, "anio": anio, "extracto": extracto, "tipo": tipo,
@@ -671,6 +685,113 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     parece = leidos >= 4 or (leidos >= 2 and bool(re.search(r"PARTE\s+URGENTE|P\.\s?U\.", n)))
     return {"datos": r, "personas": personas, "avisos": avisos, "es_parte": parece and not otro,
             "otro_cpr": otro if parece else None}
+
+
+
+# ------------------------------------------------------------ planilla diaria de móviles y choferes (control A.V.L.)
+_ESTADOS = [("radiado", r"RADIAD"), ("combustible", r"\bRAC\b|RACIONAM|COMBUSTIBLE"), ("mecanica", r"MECANIC|TALLER|REPARACI|ROTO\b|AVERIAD"),
+            ("personal", r"FALTA\s+DE\s+(?:PERSONAL|CHOFER)|SIN\s+(?:PERSONAL|CHOFER)"), ("puesto", r"PUESTO|VIGILANCIA|CUSTODIA"),
+            ("recorre", r"RECORRID"), ("gto", r"\bG\.?\s?T\.?\s?O\b"), ("sin_avl", r"NO\s+POSEE"), ("base", r"\bBASE\b")]
+_MOVIL = re.compile(r"(?m)^[\W_]*(?:[RI]\.?\s?O\b\.?[ \t]*(?:N(?:RO)?\b)?[ \t.°ºª:]*(\d{2})[. ]?(\d{3})(?!\d)|DOM(?:INIO)?\b[ \t.:]*([A-Z]{2,3}[ ]?\d{3}[ ]?[A-Z]{0,2})\b)([^\n]*)$")
+_LEGAJO = re.compile(r"LEG(?:AJO)?[ .,:]*(?:N(?:RO)?\b)?[ .,:°ºª]*(\d{3}\.?\d{3})(?!\d)")
+
+
+def _choferes(t):
+    """'OFICIAL (E.G) LEG. 900.001 FICTICIO UNO': grado antes del legajo, nombre después."""
+    n, r = norm(t), []
+    ms = list(_LEGAJO.finditer(n))
+    pos = 0
+    for i, m in enumerate(ms):
+        grado = _limpiar(re.sub(r"\([^)]*\)", " ", t[pos:m.start()])).strip(" .,")
+        fin = ms[i + 1].start() if i + 1 < len(ms) else len(t)
+        resto = t[m.end():fin]
+        corte = re.search(r"[/;]|\s-\s|\s+Y\s+", norm(resto)) if i + 1 < len(ms) else None
+        nombre = resto[:corte.start()] if corte else resto
+        pos = m.end() + (corte.end() if corte else len(resto))
+        nombre = _titulo(re.sub(r"\s+", " ", re.sub(r"\([^)]*\)", " ", nombre)).strip(" .,-–")).strip(" .,")
+        r.append({"grado": re.sub(r"\s+", " ", grado).upper()[:40], "legajo": m[1].replace(".", ""), "nombre": nombre[:80]})
+    return r
+
+
+def _entero(s):
+    d = re.sub(r"\D", "", s or "")
+    return int(d) if d and len(d) < 9 else None
+
+
+def leer_planilla(texto, encabezado="", recibido=None):
+    """Planilla diaria de un CPR, o None si el documento es otra cosa. recibido: fecha del mail (aaaa-mm-dd)."""
+    texto = re.sub(r"[ \t]+", " ", re.sub(r"\n\s*\n+", "\n", texto)).strip()
+    n = norm(texto)
+    corte = re.search(r"INFORME\s+DIARIO", n)
+    arriba = texto[:corte.start()] if corte else texto
+    na = norm(arriba)
+    moviles, avisos = {}, []
+    for m in _MOVIL.finditer(na):
+        ro = m[1] + m[2] if m[1] else m[3].replace(" ", "")
+        detalle = _limpiar(arriba[m.start(4):m.end(4)])
+        estado = next((e for e, rx in _ESTADOS if re.search(rx, norm(detalle))), "")
+        gente = _choferes(detalle)
+        lugar = re.search(r"\(([^)]{3,30})\)", detalle) if not gente else None
+        x = moviles.setdefault(ro, {"ro": ro, "estado": "", "choferes": [], "lugar": "", "detalle": ""})
+        if lugar and not re.search(r"RADIAD|TALLER|BASE", norm(lugar[1])):
+            x["lugar"] = _titulo(lugar[1])
+        if gente:
+            x["choferes"], x["estado"], x["detalle"] = gente, "recorre", ""
+        elif not x["choferes"]:
+            x["estado"] = estado or x["estado"]
+            x["detalle"] = "" if estado in ("recorre", "radiado") else detalle[:80]
+    if not moviles or not re.search(r"EFECTIVOS|MOVILES|A\.?\s?V\.?\s?L", n):
+        return None
+    cpr = detectar_cpr(arriba, encabezado)
+    if not cpr:
+        return None
+
+    def dato(rx):
+        m = re.search(rx + r"[^\S\n]*[:.]*[^\S\n]*(\d[\d.]*)", na)
+        return _entero(m[1]) if m else None
+    efectivos = dato(r"CANTIDAD DE EFECTIVOS(?: DE SERVICIO)?")
+    superficie = dato(r"SUPERFICIE A RECORRER[^:\n]*")
+    recorren = dato(r"MOVILES EN RECORRIDA")
+    km = dato(r"KILOMETROS RECORRIDOS[^:\n]*")
+    total, fila = None, re.search(rf"(?m)^\W*{_CPR_RE[cpr]}\b:?[^\S\n]*(\d[^\n]*)$", n[corte.start():]) if corte else None
+    if fila:
+        v = [_entero(x) for x in re.findall(r"\d[\d.]*", fila[1])]
+        i = next((k for k, x in enumerate(v) if x and x >= 100000), None)
+        if i is not None:
+            superficie = superficie or v[i]
+            if i == 2:
+                total = v[1]
+                if recorren is None:
+                    recorren = v[0]
+                elif recorren != v[0]:
+                    con = sum(x["estado"] == "recorre" for x in moviles.values())
+                    avisos.append(f"Dice {recorren} móviles en recorrida arriba y {v[0]} en el cuadro")
+                    recorren = v[0] if v[0] == con else recorren
+            if km is None and i + 1 < len(v):
+                km = v[i + 1]
+    # fecha: en algunas queda la de una planilla anterior, así que se controla con la del mail
+    fechas, resto = [], re.sub(r"[ª°º]", " ", arriba[:re.search(r"COMANDO|$", na).start()])
+    while len(fechas) < 2:
+        f, fin = leer_fecha(resto)
+        if not f:
+            break
+        fechas.append(f)
+        resto = resto[fin:]
+
+    def cerca(f):
+        if not recibido:
+            return f == fechas[-1] or (date.fromisoformat(fechas[-1]) - date.fromisoformat(f)).days in (0, 1, 2)
+        return -1 <= (date.fromisoformat(recibido[:10]) - date.fromisoformat(f)).days <= 3
+    fecha = next((f for f in fechas if cerca(f)), None)
+    if fecha and fecha != fechas[0]:
+        avisos.append("La fecha de inicio es de otra planilla: se usó la de cierre")
+    elif not fecha:
+        fecha = recibido[:10] if recibido else None
+        avisos.append("La fecha de la planilla no es la del mail: se usó la del mail" if fechas and fecha else "La planilla no tiene fecha: se usó la del mail" if fecha else "La planilla no tiene fecha")
+    if not fecha:
+        return None
+    return {"cpr": cpr, "fecha": fecha, "efectivos": efectivos, "superficie": superficie, "recorren": recorren, "total": total or len(moviles),
+            "km": km, "moviles": list(moviles.values()), "avisos": avisos}
 
 
 if __name__ == "__main__":

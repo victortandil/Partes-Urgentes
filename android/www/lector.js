@@ -194,7 +194,7 @@ window.Lector = (() => {
   }
   const quitar = (s, izq, der = izq) => s.replace(re(`^[${izq}]+`), '').replace(re(`[${der}]+$`), '');
   function parte(tx, cab = '', archivo = '', asunto = '', cprMail = null) {
-    let t = tx.replace(/(?:principio|final) del formulario/gi, '').replace(/^(\W*(?:nombres? y apellidos?|apellidos? y nombres?)(?:\s*\/\s*raz[oó]n social)?)[ \t]+(?=[^:\n]+$)/gim, '$1: ').replace(/\n\s*\n+/g, '\n').trim();
+    let t = tx.replace(/(?:principio|final) del formulario/gi, '').replace(/^(\W*(?:nombres? y apellidos?|apellidos? y nombres?)(?:\s*\/\s*raz[oó]n social)?)[ \t]+(?=[^:\n]+$)/gim, '$1: ').replace(/^(\W*ocupaci[oó]n)[ \t]+(?=[^:\n]+$)/gim, '$1: ').replace(/^(\W*domicilio[^\n]*?)[ \t]*\n\W*altura\s*:\s*(\d{1,5})\W*$/gim, '$1 $2').replace(/\n\s*\n+/g, '\n').trim();
     const d = {}, L = { sustraidos: '', secuestrados: '', sintesis: '', personal: '', confeccion: '', firma: '' }, av = [], suel = []; let ps = [];
     Object.keys(R.general).forEach(k => { d[k] = []; });
     for (const [k, tit, c] of secciones(t)) {
@@ -234,7 +234,7 @@ window.Lector = (() => {
     let cpr = detectarCpr(t.split('\n').slice(0, 12).join('\n'), g('dependencia'), cab, L.firma, t), otro = null;
     if (!cpr) { m = /COMANDO\s+DE\s+PREVENCION\s+RURAL\s+([A-Z][A-Z ]+)/.exec(n); otro = m && !cprMail ? m[1].trim() : null; cpr = cprMail || detectarCpr(asunto, archivo); av.push('El CPR no figura en el parte' + (cpr ? ': se dedujo del mail' : '')); }
     else if (cprMail && cprMail !== cpr) av.push(`El mail salió de CPR ${cprMail} pero el parte dice CPR ${cpr}`);
-    const calif = g('calificacion'), ext = limpiar(g('extracto').replace(/^(?:C\.?P\.?R\.?[^:\n]{0,30}|C?CC?AR?)\s*:[.\s]*/i, '').replace(/\b(?:I?PP\W{0,3})?\d\d-\d\d-\d{5,6}-\d\d(?:\/\d\d)?/gi, '')), tipo = clasificar(calif, ext, g('modalidad'));
+    const calif = g('calificacion'), ext = limpiar(g('extracto').replace(/^(?:C\.?P\.?R\.?[^:\n]{0,30}|C?CC?AR?)\s*:[.\s]*/i, '').replace(/\b(?:I?PP\W{0,3})?\d\d-\d\d-\d{5,6}-\d\d(?:\/\d\d)?/gi, '')), tp = clasificar(calif, ext, g('modalidad')), tipo = tp === 'Otros' && norm(g('juzgado') + g('ministerio')).includes('SENASA') ? 'Infracción SENASA' : tp;
     if (tipo === 'Otros') av.push('No se pudo clasificar el tipo de hecho');
     const ip = /\d{2}\s?-\s?\d{2}\s?-\s?\d{5,6}\s?-\s?\d{2}(?:\s?\/\s?\d{2})?/.exec(t), zn = norm(g('zona')), zona = /(?:SUB|SEMI|PERI)\s*-?URB/.test(zn) ? 'Suburbana' : zn.includes('RURAL') ? 'Rural' : zn.includes('URBAN') ? 'Urbana' : '';
     const lo = d.localidad.map(titulo).filter(Boolean); let partido = titulo(g('partido')), cu = cuartelRomano(g('cuartel'));
@@ -243,10 +243,49 @@ window.Lector = (() => {
     if (ciu.includes(norm(lugar)) && loc && !ciu.includes(norm(loc))) [lugar, loc] = [d.localidad.length < 2 ? g('localidad') : limpiar(d.localidad[d.localidad.length - 1]), titulo(lugar)];
     if (norm(partido) === 'BENITO JUAREZ') partido = 'Benito Juárez'; if (['BENITO JUAREZ', 'BTO. JUAREZ'].includes(norm(loc))) loc = 'Benito Juárez';
     const escl = /ESCLARECID/.test(n) && !/(?:NO|SIN|A)\s+(?:SER\s+)?ESCLARECID/.test(n) ? 'Sí' : ''; if (!L.sintesis) av.push('Falta la síntesis del hecho');
+    const ns2 = norm(L.sintesis), dnis = new Set(ps.map(p => p.dni));
+    for (const p of ps) {
+      const ap = /[A-Z]{4,}/.exec(norm(p.nombre || '')); if (!ap || !/^\d{7,8}$/.test(p.dni || '')) continue;
+      const o = [...ns2.matchAll(re(`\\b${ap[0]}\\b[^.;\\n]{0,60}?D\\.?\\s?N\\.?\\s?I\\.?\\D{0,8}(\\d{1,2}\\.?\\d{3}\\.?\\d{3})(?!\\d)`, 'g'))].map(m => m[1].replaceAll('.', ''));
+      if (o.length && !o.includes(p.dni) && !dnis.has(o[0])) av.push(`El DNI de ${p.nombre} no coincide: ${p.dni} en los datos y ${o[0]} en el relato`);
+    }
     const una = s => s.replace(/\s+/g, ' ').trim();
     const r = { cpr, nro, anio, extracto: ext, tipo, fecha: fe, hora: ho, fecha_conocimiento: [cf, ch].filter(Boolean).join(' '), lugar, localidad: loc, partido, cuartel: cu, lat: co ? co[0] : null, lon: co ? co[1] : null, jurisdiccion: g('jurisdiccion'), juzgado: g('juzgado') || g('ministerio'), fiscalia: g('fiscalia'), calificacion: calif, ipp: ip ? ip[0].replace(/\s/g, '') : '', modalidad: g('modalidad'), zona, periodo, esclarecido: escl, sustraidos: L.sustraidos, secuestrados: L.secuestrados, sintesis: L.sintesis, personal: una(L.personal), confeccion: una(L.confeccion), firma: una(L.firma) };
     const lei = ['nro', 'fecha', 'calificacion', 'sintesis', 'lugar', 'extracto', 'ipp', 'fiscalia'].filter(k => r[k]).length, par = lei >= 4 || lei >= 2 && /PARTE\s+URGENTE|P\.\s?U\./.test(n);
     return { datos: r, personas: ps, avisos: av, es_parte: par && !otro };
   }
-  return { texto, parte, norm, detectarCpr, NoLegible, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), cprs: Object.keys(R.cpr) };
+  // ---------------------------------------------------------- planilla diaria de móviles y choferes (control A.V.L.)
+  const ESTADOS = [['radiado', /RADIAD/], ['combustible', /\bRAC\b|RACIONAM|COMBUSTIBLE/], ['mecanica', /MECANIC|TALLER|REPARACI|ROTO\b|AVERIAD/], ['personal', /FALTA\s+DE\s+(?:PERSONAL|CHOFER)|SIN\s+(?:PERSONAL|CHOFER)/], ['puesto', /PUESTO|VIGILANCIA|CUSTODIA/], ['recorre', /RECORRID/], ['gto', /\bG\.?\s?T\.?\s?O\b/], ['sin_avl', /NO\s+POSEE/], ['base', /\bBASE\b/]];
+  const MOVIL = /^[\W_]*(?:[RI]\.?\s?O\b\.?[ \t]*(?:N(?:RO)?\b)?[ \t.°ºª:]*(\d{2})[. ]?(\d{3})(?!\d)|DOM(?:INIO)?\b[ \t.:]*([A-Z]{2,3}[ ]?\d{3}[ ]?[A-Z]{0,2})\b)([^\n]*)$/gm, LEGAJO = /LEG(?:AJO)?[ .,:]*(?:N(?:RO)?\b)?[ .,:°ºª]*(\d{3}\.?\d{3})(?!\d)/g;
+  const entero = s => { const d = (s || '').replace(/\D/g, ''); return d && d.length < 9 ? +d : null; }, sinPar = s => s.replace(/\([^)]*\)/g, ' ');
+  function choferes(t) {
+    const n = norm(t), ms = [...n.matchAll(LEGAJO)], r = []; let pos = 0;
+    ms.forEach((m, i) => {
+      const f = m.index + m[0].length, grado = quitar(limpiar(sinPar(t.slice(pos, m.index))), ' .,'), resto = t.slice(f, i + 1 < ms.length ? ms[i + 1].index : t.length), c = i + 1 < ms.length ? /[/;]|\s-\s|\s+Y\s+/.exec(norm(resto)) : null;
+      pos = f + (c ? c.index + c[0].length : resto.length); const nom = quitar(titulo(quitar(sinPar(c ? resto.slice(0, c.index) : resto).replace(/\s+/g, ' '), ' .,\\-–')), ' .,');
+      r.push({ grado: grado.replace(/\s+/g, ' ').toUpperCase().slice(0, 40), legajo: m[1].replaceAll('.', ''), nombre: nom.slice(0, 80) });
+    }); return r;
+  }
+  function planilla(tx, cab = '', recibido = null) {
+    const t = tx.replace(/\n\s*\n+/g, '\n').replace(/[ \t]+/g, ' ').trim(), n = norm(t), co = /INFORME\s+DIARIO/.exec(n), arr = co ? t.slice(0, co.index) : t, na = norm(arr), mv = new Map(), av = [];
+    for (const m of na.matchAll(MOVIL)) {
+      const ro = m[1] ? m[1] + m[2] : m[3].replaceAll(' ', ''), fin = m.index + m[0].length, det = limpiar(arr.slice(fin - m[4].length, fin)), est = (ESTADOS.find(([, rx]) => rx.test(norm(det))) || [''])[0], ge = choferes(det), lu = ge.length ? null : /\(([^)]{3,30})\)/.exec(det);
+      if (!mv.has(ro)) mv.set(ro, { ro, estado: '', choferes: [], lugar: '', detalle: '' }); const x = mv.get(ro);
+      if (lu && !/RADIAD|TALLER|BASE/.test(norm(lu[1]))) x.lugar = titulo(lu[1]);
+      if (ge.length) { x.choferes = ge; x.estado = 'recorre'; x.detalle = ''; } else if (!x.choferes.length) { x.estado = est || x.estado; x.detalle = est === 'recorre' || est === 'radiado' ? '' : det.slice(0, 80); }
+    }
+    if (!mv.size || !/EFECTIVOS|MOVILES|A\.?\s?V\.?\s?L/.test(n)) return null; const cpr = detectarCpr(arr, cab); if (!cpr) return null;
+    const dato = rx => { const m = re(rx + '[^\\S\\n]*[:.]*[^\\S\\n]*(\\d[\\d.]*)').exec(na); return m ? entero(m[1]) : null; };
+    const efectivos = dato('CANTIDAD DE EFECTIVOS(?: DE SERVICIO)?'); let sup = dato('SUPERFICIE A RECORRER[^:\\n]*'), rec = dato('MOVILES EN RECORRIDA'), km = dato('KILOMETROS RECORRIDOS[^:\\n]*'), tot = null;
+    const fi = co ? re(`^\\W*${R.cpr[cpr]}\\b:?[^\\S\\n]*(\\d[^\\n]*)$`, 'm').exec(n.slice(co.index)) : null;
+    if (fi) {
+      const v = (fi[1].match(/\d[\d.]*/g) || []).map(entero), i = v.findIndex(x => x && x >= 100000);
+      if (i >= 0) { sup = sup || v[i]; if (i === 2) { tot = v[1]; if (rec === null) rec = v[0]; else if (rec !== v[0]) { av.push(`Dice ${rec} móviles en recorrida arriba y ${v[0]} en el cuadro`); if (v[0] === [...mv.values()].filter(x => x.estado === 'recorre').length) rec = v[0]; } } if (km === null && i + 1 < v.length) km = v[i + 1]; }
+    }
+    const fs = []; let resto = arr.slice(0, /COMANDO|$/.exec(na).index).replace(/[ª°º]/g, ' '); while (fs.length < 2) { const [f, fin] = fecha(resto); if (!f) break; fs.push(f); resto = resto.slice(fin); }
+    const dia = s => Date.UTC(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5, cerca = f => { if (!recibido) { const d = dia(fs[fs.length - 1]) - dia(f); return d >= 0 && d <= 2; } const d = dia(recibido) - dia(f); return d >= -1 && d <= 3; };
+    let fe = fs.find(cerca) || null; if (fe && fe !== fs[0]) av.push('La fecha de inicio es de otra planilla: se usó la de cierre'); else if (!fe) { fe = recibido ? recibido.slice(0, 10) : null; av.push(fs.length && fe ? 'La fecha de la planilla no es la del mail: se usó la del mail' : 'La planilla no tiene fecha: se usó la del mail'); }
+    return fe ? { cpr, fecha: fe, efectivos, superficie: sup, recorren: rec, total: tot || mv.size, km, moviles: [...mv.values()], avisos: av } : null;
+  }
+  return { texto, parte, planilla, norm, detectarCpr, NoLegible, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), cprs: Object.keys(R.cpr) };
 })();
