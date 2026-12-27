@@ -16,8 +16,10 @@ from lector import NoLegible, norm
 
 MAX_FILAS, MAX_COLS, MAX_LARGO, MAX_BYTES = 4000, 90, 400, 30_000_000
 # planillas que no hacen falta o que son sobre todo datos privados: ni se bajan ni se guardan
-OMITIR = re.compile(r"VEHICULAR|COMPENDI|CARPETA|\bSP ?13\b|NUMERICO|ESTIMULO")
+OMITIR = re.compile(r"VEHICULAR|CARPETA|\bSP ?13\b|NUMERICO|ESTIMULO")
 PRIVADA = re.compile(r"\bD\.? ?N\.? ?I\b|DIAGNOS|HIJO|CONYU|FAMILIAR|VINCULO|SANGUIN|DOMICILIO|ESTADO CIVIL|CUIL|NACIMIENTO|TITULAR DEL")
+# de la base compendiada del personal solo se guardan las columnas de servicio: ascenso, ingreso, puesto y destinos
+SERVICIO = re.compile(r"^ORD|^DESTINOS?$|^DESTINOS ANT|^JERARQ|^LEG\.? ?(?:PERSONAL)?$|^APELLIDO$|^NOMBRES?$|^AGRUP|^FUNCION|^FEC\w*\.? (?:DE )?ING|^F\.? ?U\.? ?A\.?$|^F\w*\.? ?POS\w*\.? ?PUESTO|^CANT\w*\.? ANOS")
 SALUD = re.compile(r"\bCIE\b|CIE-?10|DIAGN|ART\.? ?127|\b[A-Z]\d{2,3}(?:\.\d)?\b(?=.*(?:JUNTA|CITAD))")
 FECHAS = {*range(14, 23), *range(27, 37), *range(45, 48), *range(50, 59)}
 
@@ -44,6 +46,9 @@ def _hoja(nombre, celdas):
             filas.setdefault(f, {})[c] = v
     orden = sorted(filas)[:MAX_FILAS]
     fuera = {c for f in orden[:14] if len(filas[f]) > 2 for c, v in filas[f].items() if PRIVADA.search(norm(v)) and len(v) < 60}
+    base = next((filas[f] for f in orden[:14] if any("SANGUIN" in norm(v) for v in filas[f].values()) and any(re.match("LEG", norm(v)) for v in filas[f].values())), None)
+    if base:
+        fuera = set(range(MAX_COLS)) - {c for c, v in base.items() if SERVICIO.search(norm(v).strip())}
     r = []
     for f in orden:
         x = {c: v for c, v in filas[f].items() if c not in fuera and not SALUD.search(norm(v))}
