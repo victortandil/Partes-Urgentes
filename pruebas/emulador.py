@@ -88,6 +88,7 @@ def actualizar():
         if m: foto("c1_confirmar"); a = list(map(int, m.groups())); sh(f"input tap {(a[0] + a[2]) // 2} {(a[1] + a[3]) // 2}")
         if ver() not in ("", "0.0.1"): break
     ok("se actualizó", ver() not in ("", "0.0.1"), ver()); foto("c2_final")
+sh("echo '_ --disable-gpu-rasterization' > /data/local/tmp/webview-command-line")  # el dibujado por GPU del WebView voltea al emulador
 sh("wm size 540x1200; wm density 210; settings put global hide_error_dialogs 1; settings put global heads_up_notifications_enabled 0; pm disable-user --user 0 com.google.android.gms; locksettings set-pin 1234; svc power stayon true"); time.sleep(20); sh("input keyevent 224; input keyevent 82"); time.sleep(2); sh("input text 1234; input keyevent 66"); time.sleep(3)
 try: globals()[sys.argv[1]]()
 except BaseException: MAL.append("falla"); log(traceback.format_exc()); log("emulador vivo" if b"device" in adb("get-state") else "SE CERRÓ EL EMULADOR"); foto("falla")
