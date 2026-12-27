@@ -3,7 +3,7 @@
 // Los datos de salud se descartan siempre, antes de guardar nada. Los de familia y domicilio también, salvo que se activen los datos personales en ese teléfono.
 window.Excel = (() => {
   const { norm, zip, cfb, NoLegible } = Lector, MAX_FILAS = 4000, MAX_COLS = 90, MAX_LARGO = 400;
-  const OMITIR = /VEHICULAR|COMPENDI|CARPETA|SANCION|DATOS GENERALES|T\.?M\.?I\b|TRASL|2492|\bSP ?13\b|NUMERICO|ESTIMULO/;
+  const OMITIR = /VEHICULAR|COMPENDI|CARPETA|\bSP ?13\b|NUMERICO|ESTIMULO/;
   const OMITIR_P = new RegExp(OMITIR.source.replace('VEHICULAR|COMPENDI|', '')), PRIVADA_P = /DIAGNOS|CUIL|\bD\.? ?N\.? ?I\b.*(?:CONY|HIJO|FAMILIAR)/; let completa = false; // con los datos personales activados se guardan dos planillas más, sin los DNI de la familia
   const PRIVADA = /\bD\.? ?N\.? ?I\b|DIAGNOS|HIJO|CONYU|FAMILIAR|VINCULO|SANGUIN|DOMICILIO|ESTADO CIVIL|CUIL|NACIMIENTO|TITULAR DEL/, SALUD = /\bCIE\b|CIE-?10|DIAGN|ART\.? ?127|\b[A-Z]\d{2,3}(?:\.\d)?\b(?=.*(?:JUNTA|CITAD))/;
   const esIdFecha = n => n >= 14 && n < 23 || n >= 27 && n < 37 || n >= 45 && n < 48 || n >= 50 && n < 59, esFecha = f => { f = (f || '').replace(/"[^"]*"|\[[^\]]*\]|\\.|_.|\*./g, '').toLowerCase(); return !f.includes('general') && /[dmyhs]/.test(f); };

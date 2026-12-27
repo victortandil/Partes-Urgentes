@@ -108,7 +108,7 @@ async function pedir(t, d) {
 }
 // por la casilla también pasan planillas, radiogramas y mails de otras dependencias
 const RUIDO = /PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b/, SENAL = /\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA/;
-const LIC = /J\.?P\.?K|LICENCIA|ASIST|\bR\.?A\.?T\b|\bR\.?M\.?H\b|CASAM|MATRIM|DONACI/;
+const LIC = /SANCION|APERCIB|J\.?P\.?K|LICENCIA|ASIST|\bR\.?A\.?T\b|\bR\.?M\.?H\b|CASAM|MATRIM|DONACI/;
 function interesa(m) {
   const x = /^\s*"?([^"<]*)"?\s*<([^>]+)>/.exec(m.de) || [0, '', m.de], de = x[2].trim().toLowerCase(), q = Lector.norm(x[1] + ' ' + de).replaceAll('.', ''), a = Lector.norm(m.asunto);
   if (de === (VIN.c || '').toLowerCase()) return null; const cpr = !/CPR|PREVENCION RURAL/.test(q) ? null : /AZUL/.test(q) ? 'Azul' : /JUAREZ/.test(q) ? 'Juárez' : /RAUCH/.test(q) ? 'Rauch' : /FLORES/.test(q) ? 'Las Flores' : /TANDIL/.test(q) ? 'Tandil' : null;
@@ -194,6 +194,7 @@ function sincronizar() {
       await listar(ult ? ult - 3 * 864e5 : mesesLeer()[0]); await vaciarCola();
       if ((BD.mem.meta.get('repaso') || 0) < Math.min(ver, 2)) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', 'repaso', ver); }
       if (conPersonal() && !BD.mem.meta.get('repPers')) { await listar(Date.now() - 400 * 864e5, null, 'nada'); await vaciarCola(); BD.poner('meta', 'repPers', 1); }
+      if (ult && ver >= 2 && !BD.mem.meta.get('omit2')) { for (const [k, m] of [...BD.mem.mails]) if (m.listo && m.cpr && m.fecha > new Date(Date.now() - 100 * 864e5).toISOString() && /PERSONAL|MENSUAL|QUINCENAL|CUMPL|SERVICE/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); await vaciarCola(); } BD.poner('meta', 'omit2', 1); // planillas de traslados y carrera, que antes se descartaban
       if (ver >= 3) { await leerAgenda(); await leerEnviados(); }
       if (ver >= 4) await leerOrdenes();
       for (const d of mesesLeer()) { // de lo más nuevo a lo más viejo; cada mes completo se anota y no se vuelve a leer

@@ -1,3 +1,5 @@
+- Ficha del efectivo: último ascenso, ingreso, traslados con su D.M.P.T., destinos y sanciones
+- Ficha del móvil: motor, chasis, kilometraje, último service e historial de taller; lo que las planillas no traen se carga a mano
 - Buscador general en la pantalla principal: busca en todo lo registrado y también en los mails
 - Ficha del efectivo: vacaciones, licencias, grupo sanguíneo, domicilio, familia, vehículos particulares y foto (los datos personales se activan en cada teléfono)
 - Errores en las planillas: números de armas, chalecos, móviles, motor, chasis, cantidades y legajos que no coinciden

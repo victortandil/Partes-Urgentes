@@ -236,7 +236,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
         pag = r.get("pag")
         if not pag:
             break
-    if conf.get("ultima") and conf.get("repaso", 0) < min(conf["version"], 2):
+    if conf.get("ultima") and conf.get("repaso", 0) < (3 if conf["version"] >= 2 else 1):
         # primera lectura con esta versión: vuelve por lo que antes se salteaba (radiogramas y, con el lector nuevo, Excel)
         viejos, pag = [], None
         while True:
@@ -247,7 +247,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
                 break
         for k in range(0, len(viejos), 50):
             faltan += [m["id"] for m in hablar("datos", ids=viejos[k:k + 50])["mails"] if conocido(m["de"]) and not SENAL.search(norm(m["asunto"]))]
-    conf["repaso"] = conf["version"]
+    conf["repaso"] = 3 if conf["version"] >= 2 else 1  # 3: también traslados y carrera del personal
     casilla, cola = conf.get("casilla", "").lower(), []
     for k in range(0, len(faltan), 50):
         ajenos = []
