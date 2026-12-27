@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
     private long salio;
     private String porInstalar;
     private ValueCallback<Uri[]> elegir;
-    private static final java.util.Set<String> SITIOS = new java.util.HashSet<>(java.util.Arrays.asList("www.bing.com", "normas.gba.gob.ar", "servicios.infoleg.gob.ar", "www.argentina.gob.ar", "www.boletinoficial.gob.ar"));
+    private static final java.util.Set<String> SITIOS = new java.util.HashSet<>(java.util.Arrays.asList("www.bing.com", "news.google.com", "normas.gba.gob.ar", "servicios.infoleg.gob.ar", "www.argentina.gob.ar", "www.boletinoficial.gob.ar"));
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle b) {

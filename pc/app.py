@@ -758,7 +758,7 @@ def poner_documento():
 
 
 # páginas públicas que la app muestra: leyes en sitios oficiales y noticias. Ninguna otra dirección
-SITIOS = {"www.bing.com", "normas.gba.gob.ar", "servicios.infoleg.gob.ar", "www.argentina.gob.ar", "www.boletinoficial.gob.ar"}
+SITIOS = {"www.bing.com", "news.google.com", "normas.gba.gob.ar", "servicios.infoleg.gob.ar", "www.argentina.gob.ar", "www.boletinoficial.gob.ar"}
 
 
 class _Desvio(urllib.request.HTTPRedirectHandler):

@@ -29,7 +29,7 @@ http.createServer((q, r) => {
     const b = Buffer.concat(c).toString('utf8'), fin = (n, t, h = {}) => { r.writeHead(n, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', ...h }); r.end(t); };
     if (q.url === '/codigo') { CTX = vm.createContext({ Gmail, Utilities, ContentService }); vm.runInContext(b, CTX); return fin(200, '{}'); }
     if (q.url === '/paginas') { WEB = JSON.parse(b); return fin(200, '{}'); }
-    if (q.url.startsWith('/web?')) { const u = new URL(q.url, 'http://x').searchParams.get('u'), k = Object.keys(WEB).find(x => u.includes(x)); return fin(k ? 200 : 404, k ? WEB[k] : '', { 'Content-Type': 'text/html' }); }
+    if (q.url.startsWith('/web?')) { const u = new URL(q.url, 'http://x').searchParams.get('u'), k = Object.keys(WEB).find(x => u.replace("news.google", "bing").includes(x)); return fin(k ? 200 : 404, k ? WEB[k] : '', { 'Content-Type': 'text/html' }); }
     if (q.url === '/mails') { MAILS = JSON.parse(b); return fin(200, '{}'); }
     if (q.url === '/mas') { MAILS.push(...JSON.parse(b)); return fin(200, '{}'); }
     if (q.url === '/modo') { modo = b; return fin(200, '{}'); }

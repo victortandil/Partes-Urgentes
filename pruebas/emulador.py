@@ -20,7 +20,7 @@ def propias():  # en el emulador también se ven las pantallas web de otras apps
 class Web:
     def __init__(s):
         for i in range(60):
-            if i in (20, 40): log('no responde, se vuelve a abrir', sh('cat /proc/net/unix | grep webview_devtools')); foto(f'sinrespuesta{i}'); sh(f'am force-stop {PKG}; am start -n {PKG}/.MainActivity'); pin()
+            if i in (20, 40): log('no responde, se vuelve a abrir', sh('cat /proc/net/unix | grep webview_devtools')); foto(f'sinrespuesta{i}'); sh('input keyevent 224; input keyevent 82'); time.sleep(2); sh('input text 1234; input keyevent 66'); time.sleep(3); sh(f'am force-stop {PKG}; am start -n {PKG}/.MainActivity'); pin()
             m = propias()
             for q in reversed(m):
                 adb("forward", "tcp:9222", "localabstract:" + q)
@@ -53,6 +53,7 @@ def app():
         w.js("ir('mapa')"); time.sleep(12); foto("a4_mapa"); log("mapas de internet cargados", w.js("return document.querySelectorAll('.leaflet-tile-loaded').length")); w.js("ir('prevencion')"); time.sleep(6); foto("a5_prevencion"); w.js("ir('personas')"); time.sleep(3); foto("a6_personas"); w.js("ficha(S.hechos[0].id)"); time.sleep(2); foto("a7_ficha")
         for k in ("24449", "11179", "23737", "14346", "8031", "10081", "8785", "11922", "13982", "D1050/09", "R503/2022", "R723/2025", "R806/2025"): log("ley", k, w.js("const a={'24449':'40','11179':'164','23737':'5','14346':'3','8031':'61','10081':'266','8785':'3','11922':'60','13982':'3','D1050/09':'196','R503/2022':'10','R723/2025':'5','R806/2025':'15'};try{const t=await textoLey('%s');return t.length+' '+Ley.articulo(t,a['%s']).slice(0,110)}catch(e){return e.message}" % (k, k)))
         log("prensa", w.js("const r={};for(const c of Object.keys(Prensa.LUG))try{r[c]=(await Prensa.traer(c)).l.map(n=>n.t.slice(0,60))}catch(e){r[c]=e.message}return JSON.stringify(r)"))
+        log("fuentes", w.js("const r=[];for(const u of [Prensa.url('policiales Tandil'),Prensa.url2('policiales Tandil')])try{const t=new TextDecoder().decode(Uint8Array.from(atob((await api('web','POST',{u})).b64),x=>x.charCodeAt(0)));r.push(t.length+' '+t.replace(/\\s+/g,' ').slice(0,260)+' ... items '+(t.match(/<item>/g)||[]).length)}catch(e){r.push(e.message)}return r.join(' ## ')"))
         sh("input keyevent 4"); time.sleep(1); ok("atrás cierra la ficha", w.js("return !document.querySelector('dialog')&&S.vista==='personas'")); sh("input keyevent 4"); time.sleep(1); ok("atrás vuelve al inicio", w.js("return S.vista") == "inicio")
         i = w.js("return S.hechos[0].id"); w.js(f"await api('hechos/{i}','PUT',{{lugar:'Desde Android'}});await BD.cola")
         g = sh(f"run-as {PKG} cat shared_prefs/guardado.xml"); ok("clave guardada cifrada", "vinculo" in g and k not in g and "9400" not in g)
