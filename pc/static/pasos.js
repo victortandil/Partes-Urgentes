@@ -11,7 +11,7 @@ function volverVentana() { const d = $('dialog'), a = d && d._ && d._.ant; if (!
 // una ventana que se cierra para ir a otra página se reabre al volver
 function dejaVentana(d) { const t = d.querySelector('.dt h2'); DEJO = d._ && t && t.textContent !== 'Más' && !d.querySelector('video, .db form') ? { v: { ...d._, n: [...d.childNodes], y: d.querySelector('.db').scrollTop }, t: Date.now() } : null; }
 // ---------------------------------------------------------------- páginas, con sus pestañas y filtros
-const PARTES_S = ['loc', 'ctl', 'rec', 'rad', 'ven', 'mov', 'per', 'age'], CLAVES_S = ['c', 'v', 't', 'ver'];
+const PARTES_S = ['loc', 'ctl', 'rec', 'rad', 'ven', 'mov', 'per', 'age', 'dat'], CLAVES_S = ['c', 'v', 't', 'ver'];
 const fotoPag = () => ({ vista: S.vista, sub: Object.fromEntries(PARTES_S.filter(k => S[k]).map(k => [k, Object.fromEntries(CLAVES_S.filter(x => x in S[k] && typeof S[k][x] !== 'object').map(x => [x, S[k][x]]))])) });
 const mismaPag = (a, b) => a.vista === b.vista && JSON.stringify(a.sub) === JSON.stringify(b.sub);
 function darPaso() { // anota la página que se deja, si cambió algo

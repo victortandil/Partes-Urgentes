@@ -4,7 +4,7 @@
 window.Excel = (() => {
   const { norm, zip, cfb, NoLegible } = Lector, MAX_FILAS = 4000, MAX_COLS = 90, MAX_LARGO = 400;
   const OMITIR = /VEHICULAR|CARPETA|\bSP ?13\b|NUMERICO|ESTIMULO/;
-  const OMITIR_P = new RegExp(OMITIR.source.replace('VEHICULAR|', '')), PRIVADA_P = /DIAGNOS|CUIL|\bD\.? ?N\.? ?I\b.*(?:CONY|HIJO|FAMILIAR)/; let completa = false; // con los datos personales activados se guardan dos planillas más, sin los DNI de la familia
+  const OMITIR_P = new RegExp(OMITIR.source.replace('VEHICULAR|CARPETA|', '')), PRIVADA_P = /DIAGNOS|CUIL|\bD\.? ?N\.? ?I\b.*(?:CONY|HIJO|FAMILIAR)/; let completa = false; // con los datos personales activados se guardan dos planillas más, sin los DNI de la familia
   const PRIVADA = /\bD\.? ?N\.? ?I\b|DIAGNOS|HIJO|CONYU|FAMILIAR|VINCULO|SANGUIN|DOMICILIO|ESTADO CIVIL|CUIL|NACIMIENTO|TITULAR DEL/, SALUD = /\bCIE\b|CIE-?10|DIAGN|ART\.? ?127|\b[A-Z]\d{2,3}(?:\.\d)?\b(?=.*(?:JUNTA|CITAD))/;
   // de la base compendiada del personal, sin activar los datos personales, solo se guardan las columnas de servicio: ascenso, ingreso, puesto y destinos
   const SERVICIO = /^ORD|^DESTINOS?$|^DESTINOS ANT|^JERARQ|^LEG\.? ?(?:PERSONAL)?$|^APELLIDO$|^NOMBRES?$|^AGRUP|^FUNCION|^FEC\w*\.? (?:DE )?ING|^F\.? ?U\.? ?A\.?$|^F\w*\.? ?POS\w*\.? ?PUESTO|^CANT\w*\.? ANOS/;

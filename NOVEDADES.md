@@ -1,3 +1,10 @@
+- Corregido: en algunos listados aparecía la palabra "null" al final
+- Estadísticas, Comparar CPR: gráficos de hechos, infracciones, efectivos, licencias, móviles, chalecos, demoras y proporciones por superficie y ganado. Cada barra abre su detalle
+- Localidades, CPR: cada cantidad abre la lista de efectivos, móviles, chalecos o partes que cuenta
+- Control, Patrullaje informado: móviles declarados contra detallados, operativos suspendidos con su motivo, turnos de 24 horas y kilómetros sin informar
+- Control, Salidas de jurisdicción: qué móviles salieron y no informaron el regreso
+- Control, Rectificaciones y demoras: cuánto corrige cada CPR, mails sin asunto y demoras atribuidas a internet
+- Control, Armas y juntas médicas: armas a resguardo o incautadas, quién trabaja sin arma a cargo, munición y necesidades de logística
 - Atrás del teléfono hace lo mismo que el botón Volver: recorre de a una las ventanas, pestañas y páginas por las que se pasó, sin saltear
 - Al entrar o volver a la app, un aviso dice cuántas novedades hubo desde el último ingreso y abre una página con todo el detalle
 - Localidades, Resumen: habitantes, hectáreas, ganado, establecimientos, caminos, rutas, autoridades y fiestas de cada partido, con la fuente de cada dato y corrección a mano

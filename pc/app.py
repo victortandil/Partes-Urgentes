@@ -717,6 +717,21 @@ def _al_lector(tipo, **d):
         return falla(str(e))
 
 
+@app.get("/api/asuntos")
+@requiere(*GESTION)
+def asuntos():  # asunto y fecha de los mails de cada CPR, para contar rectificaciones
+    rem = {canon(k): v for k, v in cfg(bd(), "remitentes", REMITENTES).items()}
+    r = {}
+    for x in bd().execute("SELECT de,asunto,fecha FROM correos"):
+        cpr = rem.get(canon(x["de"] or "")) or cpr_por_direccion(x["de"] or "")
+        if cpr:
+            r[(cpr, x["asunto"] or "", (x["fecha"] or "")[:16])] = 1
+    for x in bd().execute("SELECT cpr,asunto,recibido FROM recursos WHERE de<>''"):
+        if x["cpr"] and x["cpr"] != casilla.PROPIA:
+            r[(x["cpr"], x["asunto"] or "", (x["recibido"] or "")[:16])] = 1
+    return [{"c": c, "a": a, "f": f} for c, a, f in r]
+
+
 @app.post("/api/mails")
 @requiere(*GESTION)
 def buscar_mails():

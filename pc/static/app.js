@@ -1,4 +1,6 @@
 'use strict';
+// el navegador escribe la palabra null cuando falta un elemento: acá los huecos se saltean, en toda la app
+for (const k of ['replaceChildren', 'append', 'prepend']) { const f = Element.prototype[k]; Element.prototype[k] = function (...x) { return f.apply(this, x.filter(y => y !== null && y !== undefined && y !== false)); }; }
 const AQUI = new URL('.', document.currentScript.src).href; // carpeta de las imágenes
 const $ = s => document.querySelector(s);
 function el(t, a, ...h) {

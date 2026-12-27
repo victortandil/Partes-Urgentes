@@ -129,7 +129,7 @@ const conPersonal = () => !!BD.mem.meta.get('personal'), omitirX = () => conPers
 const NADA = { es_parte: false, datos: {}, personas: [], avisos: [] }, horaMail = f => { const d = new Date(f); return `${iso(d)} ${d.toTimeString().slice(0, 5)}`; };
 // cumplimientos en Excel y radiogramas: devuelve verdadero si era uno de esos
 async function interpretarRecurso(x, b) {
-  if (await Excel.es(b)) { x.r = NADA; x.v = VERSION; const PX = conPersonal() && /VEHICULAR|COMPENDI/.test(Lector.norm(x.archivo)); if (omitirX().test(Lector.norm(x.archivo))) { x.omitida = true; return true; } const h = PX ? await Excel.leerCompleta(b) : await Excel.leer(b); x.personal = PX; x.cprDoc = x.cprMail || Lector.detectarCpr(...h.flatMap(y => y.f.slice(0, 40).map(f => f.join(' ')))); if (h.length && x.cprDoc) x.libro = h; return true; }
+  if (await Excel.es(b)) { x.r = NADA; x.v = VERSION; const PX = conPersonal() && /VEHICULAR|COMPENDI|CARPETA/.test(Lector.norm(x.archivo)); if (omitirX().test(Lector.norm(x.archivo))) { x.omitida = true; return true; } const h = PX ? await Excel.leerCompleta(b) : await Excel.leer(b); x.personal = PX; x.cprDoc = x.cprMail || Lector.detectarCpr(...h.flatMap(y => y.f.slice(0, 40).map(f => f.join(' ')))); if (h.length && x.cprDoc) x.libro = h; return true; }
   let t; try { [t] = await Lector.texto(b); } catch { return false; } const r = Excel.radiograma(t, conPersonal()); if (!r) return false; x.r = NADA; x.v = VERSION; x.radio = r; x.cprDoc = x.cprMail || Lector.detectarCpr(...[...r.slice(0, 400).matchAll(/proce\w*\.? ?:([^\n]*)/gi)].map(m => m[1])); return true;
 }
 async function anotar(mid, m, adj) {
@@ -195,7 +195,7 @@ function sincronizar() {
       await listar(ult ? ult - 3 * 864e5 : mesesLeer()[0]); await vaciarCola();
       if ((BD.mem.meta.get('repaso') || 0) < Math.min(ver, 2)) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', 'repaso', ver); }
       if (conPersonal() && !BD.mem.meta.get('repPers')) { await listar(Date.now() - 400 * 864e5, null, 'nada'); await vaciarCola(); BD.poner('meta', 'repPers', 1); }
-      if (ult && ver >= 2 && !BD.mem.meta.get('omit2')) { for (const [k, m] of [...BD.mem.mails]) if (m.listo && m.cpr && m.fecha > new Date(Date.now() - 100 * 864e5).toISOString() && /PERSONAL|MENSUAL|QUINCENAL|CUMPL|SERVICE/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); await vaciarCola(); } BD.poner('meta', 'omit2', 1); // planillas de traslados y carrera, que antes se descartaban
+      if (ult && ver >= 2 && !BD.mem.meta.get('omit2')) { for (const [k, m] of [...BD.mem.mails]) if (m.listo && m.cpr && m.fecha > new Date(Date.now() - 100 * 864e5).toISOString() && /PERSONAL|MENSUAL|QUINCENAL|CUMPL|SERVICE/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); await vaciarCola(); } BD.poner('meta', 'omit2', 1); if (conPersonal() && !BD.mem.meta.get('omit3')) { for (const [k, m] of [...BD.mem.mails]) if (m.listo && m.cpr && m.fecha > new Date(Date.now() - 45 * 864e5).toISOString() && /CARPETA|PERSONAL/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); BD.poner('meta', 'omit3', 1); await vaciarCola(); } // planillas de traslados y carrera, que antes se descartaban
       if (ver >= 3) { await leerAgenda(); await leerEnviados(); }
       if (ver >= 4) await leerOrdenes();
       for (const d of mesesLeer()) { // de lo más nuevo a lo más viejo; cada mes completo se anota y no se vuelve a leer
@@ -253,6 +253,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   }
   if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
   if (ruta === 'recursos') return RECURSOS;
+  if (ruta === 'asuntos') return [...BD.mem.mails.values()].filter(m => m.cpr && !m.env && !m.nada).map(m => ({ c: m.cpr, a: m.asunto || '', f: horaMail(m.fecha) }));
   if (ruta === 'mails') return pedir('buscar', { q: String(d.q).slice(0, 300), pag: d.pag }); if (ruta === 'adjunto') return pedir('adjunto', { id: d.id, n: d.n });
   if (ruta === 'texto') { const r = await pedir('adjunto', { id: d.id, n: d.n }); if (!r.b64) return { nombre: r.nombre, error: r.error || 'No se pudo bajar' }; const b = deB64(r.b64); if (b[0] === 0x25 && b[1] === 0x50) return { nombre: r.nombre, b64: r.b64 }; try { return await Excel.es(b) ? { nombre: r.nombre, hojas: await Excel.leer(b) } : { nombre: r.nombre, texto: (await Lector.texto(b))[0] }; } catch (e) { return { nombre: r.nombre, error: e.message }; } }
   if (ruta === 'documentos') { if (metodo === 'GET') return [...BD.mem.meta].filter(([k]) => k.startsWith('doc|')).map(([, x]) => x); BD.poner('meta', 'doc|' + d.clave, d.datos); return {}; }
