@@ -80,17 +80,17 @@ jobs:
         id: emu1
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 12414864, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 12414864, ram-size: 3072M, emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
       - name: Segundo intento si se cerró el emulador
         id: emu2
         continue-on-error: true
         if: steps.emu1.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 10696886, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 10696886, ram-size: 3072M, emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
       - name: Tercer intento si se cerró el emulador
         if: steps.emu2.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 3072M, emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-android, path: salida }
@@ -135,7 +135,7 @@ jobs:
           cd android && gradle --no-daemon assembleDebug -PfirmaDebug=si; pip install websocket-client
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 12414864, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py actualizar }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 12414864, ram-size: 3072M, emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py actualizar }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-actualizacion, path: salida }
