@@ -147,12 +147,12 @@ function acceso(nuevo) {
 }
 function marco() {
   const v = [['inicio', 'Inicio'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas'], ['moviles', 'Móviles'], ['recursos', 'Cumplimientos'], ['vencer', 'Vencimientos'], ['radios', 'Radiogramas']];
-  if (gestiona()) v.push(['agenda', 'Agenda'], ['localidades', 'Localidades'], ['control', 'Control'], ['revisar', 'Revisar']); const SEC = ['buscar', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar'];
-  const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'revisar' && S.est.pendientes ? el('span.num', {}, String(S.est.pendientes)) : null)), EXTRA_MAS.map(([t, sub, d, f]) => el('button', { onclick: () => { $('dialog').close(); f(); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' })), el('span', {}, t, el('span.sub', { style: 'display:block' }, sub))))));
+  if (gestiona()) v.push(['novedades', 'Novedades'], ['agenda', 'Agenda'], ['localidades', 'Localidades'], ['control', 'Control'], ['revisar', 'Revisar']); const SEC = ['buscar', 'novedades', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar'];
+  const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'novedades' && NOV && NOV.n.length ? el('span.num', {}, String(NOV.n.length)) : null, k === 'revisar' && S.est.pendientes ? el('span.num', {}, String(S.est.pendientes)) : null)), EXTRA_MAS.map(([t, sub, d, f]) => el('button', { onclick: () => { $('dialog').close(); f(); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' })), el('span', {}, t, el('span.sub', { style: 'display:block' }, sub))))));
   $('#app').replaceChildren(el('div', { id: 'marco' },
     el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, 'SIPRE Gestión' + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : 'Seguridad Rural Tandil')),
       el('div.esp'), el('button.red.lupa', { 'aria-label': 'Buscar', 'aria-expanded': 'false', title: 'Buscar', onclick: () => $('#bbus') ? cerrarBusqueda(true) : abrirBusqueda() }, ico('buscar')), gestiona() && !S.est.demo ? el('button.red.act', { 'aria-label': 'Actualizar partes', title: 'Actualizar partes', onclick: async e => { const b = e.currentTarget; if (!S.est.correo_listo) { ir('ajustes'); return; } b.classList.add('gira'); leyendoAhora(true); await intentar(actualizarPartes)(e); b.classList.remove('gira'); leyendoAhora(false); } }, ico('lee')) : null, el('button.red.aj', { 'data-v': 'ajustes', 'aria-label': gestiona() ? 'Ajustes' : 'Mi cuenta', onclick: () => ir('ajustes') }, ico('ajustes'))),
-    el('nav', { 'aria-label': 'Secciones' }, v.map(([k, t]) => el('button' + (SEC.includes(k) ? '.secun' : ''), { 'data-v': k, onclick: () => ir(k) }, ico(k), t, k === 'revisar' ? el('span.num.npend') : null)), el('button.mas', { id: 'bmas', onclick: masOpciones }, ico('mas'), 'Más', el('span.num.npend'))),
+    el('nav', { 'aria-label': 'Secciones' }, v.map(([k, t]) => el('button' + (SEC.includes(k) ? '.secun' : ''), { 'data-v': k, onclick: () => ir(k) }, ico(k), t, k === 'revisar' ? el('span.num.npend') : k === 'novedades' ? el('span.num.nnov', { hidden: true }) : null)), el('button.mas', { id: 'bmas', onclick: masOpciones }, ico('mas'), 'Más', el('span.num.npend'))),
     el('main', {}, el('div', { id: 'filtros' }), el('div', { id: 'vista' }))));
   AL_ARMAR.forEach(f => f()); filtros(); ir(S.vista);
 }
@@ -167,14 +167,14 @@ AL_ARMAR.push(() => { const v = $('#vista'); if (!v || v.mira) return; v.mira = 
 function ir(v) {
   if (v !== 'buscar') cerrarBusqueda(); S.vista = v; S.ubicar = null; ENTRO = Date.now(); if (v !== 'hechos') S.soloSin = false;
   document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('#filtros').hidden = ['inicio', 'buscar', 'agenda', 'localidades', 'control', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
-  const bm = $('#bmas'); if (bm) ['buscar', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
+  $('#filtros').hidden = ['inicio', 'buscar', 'novedades', 'agenda', 'localidades', 'control', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
+  const bm = $('#bmas'); if (bm) ['buscar', 'novedades', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
   $('#vista').scrollTop = 0; pintar(true);
 }
 function pintar(entrar) {
   document.querySelectorAll('.npend').forEach(n => { n.textContent = S.est.pendientes || ''; n.hidden = !S.est.pendientes; });
   if (!['mapa', 'prevencion'].includes(S.vista) && MAPA) { MAPA.stop().remove(); MAPA = null; }
-  ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, recursos: verRecursos, vencer: verVencer, radios: verRadios, control: verControl, agenda: verAgenda, localidades: verLocalidades, buscar: verBuscar, revisar: verRevisar, ajustes: verAjustes })[S.vista](entrar);
+  ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, recursos: verRecursos, vencer: verVencer, radios: verRadios, control: verControl, novedades: verNovedades, agenda: verAgenda, localidades: verLocalidades, buscar: verBuscar, revisar: verRevisar, ajustes: verAjustes })[S.vista](entrar);
 }
 async function refrescar(forzar) {
   if (!S.u) return;
@@ -470,7 +470,7 @@ async function ficha(id) {
     [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp && (ippK(h.ipp) ? vin('i', ippK(h.ipp), h.ipp) : h.ipp)], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal && T(h.personal)], ['Confeccionó', h.confeccion && T(h.confeccion)], ['Firma', h.firma && T(h.firma)]]),
     h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${encodeURIComponent(a.hash)}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null,
     (v => v.length ? el('div.vtodo', {}, el('h2', {}, 'Información vinculada'), v) : null)(vinculadoCon(h, h.personas))
-  ], !gestiona() ? pieInf() : [...pieInf(),
+  ], !gestiona() ? pieInf() : [...pieInf(), botonPedir(h.cpr, puntosParte(h), `${pu(h)}, solicitud de datos`),
     h.estado === 'revisar' ? el('button.btn.p', { onclick: guardar({ confirmar: true }) }, 'Dar por revisado') : null,
     el('button.btn', { onclick: () => editar(h) }, 'Corregir'), el('button.btn', { onclick: ubicar }, tiene ? 'Mover en el mapa' : 'Ubicar en el mapa'),
     jefe() ? el('button.btn.peligro', { onclick: intentar(async e => { const b = e.currentTarget; if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = 'Tocar otra vez: se borra para siempre'; return; } await api('hechos/' + id, 'DELETE'); $('dialog').close(); avisar('Hecho borrado.'); await refrescar(true); }) }, 'Borrar') : null]);

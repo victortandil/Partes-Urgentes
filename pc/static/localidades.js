@@ -1,6 +1,6 @@
 'use strict';
 // Localidades: cada partido y la sub coordinación, con sus operativos vigentes, entidades, y las noticias policiales de la última semana.
-S.loc = { c: '', v: 'oper', q: '' };
+S.loc = { c: '', v: 'resu', q: '' };
 TRAZOS.localidades = 'M4 20V9l5-3v14M9 20h11V11l-5-3-6 3M13 14h2M13 17h2M17 14h1M17 17h1M6 12h1M6 15h1';
 const Prensa = (() => {
   // se busca por nombre del lugar y se descarta lo que no lo nombra o no es policial
@@ -31,9 +31,11 @@ function editarEntidad(c, e) {
 }
 async function verLocalidades(entrar) {
   const v = $('#vista'), M = S.loc, cs = cprsVer(); if (!cs.includes(M.c)) M.c = cs[0]; if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando...')); try { await Promise.all([traerRecursos(), traerDocs()]); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'localidades') return;
-  const c = M.c, T = [['oper', 'Operativos'], ['enti', 'Entidades'], ...(c === PROPIA ? [] : [['prensa', 'Prensa']])]; if (!T.some(t => t[0] === M.v)) M.v = 'oper'; const cont = el('div', { id: 'lcuerpo' }), pon = (k, x) => { M[k] = x; verLocalidades(false); };
+  const c = M.c, T = [['resu', 'Resumen'], ['cpr', c === PROPIA ? 'Dependencia' : 'CPR'], ['oper', 'Operativos'], ['enti', 'Entidades'], ...(c === PROPIA ? [] : [['prensa', 'Prensa']])]; if (!T.some(t => t[0] === M.v)) M.v = 'resu'; const cont = el('div', { id: 'lcuerpo' }), pon = (k, x) => { M[k] = x; verLocalidades(false); };
   v.replaceChildren(el('div.pag', { style: 'max-width:820px' }, el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'Localidad', onchange: e => pon('c', e.target.value) }, opciones(cs.map(x => [x, x === PROPIA ? PROPIA : x === 'Juárez' ? 'Benito Juárez' : x]), c)) : null), el('div.pver', { role: 'group', 'aria-label': 'Qué ver' }, T.map(([k, t]) => el('button', { 'aria-pressed': String(M.v === k), onclick: () => pon('v', k) }, t))), cont)); const falta4 = (S.est.lector_version || 1) < 4 ? el('div.ojo', {}, 'Para leer las órdenes y los vademécum de los mails hay que actualizar el lector de Google: Ajustes, "Actualizar el lector".') : null, leyendo = leyendoD ? el('p.sub', {}, 'Leyendo órdenes y vademécum de los mails. Se completa solo.') : null;
-  if (M.v === 'oper') {
+  if (M.v === 'resu') { const x = await resumenPartido(c); if (cont.isConnected) cont.replaceChildren(...x.flat(9).filter(Boolean)); }
+  else if (M.v === 'cpr') cont.replaceChildren(...informeCpr(c, REC).flat(9).filter(Boolean));
+  else if (M.v === 'oper') {
     const hoy = iso(new Date()), vig = [...(DOCS ? DOCS.values() : [])].filter(o => ['OS', 'COP'].includes(o.t) && o.a && (o.b || o.a) >= hoy && (o.cprs.includes('*') || o.cprs.includes(c) || o.cron.some(x => x.cpr === c) || o.gente.some(x => x.cpr === c))).sort((a, b) => a.a.localeCompare(b.a)), prox = operativosDe(hoy, iso(mas(new Date(), 6)), c), pas = operativosDe(iso(mas(new Date(), -30)), iso(mas(new Date(), -1)), c).filter(x => x.de === 'planilla').reverse(), pl = (PLAN || []).filter(p => p.cpr === c && p.fecha === hoy)[0], sal = pl ? pl.moviles.filter(salio) : [];
     cont.replaceChildren(...[falta4, leyendo, secV('Órdenes vigentes', vig.map(o => renglon(nomO(o), [rige(o), o.lugs.filter(x => x.cpr === c).map(x => x.lug)[0], o.tit.slice(0, 110)].filter(Boolean).join('. '), o.a > hoy ? etR('Desde ' + fch(o.a)) : etR('Vigente'), () => informe(o.t === 'COP' ? 'k' : 'o', o.t === 'COP' ? o.nro : `${o.nro}|${o.am}`)))), secV('Móviles y efectivos de hoy', sal.map(m => renglon(roTxt(m.ro), m.choferes.map(nomCh).join(', '), null, () => informe('m', m.ro)))), prox.length ? [el('h3', {}, 'Próximos 7 días'), diasO(prox)] : el('div.vacio', {}, 'No hay operativos programados en las órdenes leídas.'), secV('Informados en los últimos 30 días', pas.map(x => renglon(x.lug || 'Sin lugar', [fch(x.f), x.h && x.h.toLowerCase(), x.quien].filter(Boolean).join('. '), x.susp ? etR('Hay suspensión', true) : null, () => verOperativo(x))), 10)].flat(9).filter(Boolean).map(x => x.matches('.vsec') ? el('div.caja.seccion', {}, x) : x));
   } else if (M.v === 'enti') {

@@ -1,1 +1,4 @@
-- El mapa de la pantalla principal muestra los once partidos de la Coordinación Zonal Olavarría: los de Tandil con sus hechos y, más oscuros, los de la Sub Coordinación Olavarría
+- Al entrar o volver a la app, un aviso dice cuántas novedades hubo desde el último ingreso y abre una página con todo el detalle
+- Localidades, Resumen: habitantes, hectáreas, ganado, establecimientos, caminos, rutas, autoridades y fiestas de cada partido, con la fuente de cada dato y corrección a mano
+- Localidades, CPR: informe completo de la dependencia con jefatura, oficinas, fuerza operativa, móviles, chalecos, armas y suministros. Se puede sacar en PDF
+- Pedir por mail: desde una alerta, un parte con datos faltantes, las planillas que no llegaron o los vencidos, arma la nota al CPR con el detalle, el plazo para responder y las faltas del Decreto 1.050/09 que correspondan. Se revisa antes de enviar
