@@ -1,6 +1,6 @@
 'use strict';
 // Agenda: invitaciones, reuniones y actos que llegan por mail, más los que se cargan a mano. Los que ya pasaron quedan registrados.
-S.age = { v: 'prox' };
+S.age = { v: 'prox', c: '', d: 0 };
 const Agenda = (() => {
   const MESES = 'ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE'.split('|'), nMes = m => { const i = MESES.indexOf(m); return i < 8 ? i + 1 : i === 8 ? 9 : i; };
   const TEMA = /INVIT|\bFORO\b|REUNION|CEREMONIA|ANIVERSARIO|JORNADA|CONVOCA|CITACION|DESFILE|AGASAJO|REPROGRAM|\bEVENTO|\bACTO\b(?! CON| ILICIT| ADMINIS)/, AJENO = /ACUSE|RADIOGRAMA|\bRAD\b|\bP\.? ?U\b|INFRACC|PLANILLA|CUMPLIMIENTO|VADEMECUM|\bQTC\b/;
@@ -52,11 +52,16 @@ function nuevoEvento(e) {
   ventana(e ? 'Corregir evento' : 'Agregar evento', null, f, [el('button.btn.p', { form: 'fev' }, 'Guardar')]);
 }
 async function verAgenda(entrar) {
-  const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando agenda...')); let l; try { l = await traerAgenda(); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'agenda') return;
+  const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando agenda...')); let l; try { [l] = await Promise.all([traerAgenda(), traerRecursos(), traerDocs()]); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'agenda') return;
   const M = S.age, hoy = iso(new Date()), prox = l.filter(e => !e.f || e.f >= hoy), pas = l.filter(e => e.f && e.f < hoy).reverse(), x = M.v === 'prox' ? prox : pas, falta = (S.est.lector_version || 1) < 3, sin = pas.filter(e => !e.baja && (!e.est || e.est === 'va')).length;
-  v.replaceChildren(el('div.pag', { style: 'max-width:760px' }, el('div.pver', { role: 'group', 'aria-label': 'Agenda' }, [['prox', `Próximos (${prox.length})`], ['pas', `Ya pasaron (${pas.length})`]].map(([k, t]) => el('button', { 'aria-pressed': String(M.v === k), onclick: () => { M.v = k; verAgenda(false); } }, t))), gestiona() ? el('p', { style: 'margin:12px 0' }, el('button.btn.p', { onclick: () => nuevoEvento() }, 'Agregar evento')) : null,
-    falta ? el('div.ojo', {}, 'Las invitaciones que llegan por mail aparecen acá después de actualizar el lector de Google: Ajustes, "Actualizar el lector".') : null, M.v === 'pas' && sin ? el('p.sub', {}, `${sin} sin registrar si se asistió.`) : null,
-    x.length ? el('section.caja.seccion', {}, x.map(filaE)) : el('div.vacio', {}, M.v === 'prox' ? 'No hay eventos próximos.' : 'Todavía no hay eventos registrados.')));
+  v.replaceChildren(el('div.pag', { style: 'max-width:760px' }, el('div.pver', { role: 'group', 'aria-label': 'Agenda' }, [['prox', `Próximos (${prox.length})`], ['pas', `Ya pasaron (${pas.length})`], ['oper', 'Operativos']].map(([k, t]) => el('button', { 'aria-pressed': String(M.v === k), onclick: () => { M.v = k; verAgenda(false); } }, t))), gestiona() ? el('p', { style: 'margin:12px 0' }, el('button.btn.p', { onclick: () => nuevoEvento() }, 'Agregar evento')) : null,
+    M.v === 'oper' ? null : falta ? el('div.ojo', {}, 'Las invitaciones que llegan por mail aparecen acá después de actualizar el lector de Google: Ajustes, "Actualizar el lector".') : null, M.v === 'pas' && sin ? el('p.sub', {}, `${sin} sin registrar si se asistió.`) : null,
+    M.v === 'oper' ? operAgenda(M) : x.length ? el('section.caja.seccion', {}, x.map(filaE)) : el('div.vacio', {}, M.v === 'prox' ? 'No hay eventos próximos.' : 'Todavía no hay eventos registrados.')));
+}
+// los operativos: los que ordena el cronograma vigente y los que informaron los CPR
+function operAgenda(M) {
+  const h = new Date(), l = M.d < 0 ? operativosDe(iso(mas(h, -30)), iso(mas(h, -1)), M.c).filter(x => x.de === 'planilla').reverse() : operativosDe(iso(h), iso(mas(h, 6)), M.c), cs = cprsVer(), pon = (k, x) => { M[k] = x; verAgenda(false); };
+  return [el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'Dependencia', onchange: e => pon('c', e.target.value) }, opciones([['', 'Todas las dependencias'], ...cs.map(c => [c, nomDep(c)])], M.c)) : null, el('select', { 'aria-label': 'Período', onchange: e => pon('d', +e.target.value) }, opciones([['0', 'Hoy y próximos 6 días'], ['-1', 'Realizados, últimos 30 días']], String(M.d)))), leyendoD ? el('p.sub', {}, 'Leyendo órdenes de servicio de los mails. Se completa solo.') : null, l.length ? diasO(l, !M.c) : el('div.vacio', {}, M.d < 0 ? 'Ningún CPR informó operativos en ese período.' : 'No hay operativos programados en las órdenes leídas.'), el('p.sub', {}, 'Los próximos salen del cronograma de cada orden de servicio; los realizados, de las planillas de los CPR.')];
 }
 async function resumenAgenda() {
   const d = $('#agehoy'); if (!d) return; let l; try { l = await traerAgenda(); } catch { return; } const h = iso(new Date()), t = iso(mas(new Date(), 15)), x = l.filter(e => e.f >= h && e.f <= t && !e.baja); if (!d.isConnected || !x.length) return;

@@ -16,6 +16,7 @@ const patentesH = h => h._p || (h._p = [...new Set([...patentesEn(textoH(h))].ma
 // texto corrido con todo lo reconocible convertido en enlaces. ps: personas de ese parte
 function conVinculos(t, cpr, ps) {
   t = t || ''; const q = mayus(t), c = [], pon = (i, f, h) => { if (i >= 0 && f > i && !c.some(x => i < x.f && f > x.i)) c.push({ i, f, h }); }, cada = (rx, g, f) => { for (const m of q.matchAll(rx)) { const i = m.index + m[0].lastIndexOf(m[g]); f(i, i + m[g].length, m[g], m); } };
+  for (const x of Citas.todas(q)) { const h = vin(x.t, x.id, t.slice(x.i, x.f)); if (x.t === 'l') h.classList.add('arti'); pon(x.i, x.f, h); }
   { let p = 0; for (const x of conLugares(t, cpr)) { const l = typeof x === 'string' ? x.length : x.textContent.length; if (typeof x !== 'string') pon(p, p + l, x); p += l; } }
   cada(/\b(\d{2}\s?-\s?\d{2}\s?-\s?\d{4,6}\s?-\s?\d{2}(?:\/\d{2})?)/g, 1, (i, f, v) => pon(i, f, vin('i', ippK(v), t.slice(i, f))));
   for (const x of patentesEn(t)) pon(x.i, x.f, vin('v', x.k, t.slice(x.i, x.f)));

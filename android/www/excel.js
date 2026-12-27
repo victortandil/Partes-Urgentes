@@ -92,9 +92,11 @@ window.Excel = (() => {
     let r; try { r = b[0] === 0x50 ? await xlsx(b) : xls(b); } catch (e) { throw e instanceof NoLegible ? e : new NoLegible('La planilla está dañada o no se pudo abrir.'); }
     return r.filter(h => h.f.length && !/SANCION|BAQUEANO|DOMICILIO/.test(norm(h.h)));
   }
-  function radiograma(texto) {
+  // el diagnóstico solo queda a la vista en el teléfono que activó los datos personales
+  const tapar = t => t.replace(/(?:art[íi]?c?u?l?o?\.? ?127[ .,\-–]*)?(?:diagn[oó]stico|cie ?-? ?10|\bcie\b)[ :.\-–]*(?:cie ?-?(?: ?10)?[ :.\-–]*)?[a-z] ?\d{2,3}(?:\.\d)?(?: ?\/ ?[a-z] ?\d{2,3})*/gi, '[diagnóstico: ver original]');
+  function radiograma(texto, completo) {
     const c = norm(texto.slice(0, 900)), i = c.slice(0, 260); if (!/RADIOGRAMA|\bRAD\b/.test(i) || i.includes('PARTE URGENTE') || !/PROCE\w*CIA|DESTIN\w+ ?:/.test(c)) return null;
-    return texto.replace(/[ \t]+/g, ' ').slice(0, 6000).replace(/(?:art[íi]?c?u?l?o?\.? ?127[ .,\-–]*)?(?:diagn[oó]stico|cie ?-? ?10|\bcie\b)[ :.\-–]*(?:cie ?-?(?: ?10)?[ :.\-–]*)?[a-z] ?\d{2,3}(?:\.\d)?(?: ?\/ ?[a-z] ?\d{2,3})*/gi, '[diagnóstico: ver original]').replace(/\n\s*\n+/g, '\n').trim();
+    const r = texto.replace(/[ \t]+/g, ' ').slice(0, 6000).replace(/\n\s*\n+/g, '\n').trim(); return completo ? r : tapar(r);
   }
-  return { OMITIR, OMITIR_P, servicio, leerCompleta, es, leer, radiograma };
+  return { tapar, OMITIR, OMITIR_P, servicio, leerCompleta, es, leer, radiograma };
 })();

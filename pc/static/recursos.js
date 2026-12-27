@@ -169,7 +169,7 @@ const Recursos = (() => {
     return { ...R, mvs, hist, licHist, operHist, radios, avisos, direcciones, entregas: entregas.sort((a, b) => b.recibido.localeCompare(a.recibido)) };
   }
   const sr3 = l => l.replace(/(\d+)(\d{3})$/, '$1.$2');
-  return { estado, radio, hoja, N, sr3 };
+  return { estado, radio, hoja, N, sr3, cprDe };
 })();
 
 // ---------------------------------------------------------------- pantallas
@@ -216,8 +216,8 @@ function editarMovil(id, m) {
   ventana(roTxt(id), 'Lo cargado acá se muestra antes que lo de las planillas', f, [el('button.btn.p', { form: 'fmo' }, 'Guardar'), el('button.btn', { onclick: () => informe('m', id) }, 'Volver')]);
 }
 async function informe(t, id) {
-  pila(t, id); let R; try { [R] = await Promise.all([traerRecursos(), traerPersonas()]); } catch (e) { return avisar(e.message); }
-  if (t === 'd') return informePersona(id); if (t === 'v') return informePatente(id); if (t === 'i') return informeIpp(id);
+  pila(t, id); let R; try { [R] = await Promise.all([traerRecursos(), traerPersonas(), traerDocs().catch(() => null)]); } catch (e) { return avisar(e.message); }
+  if (['o', 'k', 't', 'l', 'x'].includes(t)) return verDocumento(t, id); if (t === 'd') return informePersona(id); if (t === 'v') return informePatente(id); if (t === 'i') return informeIpp(id);
   if (t === 'm') try { const y = (await api('fichas'))['M|' + id]; MANO_M = { [id]: y ? JSON.parse(y.campo || '{}') : {} }; } catch { MANO_M = {}; }
   const N = Recursos.N, hoy = iso(new Date()), PL = PLAN || [], par = (a, b) => b ? [el('dt', {}, a), el('dd', {}, b)] : [], sec = (tt, l) => secV(tt, l), unir = l => l.filter(Boolean).flatMap((x, i) => i ? [', ', x] : [x]);
   const palabras = n => N(n).replace(/[^A-Z ]/g, ' ').split(' ').filter(w => w.length > 2).slice(0, 2), nombra = (tx, n, l) => { const q = N(tx).replace(/(\d)\.(?=\d{3}\b)/g, '$1'); if (l && new RegExp(`(?<!\\d)${l}(?!\\d)`).test(q)) return true; const w = palabras(n || ''); return w.length === 2 && w.every(x => new RegExp(`\\b${x}\\b`).test(q)); };

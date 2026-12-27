@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     private long salio;
     private String porInstalar;
     private ValueCallback<Uri[]> elegir;
+    private static final java.util.Set<String> SITIOS = new java.util.HashSet<>(java.util.Arrays.asList("www.bing.com", "normas.gba.gob.ar", "servicios.infoleg.gob.ar", "www.argentina.gob.ar", "www.boletinoficial.gob.ar"));
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle b) {
@@ -343,6 +344,26 @@ public class MainActivity extends Activity {
                     startActivity(Intent.createChooser(i, "Guardar o enviar"));
                 }); return true;
             } catch (Exception e) { Log.e(TAG, "compartir", e); return false; }
+        }
+        /** Leyes en sitios oficiales y noticias: se bajan acá porque esas páginas no dejan leerlas desde la pantalla. Ninguna otra dirección. */
+        @JavascriptInterface public void web(int id, String url) {
+            new Thread(() -> {
+                String b = "", tipo = "";
+                try {
+                    URL u = new URL(url);
+                    for (int i = 0; i < 5; i++) {
+                        if (!"https".equals(u.getProtocol()) || !SITIOS.contains(u.getHost()) || u.getPort() != -1) throw new IOException("dirección no permitida");
+                        HttpURLConnection c = (HttpURLConnection) u.openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(25000); c.setInstanceFollowRedirects(false);
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) SIPRE-Gestion"); c.setRequestProperty("Accept-Language", "es-AR,es"); int q = c.getResponseCode();
+                        if (q >= 300 && q < 400) { u = new URL(u, c.getHeaderField("Location")); c.disconnect(); continue; }
+                        if (q != 200) throw new IOException("respuesta " + q);
+                        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] z = new byte[16384]; int k;
+                        try (InputStream in = c.getInputStream()) { while ((k = in.read(z)) > 0 && o.size() < 4_000_000) o.write(z, 0, k); }
+                        b = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP); tipo = c.getContentType() == null ? "" : c.getContentType(); break;
+                    }
+                } catch (Exception e) { Log.w(TAG, "web: " + e.getMessage()); }
+                String js = "window.__web&&__web(" + id + "," + JSONObject.quote(b) + "," + JSONObject.quote(tipo) + ")"; runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+            }).start();
         }
         @JavascriptInterface public void despierto(boolean si) { runOnUiThread(() -> { if (web != null) web.setKeepScreenOn(si); }); }
         @JavascriptInterface public void barras(String color, boolean noche) { runOnUiThread(() -> { oscuro = noche; if (abierta) MainActivity.this.barras(noche); }); }

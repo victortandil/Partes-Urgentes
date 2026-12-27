@@ -14,6 +14,12 @@ import sqlite3
 import sys
 import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import date, datetime, timedelta
 from functools import wraps
 from pathlib import Path
@@ -65,6 +71,7 @@ CREATE TABLE IF NOT EXISTS fichas(clave TEXT PRIMARY KEY, datos TEXT, quien TEXT
 CREATE TABLE IF NOT EXISTS planillas(hash TEXT PRIMARY KEY, cpr TEXT, fecha TEXT, recibido TEXT, nombre TEXT, datos TEXT);
 CREATE TABLE IF NOT EXISTS recursos(hash TEXT PRIMARY KEY, clase TEXT, cpr TEXT, recibido TEXT, nombre TEXT, asunto TEXT, datos TEXT, de TEXT);
 CREATE TABLE IF NOT EXISTS ordenes(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
+CREATE TABLE IF NOT EXISTS documentos(clave TEXT PRIMARY KEY, datos TEXT);
 CREATE TABLE IF NOT EXISTS agenda(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
 CREATE TABLE IF NOT EXISTS mails_leidos(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
@@ -708,6 +715,74 @@ def buscar_mails():
 def bajar_adjunto():
     j = cuerpo()
     return _al_lector("adjunto", id=str(j.get("id", ""))[:30], n=int(j.get("n") or 0))
+
+
+@app.post("/api/texto")
+@requiere(*GESTION)
+def texto_adjunto():
+    """Texto de un Word, hojas de un Excel o el PDF tal cual, para leer órdenes, C.O.P., D.M.P.T. y vademécum."""
+    j = cuerpo()
+    r = _al_lector("adjunto", id=str(j.get("id", ""))[:30], n=int(j.get("n") or 0))
+    if isinstance(r, tuple):
+        return r
+    x = r.get_json()
+    if not x.get("b64"):
+        return jsonify(nombre=x.get("nombre", ""), error=x.get("error") or "No se pudo bajar")
+    d = base64.b64decode(x["b64"])
+    if d[:4] == b"%PDF":
+        return jsonify(nombre=x["nombre"], b64=x["b64"])
+    try:
+        if excel.es_excel(d):
+            return jsonify(nombre=x["nombre"], hojas=excel.leer(d))
+        return jsonify(nombre=x["nombre"], texto=lector.texto_de_archivo(d)[0])
+    except lector.NoLegible as e:
+        return jsonify(nombre=x["nombre"], error=str(e))
+
+
+@app.get("/api/documentos")
+@requiere(*GESTION)
+def ver_documentos():
+    return jsonify([json.loads(x[0]) for x in bd().execute("SELECT datos FROM documentos")])
+
+
+@app.put("/api/documentos")
+@requiere(*GESTION)
+def poner_documento():
+    j = cuerpo()
+    k, d = str(j.get("clave", ""))[:120], j.get("datos")
+    if not re.fullmatch(r"(?:OS|COP|DM|VAD|LEY|META)\|.+", k) or not isinstance(d, dict):
+        abort(400)
+    bd().execute("INSERT INTO documentos VALUES(?,?) ON CONFLICT(clave) DO UPDATE SET datos=excluded.datos", (k, json.dumps(d, ensure_ascii=False)))
+    bd().commit()
+    return jsonify(ok=True)
+
+
+# páginas públicas que la app muestra: leyes en sitios oficiales y noticias. Ninguna otra dirección
+SITIOS = {"www.bing.com", "normas.gba.gob.ar", "servicios.infoleg.gob.ar", "www.argentina.gob.ar", "www.boletinoficial.gob.ar"}
+
+
+class _Desvio(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, nueva):
+        u = urllib.parse.urlsplit(nueva)
+        if u.scheme != "https" or u.hostname not in SITIOS:
+            raise urllib.error.URLError("desvío")
+        return super().redirect_request(req, fp, code, msg, headers, nueva)
+
+
+@app.post("/api/web")
+@requiere()
+def pagina():
+    u = str(cuerpo().get("u", ""))[:600]
+    p = urllib.parse.urlsplit(u)
+    if p.scheme != "https" or p.hostname not in SITIOS or p.port:
+        abort(400)
+    if casilla.PRUEBA:
+        u = casilla.PRUEBA.rsplit("/", 1)[0] + "/web?u=" + urllib.parse.quote(u, safe="")
+    try:
+        with urllib.request.build_opener(_Desvio).open(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 SIPRE-Gestion", "Accept-Language": "es-AR,es"}), timeout=25) as r:
+            return jsonify(b64=base64.b64encode(r.read(4_000_000)).decode(), tipo=r.headers.get("Content-Type", ""))
+    except (OSError, ValueError):
+        return falla("No se pudo abrir la página. Revisar la conexión a internet.")
 
 
 @app.get("/api/ordenes")

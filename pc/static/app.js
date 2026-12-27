@@ -135,7 +135,7 @@ function acceso(nuevo) {
 }
 function marco() {
   const v = [['inicio', 'Inicio'], ['buscar', 'Buscar'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas'], ['moviles', 'Móviles'], ['recursos', 'Cumplimientos'], ['vencer', 'Vencimientos'], ['radios', 'Radiogramas']];
-  if (gestiona()) v.push(['agenda', 'Agenda'], ['control', 'Control'], ['revisar', 'Revisar']); const SEC = ['buscar', 'agenda', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar'];
+  if (gestiona()) v.push(['agenda', 'Agenda'], ['localidades', 'Localidades'], ['control', 'Control'], ['revisar', 'Revisar']); const SEC = ['buscar', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar'];
   const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'revisar' && S.est.pendientes ? el('span.num', {}, String(S.est.pendientes)) : null)), EXTRA_MAS.map(([t, sub, d, f]) => el('button', { onclick: () => { $('dialog').close(); f(); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' })), el('span', {}, t, el('span.sub', { style: 'display:block' }, sub))))));
   $('#app').replaceChildren(el('div', { id: 'marco' },
     el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, 'SIPRE Gestión' + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : 'Seguridad Rural Tandil')),
@@ -147,14 +147,14 @@ function marco() {
 function ir(v) {
   S.vista = v; S.ubicar = null; if (v !== 'hechos') S.soloSin = false;
   document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('#filtros').hidden = ['inicio', 'buscar', 'agenda', 'control', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
-  const bm = $('#bmas'); if (bm) ['buscar', 'agenda', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
+  $('#filtros').hidden = ['inicio', 'buscar', 'agenda', 'localidades', 'control', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
+  const bm = $('#bmas'); if (bm) ['buscar', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
   $('#vista').scrollTop = 0; pintar(true);
 }
 function pintar(entrar) {
   document.querySelectorAll('.npend').forEach(n => { n.textContent = S.est.pendientes || ''; n.hidden = !S.est.pendientes; });
   if (!['mapa', 'prevencion'].includes(S.vista) && MAPA) { MAPA.stop().remove(); MAPA = null; }
-  ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, recursos: verRecursos, vencer: verVencer, radios: verRadios, control: verControl, agenda: verAgenda, buscar: verBuscar, revisar: verRevisar, ajustes: verAjustes })[S.vista](entrar);
+  ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, recursos: verRecursos, vencer: verVencer, radios: verRadios, control: verControl, agenda: verAgenda, localidades: verLocalidades, buscar: verBuscar, revisar: verRevisar, ajustes: verAjustes })[S.vista](entrar);
 }
 async function refrescar(forzar) {
   if (!S.u) return;

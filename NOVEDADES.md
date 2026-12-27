@@ -1,9 +1,6 @@
-- Ficha del efectivo: último ascenso, ingreso, traslados con su D.M.P.T., destinos y sanciones, de todos los CPR
-- Ficha del móvil: motor, chasis, kilometraje, último service e historial de taller; lo que las planillas no traen se carga a mano
-- Buscador general en la pantalla principal: busca en todo lo registrado y también en los mails
-- Ficha del efectivo: vacaciones, licencias, grupo sanguíneo, domicilio, familia, vehículos particulares y foto (los datos personales se activan en cada teléfono)
-- Errores en las planillas: números de armas, chalecos, móviles, motor, chasis, cantidades y legajos que no coinciden
-- Cualquier informe se saca en PDF para compartir
-- Control: ranking mensual, órdenes sin respuesta, infracciones por efectivo, zonas sin operativos, seguimiento de IPP y secuestros
-- Aviso en el teléfono ante una alerta de prioridad alta
-- Hay que actualizar el lector de Google (Ajustes, Actualizar el lector)
+- Se pueden tocar las órdenes de servicio, C.O.P. y D.M.P.T. que se citan en partes y radiogramas: muestran qué ordenan, fechas, horarios, lugares y personal
+- Los artículos de ley citados van en cursiva y subrayados: al tocarlos muestran el artículo completo de la página oficial
+- Los códigos CIE-10 muestran su significado
+- Agenda, Operativos: los de hoy, los próximos días y los ya realizados
+- Localidades: por cada CPR, operativos vigentes, entidades y contactos del vademécum, y noticias policiales de la última semana
+- Los traslados del personal se completan con los D.M.P.T.
