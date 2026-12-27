@@ -1,6 +1,5 @@
-- Control de los CPR: alertas por horarios, funciones superpuestas, licencias, móviles, numeración, personas y vehículos repetidos, relatos calcados, y armado del informe
-- Vehículos secuestrados con su destino, y carga horaria del personal
-- Agenda de invitaciones, reuniones y actos, con registro de asistencia (hay que actualizar el lector de Google)
-- Cumplimientos y radiogramas enviados por la Sub Coordinación: personal, móvil, armas, chalecos y equipos (hay que actualizar el lector de Google)
-- Llamar o abrir WhatsApp desde cualquier teléfono
-- Vencidos que siguen sin informarse como renovados
+- Control: ranking mensual de los CPR, con demora, datos faltantes, planillas, alertas y órdenes
+- Control: quién contestó y quién no los radiogramas y órdenes (hay que actualizar el lector de Google)
+- Control: infracciones por efectivo y zonas con delitos sin operativos informados
+- Seguimiento de IPP y de vehículos secuestrados, con fecha para volver a consultar
+- Aviso en el teléfono cuando aparece una alerta de prioridad alta

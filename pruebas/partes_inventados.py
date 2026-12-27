@@ -80,6 +80,12 @@ def propios():
     eq = xlsx({"E. COMUNICACIÓN": [["ELEMENTOS DE COMUNICACIONES"], ["DEPENDENCIA", "TIPO DE EQUIPO", "COLOCADO EN", "MARCA", "MODELO", "NUMERO DE SERIE", "SITUACION"], [D, "HANDY", "DEPENDENCIA", "FICTICIA", "F1", "PROPIO77", "OPERATIVO"]]})
     rad = docx(["RADIOGRAMA 77/26", "PROCEDENCIA: SUBCOORD. ZONAL DE SEGURIDAD RURAL TANDIL", "DESTINATARIO: JEFES C.P.R. TANDIL, C.P.R. AZUL.", f"FECHA: {HOY:%d/%m/%Y}", "HORARIO: 11:15 TRASMITIÓ: PROPIO SIETE", "TEXTO: Se solicita a usted la elevación de los partes."])
     return [{**mail(980, Y, "CUMPLIMIENTO MENSUAL", h, [("ANEXO TELEFONOS.xlsx", tel), ("CPTO 101.xlsx", eq)]), "env": True}, {**mail(981, Y, "RAD 77-26", h, [("RAD 77.docx", rad), ("reenvio.docx", parte("Azul", 9999, h, 99))]), "env": True}]
+def ordenes():
+    """Una orden a tres CPR que contestan dos, una nota de la coordinación sin contestar y otra contestada."""
+    Y, K = '"Sczsrtandil" <casilla@ejemplo.test>', '"CZSRO" <coordinacion@ejemplo.test>'; P = '"C.P.R TANDIL" <a@ejemplo.test>, "C.P.R. AZUL" <b@ejemplo.test>, cprrauch <c@ejemplo.test>'; D = lambda n: HOY - timedelta(days=n)
+    def e(i, de, asunto, f, hilo, texto="", env=False, para=""): return {**mail(i, de, asunto, f, []), "hilo": f"{hilo:016x}", "texto": texto, "para": para, **({"env": True} if env else {})}
+    return [e(990, Y, "RAD 88-26 ENVIO DE PARTES", D(4), 501, env=True, para=P), e(991, '"C.P.R Tandil" <a2@ejemplo.test>', "Re: RAD 88-26", D(3.9), 501, "Recibido conforme"), e(992, '"CPR RAUCH" <c@ejemplo.test>', "RE: RAD 88-26", D(3.8), 501, "Recibido"),
+            e(993, K, "NOTA UNO ACUSE RECIBO", D(5), 502), e(994, K, "NOTA DOS ACUSE RECIBO", D(6), 503, para=P), e(995, Y, "Re: NOTA DOS", D(5.9), 503, "Recibido", env=True, para=P)]
 def casilla(total=40):
     C = ["Azul", "Tandil", "Benito Juárez", "Rauch", "Las Flores"]; r = []
     for i in range(1, total + 1):

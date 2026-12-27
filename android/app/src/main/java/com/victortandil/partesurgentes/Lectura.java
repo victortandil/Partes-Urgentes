@@ -60,6 +60,16 @@ public class Lectura extends Service {
         Lectura l = viva; if (l == null) return;
         c.getMainExecutor().execute(() -> l.anotar(tipo, t));
     }
+    /** Aviso aparte, con sonido, ante una alerta grave. Con el teléfono bloqueado no muestra el detalle. */
+    static void alerta(Context c, String titulo, String t) {
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        NotificationChannel k = new NotificationChannel("alertas", "Alertas de control", NotificationManager.IMPORTANCE_HIGH);
+        k.setDescription("Avisa cuando algo informado por un CPR no cierra"); m.createNotificationChannel(k);
+        PendingIntent abrir = PendingIntent.getActivity(c, 4, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("ir", "control"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = new Notification.Builder(c, "alertas").setSmallIcon(R.drawable.ic_estado).setColor(c.getColor(R.color.marca)).setContentTitle(titulo).setAutoCancel(true).setContentIntent(abrir).setCategory(Notification.CATEGORY_STATUS);
+        Notification publica = b.setContentText("Desbloquear para ver el detalle").build();
+        m.notify(8, b.setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publica).build());
+    }
     /** La app abre su propia pantalla: la oculta se cierra, porque las dos usan los mismos datos. */
     static void soltar() { if (viva != null) viva.cerrarOculta(); }
     static void seCerroLaPantalla(Context c) { if (viva != null && activa(c)) viva.leer(); }

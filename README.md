@@ -45,7 +45,7 @@ En **Más, Compartir la app** (o en Ajustes): un QR para bajar la app, el QR de 
 
 ## Agenda y enviados
 
-**Más, Agenda** toma invitaciones, reuniones y actos del texto de los mails. También se registran los cumplimientos y radiogramas que envía la propia sub coordinación. Las dos cosas necesitan la versión 3 del lector de Google (Ajustes, Actualizar el lector). Lo que llega como imagen o PDF no se interpreta.
+**Más, Agenda** toma invitaciones, reuniones y actos del texto de los mails. También se registran los cumplimientos y radiogramas que envía la propia sub coordinación. Eso necesita la versión 3 del lector de Google, y saber quién contestó las órdenes, la 4 (Ajustes, Actualizar el lector). Lo que llega como imagen o PDF no se interpreta.
 
 ## Celular en segundo plano
 

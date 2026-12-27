@@ -22,7 +22,7 @@ PRUEBA = os.environ.get("PARTES_PRUEBA_LECTOR", "")  # solo para las pruebas aut
 DIRECCION = re.compile(r"https://script\.google\.com/(?:a/macros/[\w.-]+/|macros/(?:u/\d+/)?)s/[\w-]{20,}/exec")
 RUIDO = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b")
 DIAS_PLANILLAS = 100  # planillas, cumplimientos y radiogramas: solo los recientes
-VERSION = 3  # la del código que se pega en Google; la 2 también entrega Excel y la 3, el texto de las invitaciones
+VERSION = 4  # la del código que se pega en Google; la 2 también entrega Excel la 3, el texto de las invitaciones, y la 4, quién contestó las órdenes
 SENAL = re.compile(r"\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA")
 ARGENTINA = timezone(timedelta(hours=-3))
 
@@ -79,7 +79,7 @@ class _MasDespacio(Exception):
 
 
 def _pedir(url, clave, tipo, **d):
-    _cupo({"datos": 20, "textos": 20, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))))
+    _cupo({"datos": 20, "textos": 20, "hilos": 40, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))))
     cuerpo = json.dumps({"k": clave, "t": tipo, **d}).encode()
     ultimo = "Google no responde. Se vuelve a intentar en la próxima lectura."
     for i in range(3):
@@ -160,6 +160,31 @@ def leer_agenda(conf, ya):
 
 
 PROPIA = "Sub Coordinación"
+
+
+def leer_ordenes(conf, guardados):
+    """Órdenes y radiogramas de los últimos 90 días y quién los contestó. guardados: {hilo: datos}. Hace falta el lector 4."""
+    if conf.get("version", 1) < 4:
+        return []
+    empezo, r, vistos = int(time.time()), [], {d["id"] for d in guardados.values()}
+    desde = max(empezo - 90 * 86400, int(conf.get("ordenes") or 0) - 3 * 86400)
+    ids = []
+    for cual in ("env", "rec"):
+        pag = None
+        while True:
+            j = pedir(conf["url"], conf["clave"], "listar", desde=desde, pag=pag, ordenes=cual)
+            ids += [i for i in j["ids"] if i not in vistos]
+            pag = j.get("pag")
+            if not pag:
+                break
+    if empezo - int(conf.get("ordenes_repaso") or 0) > (0 if PRUEBA else 3000):  # las recientes se vuelven a mirar: pueden haber contestado
+        ids += [d["id"] for d in guardados.values() if d["fecha"] / 1000 > empezo - 21 * 86400]
+        conf["ordenes_repaso"] = empezo
+    ids = list(dict.fromkeys(ids))
+    for k in range(0, len(ids), 20):
+        r += pedir(conf["url"], conf["clave"], "hilos", ids=ids[k:k + 20])["hilos"]
+    conf["ordenes"] = empezo
+    return r
 
 
 def leer_enviados(conf, ya, procesar, anotar):

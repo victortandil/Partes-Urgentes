@@ -73,7 +73,7 @@ function informePatente(k) {
 }
 function informeIpp(k) {
   const hs = S.hechos.filter(h => ippK(h.ipp) === k || textoH(h).replace(/\s/g, '').includes(k)); if (!hs.length) { INF.pop(); return avisar('No hay más datos de esa IPP.'); }
-  const u = c => unico(hs.map(h => h[c])).join('; '); ventana('IPP ' + k, resumenV(hs), [el('dl', {}, parV('Calificación', u('calificacion') || u('extracto')), parV('Fiscalía', u('fiscalia')), parV('Juzgado', u('juzgado')), parV('Esclarecido', u('esclarecido'))), partesV(hs), personasV(hs, '', 'Personas'), patentesV(hs), radiosV(r => r.cuerpo.replace(/\s/g, '').includes(k)), el('p.sub', {}, PIE_V)], [volverInf()]);
+  const u = c => unico(hs.map(h => h[c])).join('; '); ventana('IPP ' + k, resumenV(hs), [el('dl', {}, parV('Calificación', u('calificacion') || u('extracto')), parV('Fiscalía', u('fiscalia')), parV('Juzgado', u('juzgado')), parV('Esclarecido', u('esclarecido'))), partesV(hs), personasV(hs, '', 'Personas'), patentesV(hs), radiosV(r => r.cuerpo.replace(/\s/g, '').includes(k)), el('p.sub', {}, PIE_V)], [volverInf(), botonS('i', k, 'IPP ' + k, unico(hs.map(h => pu(h))).join(', '))]);
 }
 // lo que se muestra al pie de cada parte
 function vinculadoCon(h, ps) {

@@ -107,9 +107,11 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); recibir(i); }
 
     // ---------- copia de los datos que mandaron desde otro celular ----------
+    private volatile String destino;
     private File entrada() { return new File(getCacheDir(), "entrada.sipre"); }
     @SuppressWarnings("deprecation") private void recibir(Intent i) {
         if (i == null) return;
+        String d = i.getStringExtra("ir"); if ("control".equals(d)) { destino = d; if (lista) js("ir", d); }
         Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
         if (u == null || !"content".equals(u.getScheme()) || (getPackageName() + ".archivos").equals(u.getAuthority())) return;
         io.execute(() -> {
@@ -302,6 +304,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void servicio(boolean si) { c.getMainExecutor().execute(() -> { if (!si) { Lectura.terminar(c); return; } Lectura.iniciar(c); MainActivity a = current; if (a != null) a.permisoNotificaciones(); }); }
         @JavascriptInterface public void estado(String tipo, String texto) { Lectura.estado(c, tipo, texto); }
+        @JavascriptInterface public void alerta(String titulo, String texto) { Lectura.alerta(c, titulo, texto); }
         @JavascriptInterface public int minutos() { return Lectura.minutos(c); }
         @JavascriptInterface public void ponerMinutos(int m) { c.getMainExecutor().execute(() -> Lectura.minutos(c, m)); }
         @JavascriptInterface public boolean bateriaLibre() { return c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName()); }
@@ -316,6 +319,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ajustesNotificaciones() { runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))); }
         @JavascriptInterface public void pedirCamara() { runOnUiThread(() -> { if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) camara(true); else requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMARA); }); }
         @JavascriptInterface public void copiar(String t) { runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("SIPRE Gestión", t))); }
+        /** La sección que pidió abrir la notificación, una sola vez. */
+        @JavascriptInterface public String destino() { String d = destino; destino = null; return d; }
         /** La copia recibida, una sola vez. */
         @JavascriptInterface public String entrada() {
             File f = MainActivity.this.entrada(); if (!f.exists()) return null;

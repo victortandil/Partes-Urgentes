@@ -3,11 +3,13 @@
  * Va dentro de la cuenta de Gmail de la sub coordinación. Solo lee: no puede enviar, mover ni borrar mails.
  * Entrega únicamente los mails con adjuntos Word, PDF o Excel, y el texto de invitaciones, reuniones y actos para la agenda.
  * De los enviados, solo los que llevan esos mismos adjuntos: cumplimientos y radiogramas propios.
+ * De las órdenes y radiogramas, quién contestó en el mismo mail.
  * Solo se los entrega a quien tenga la clave de la app.
  */
 const HUELLA = '__HUELLA__';
 const BUSCAR = x => 'has:attachment {filename:doc filename:docx filename:rtf filename:pdf' + (x ? ' filename:xls filename:xlsx' : '') + '} -in:sent after:';
 const EVENTOS = '-in:sent -subject:radiograma {subject:invitacion subject:invita subject:invitamos subject:foro subject:reunion subject:acto subject:ceremonia subject:aniversario subject:jornada subject:convocatoria subject:citacion subject:evento subject:desfile subject:agasajo subject:reprogramacion "lo invita" "los invita" "se invita" "adjunta invitacion" "agrado de invitar"} after:';
+const ORDENES = ['in:sent {subject:rad subject:radiograma subject:stud subject:solicitud subject:nota subject:orden "acuse recibo"} after:', '-in:sent from:{czsro coordinacion} {"acuse recibo" "acuse de recibo" "con termino"} after:'];
 const ES_EVENTO = /INVIT|FORO|REUNION|ACTO|CEREMONIA|ANIVERSARIO|JORNADA|CONVOCA|CITACION|EVENTO|DESFILE|AGASAJO|REPROGRAMA/;
 
 function doGet() {
@@ -20,11 +22,12 @@ function doPost(e) {
     const p = JSON.parse(e.postData.contents);
     const h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(p.k || '')).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
     if (h !== HUELLA) r = { error: 'clave' };
-    else if (p.t === 'quien') r = { casilla: Gmail.Users.getProfile('me').emailAddress, version: 3 };
+    else if (p.t === 'quien') r = { casilla: Gmail.Users.getProfile('me').emailAddress, version: 4 };
     else if (p.t === 'listar') r = listar(p);
     else if (p.t === 'datos') r = { mails: ids(p, 50).map(datos) };
     else if (p.t === 'bajar') r = bajar(p);
     else if (p.t === 'textos') r = { mails: ids(p, 20).map(texto).filter(Boolean) };
+    else if (p.t === 'hilos') r = { hilos: ids(p, 20).map(hilo) };
     else r = { error: 'pedido' };
   } catch (x) {
     r = { error: 'gmail', detalle: String((x && x.message) || x).slice(0, 300) };
@@ -37,7 +40,7 @@ function ids(p, max) {
 }
 
 function listar(p) {
-  const o = { q: (p.agenda ? EVENTOS : p.enviados ? BUSCAR(p.xls).replace('-in:sent', 'in:sent') : BUSCAR(p.xls)) + Math.floor(p.desde) + (p.hasta ? ' before:' + Math.floor(p.hasta) : ''), maxResults: 100 };
+  const o = { q: (p.agenda ? EVENTOS : p.ordenes ? ORDENES[p.ordenes === 'env' ? 0 : 1] : p.enviados ? BUSCAR(p.xls).replace('-in:sent', 'in:sent') : BUSCAR(p.xls)) + Math.floor(p.desde) + (p.hasta ? ' before:' + Math.floor(p.hasta) : ''), maxResults: 100 };
   if (p.pag) o.pageToken = String(p.pag);
   const l = Gmail.Users.Messages.list('me', o);
   return { ids: (l.messages || []).map(m => m.id), pag: l.nextPageToken || null };
@@ -47,6 +50,14 @@ function datos(id) {
   const m = Gmail.Users.Messages.get('me', id, { format: 'metadata', metadataHeaders: ['From', 'Subject', 'Message-ID'] }), c = {};
   ((m.payload && m.payload.headers) || []).forEach(h => { c[h.name.toLowerCase()] = h.value; });
   return { id: id, de: c.from || '', asunto: c.subject || '', mid: c['message-id'] || '', fecha: Number(m.internalDate) };
+}
+
+// Quién contestó una orden o un radiograma: remitente, fecha y el comienzo de cada respuesta del mismo hilo.
+function hilo(id) {
+  const x = Gmail.Users.Messages.get('me', id, { format: 'metadata', metadataHeaders: ['From', 'To', 'Cc', 'Subject'] });
+  const cab = m => { const c = {}; ((m.payload && m.payload.headers) || []).forEach(h => { c[h.name.toLowerCase()] = h.value; }); return c; }, c = cab(x);
+  const h = Gmail.Users.Threads.get('me', x.threadId, { format: 'metadata', metadataHeaders: ['From'] });
+  return { id: id, hilo: x.threadId, asunto: c.subject || '', de: c.from || '', para: [c.to, c.cc].filter(Boolean).join(', ').slice(0, 4000), fecha: Number(x.internalDate), m: (h.messages || []).map(m => ({ id: m.id, de: cab(m).from || '', fecha: Number(m.internalDate), t: String(m.snippet || '').slice(0, 140) })) };
 }
 
 // Texto de una invitación, reunión o acto. De cualquier otro mail no entrega nada.

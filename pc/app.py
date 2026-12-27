@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS correos(id INTEGER PRIMARY KEY, mid TEXT, de TEXT, as
 CREATE TABLE IF NOT EXISTS fichas(clave TEXT PRIMARY KEY, datos TEXT, quien TEXT, modificado TEXT);
 CREATE TABLE IF NOT EXISTS planillas(hash TEXT PRIMARY KEY, cpr TEXT, fecha TEXT, recibido TEXT, nombre TEXT, datos TEXT);
 CREATE TABLE IF NOT EXISTS recursos(hash TEXT PRIMARY KEY, clase TEXT, cpr TEXT, recibido TEXT, nombre TEXT, asunto TEXT, datos TEXT, de TEXT);
+CREATE TABLE IF NOT EXISTS ordenes(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
 CREATE TABLE IF NOT EXISTS agenda(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
 CREATE TABLE IF NOT EXISTS mails_leidos(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
@@ -347,6 +348,11 @@ def leer_correo(quien="automático"):
                     casilla.leer_enviados(conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(), propio, leido)
                     if conf.get("enviados"):
                         cfg_poner(c, "correo", {**cfg(c, "correo"), "enviados": conf["enviados"]})
+                    hl = casilla.leer_ordenes(conf, {x[0]: json.loads(x[1]) for x in c.execute("SELECT id,datos FROM ordenes")})
+                    for o in sorted(hl, key=lambda o: -o["fecha"]):  # del mismo hilo queda el primer mail
+                        c.execute("INSERT INTO ordenes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET fecha=excluded.fecha,datos=excluded.datos WHERE excluded.fecha<=ordenes.fecha", (o["hilo"], o["fecha"], json.dumps(o, ensure_ascii=False)))
+                    if conf.get("ordenes"):
+                        cfg_poner(c, "correo", {**cfg(c, "correo"), **{k: conf[k] for k in ("ordenes", "ordenes_repaso") if k in conf}})
                 except correo.ErrorCorreo as e:
                     logging.warning("Agenda y enviados: %s", e)
             else:
@@ -552,7 +558,7 @@ def estado():
         if u["rol"] == "cpr":
             q, p = q + " WHERE cpr=?", [u["cpr"]]
         t = bd().execute(q, p).fetchone()
-        r["marca"] = f"{t[0]}|{t[1]}|" + str(bd().execute("SELECT COUNT(*) FROM planillas").fetchone()[0]) + "|" + "|".join(map(str, bd().execute("SELECT COUNT(*),MAX(recibido) FROM recursos").fetchone())) + "|" + str(bd().execute("SELECT COUNT(*) FROM agenda").fetchone()[0])
+        r["marca"] = f"{t[0]}|{t[1]}|" + str(bd().execute("SELECT COUNT(*) FROM planillas").fetchone()[0]) + "|" + "|".join(map(str, bd().execute("SELECT COUNT(*),MAX(recibido) FROM recursos").fetchone())) + "|" + str(bd().execute("SELECT COUNT(*) FROM agenda").fetchone()[0]) + "|" + str(bd().execute("SELECT TOTAL(LENGTH(datos)) FROM ordenes").fetchone()[0])
         if u["rol"] != "cpr":
             r["pendientes"] = t[2] + bd().execute("SELECT COUNT(*) FROM correos WHERE pendiente=1").fetchone()[0]
             r["lectura"] = cfg(bd(), "ultima_lectura")
@@ -676,6 +682,12 @@ def personas():
 @requiere(*GESTION)
 def ver_agenda():
     return jsonify([json.loads(x[0]) for x in bd().execute("SELECT datos FROM agenda ORDER BY fecha")])
+
+
+@app.get("/api/ordenes")
+@requiere(*GESTION)
+def ver_ordenes():
+    return jsonify([json.loads(x[0]) for x in bd().execute("SELECT datos FROM ordenes ORDER BY fecha DESC")])
 
 
 @app.get("/api/fichas")
