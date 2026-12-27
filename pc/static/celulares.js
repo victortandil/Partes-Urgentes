@@ -14,7 +14,7 @@ setInterval(vigilarVersion, 20000);
 function avisoVersion() {
   const a = S.est.actualizacion; setTimeout(vigilarVersion, 1500); if (ACTUALIZANDO) return;
   if (!a || !a.nueva || !a.puede || !gestiona()) return franja('fversion', '');
-  franja('fversion', `Hay una versión nueva: ${a.nueva}.`, a.notas ? el('button.btn', { onclick: () => ventana('Novedades', 'Versión ' + a.nueva, el('div.rel', {}, a.notas.replace(/[*#]/g, ''))) }, 'Qué cambia') : null, el('button.btn.p', { onclick: intentar(actualizarApp) }, 'Actualizar'));
+  franja('fversion', { t: `Versión ${a.nueva} disponible`, sub: a.sola ? 'Se instala sola cuando no se esté usando' : '', tipo: 'nueva' }, a.notas ? el('button.btn', { onclick: () => ventana('Novedades', 'Versión ' + a.nueva, el('div.rel', {}, a.notas.replace(/[*#]/g, ''))) }, 'Qué cambia') : null, el('button.btn.p', { onclick: intentar(actualizarApp) }, 'Actualizar'));
 }
 async function actualizarApp() {
   const vieja = S.est.actualizacion.version; ACTUALIZANDO = true; try { await api('actualizar', 'POST', {}); } catch (e) { ACTUALIZANDO = false; throw e; }
@@ -26,8 +26,8 @@ async function actualizarApp() {
       if (v.error) { ACTUALIZANDO = false; avisoVersion(); avisar(v.error, 9000); return; }
       ultimo = v.bajando === null ? ultimo : v.bajando < 100 ? `Bajando la versión nueva: ${v.bajando} %` : 'Instalando...';
     } catch { ultimo = 'Instalando. La app se vuelve a abrir sola en un momento.'; }
-    if (Date.now() - t0 > 15 * 60000) { ACTUALIZANDO = false; franja('fversion', 'La actualización está tardando demasiado. Cerrar y volver a abrir la app.'); return; }
-    franja('fversion', ultimo); setTimeout(vuelta, 1500);
+    if (Date.now() - t0 > 15 * 60000) { ACTUALIZANDO = false; franja('fversion', { t: 'La actualización está tardando demasiado', sub: 'Cerrar y volver a abrir la app', tipo: 'mal' }); return; }
+    franja('fversion', { t: ultimo, tipo: 'nueva' }); setTimeout(vuelta, 1500);
   };
   vuelta();
 }
@@ -37,7 +37,7 @@ AL_ARMAR.push(avisoVersion);
 let ABIERTA = false, MIRANDO = null;
 AL_ARMAR.push(() => {
   const l = S.est.leyendo; if (!gestiona()) return;
-  franja('fleer', l ? `Leyendo la casilla: ${l[0]} de ${l[1]} mails con partes.` : '');
+  franja('fleer', l ? { t: 'Leyendo la casilla', sub: `${l[0]} de ${l[1]} mails con partes`, pct: 100 * l[0] / l[1], tipo: 'lee' } : ''); if (!document.querySelector('.act.gira')) leyendoAhora(l);
   if (l && !MIRANDO) MIRANDO = setTimeout(() => { MIRANDO = null; refrescar(false); }, 4000);
   if (!ABIERTA && S.est.correo_listo) { ABIERTA = true; api('correo/leer', 'POST', {}).then(r => { refrescar(false); if (r.nuevo) avisar(r.nuevo === 1 ? 'Llegó 1 parte nuevo.' : `Llegaron ${r.nuevo} partes nuevos.`); }).catch(() => refrescar(false)); setTimeout(() => refrescar(false), 6000); }
 });

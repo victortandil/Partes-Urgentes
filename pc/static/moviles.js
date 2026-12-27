@@ -29,7 +29,7 @@ async function verMoviles(entrar) {
   const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando planillas...'));
   let l; try { l = await traerPlanillas(); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'moviles') return;
   const M = S.mov, cs = S.u.rol === 'cpr' ? [S.u.cpr] : S.est.cprs; if (S.u.rol === 'cpr') M.c = S.u.cpr;
-  if (!l.length) { v.replaceChildren(el('div.pag', {}, el('div.vacio', {}, 'Todavía no hay planillas de móviles cargadas. Se leen solas de la casilla, junto con los partes. También se pueden cargar con el botón Cargar.'))); return; }
+  if (!l.length) { v.replaceChildren(el('div.pag', {}, el('div.vacio', {}, 'Todavía no hay planillas de móviles cargadas. Se leen solas de la casilla, junto con los partes. También se pueden cargar desde Hechos, Cargar parte.'))); return; }
   const hoy = new Date(), ini = iso(mas(hoy, 1 - +M.per)), ver = cs.filter(c => !M.c || c === M.c), per = l.filter(p => p.fecha >= ini && ver.includes(p.cpr)), vig = vigente(l), pon = (k, x) => { M[k] = x; verMoviles(false); };
   const caja = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`; };
   // por móvil y por chofer

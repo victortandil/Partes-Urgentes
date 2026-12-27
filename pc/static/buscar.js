@@ -29,16 +29,23 @@ async function buscarTodo(q) {
   sec('Entidades', [...DD.values()].filter(o => o.t === 'VAD' && o.ent).flatMap(o => o.ent.filter(e => e.t && ok(e.t, ...e.d)).map(e => renglon(e.t, [nomDep(o.cpr), e.d.join(', ').slice(0, 120)].filter(Boolean).join('. '), null, () => ventana(e.t, nomDep(o.cpr), entidad(e, o.cpr))))));
   sec('Agenda', A.filter(e => ok(e.tit, e.lug, e.org, e.texto, fch(e.f))).reverse().map(filaE)); sec('Órdenes', (ORD || []).filter(o => ok(o.asunto, o.de)).map(o => renglon(o.asunto, `${fch(o.f)}, ${o.propia ? 'enviada' : 'de ' + o.de}`, null, () => verOrden(o)))); sec('Alertas de control', C.l.filter(a => ok(a.tit, a.tx)).map(a => renglon(a.tit, `CPR ${a.cpr}. ${recorte(a.tx, q)}`, null, () => verAlerta(a)))); return r;
 }
+// la barra se abre con la lupa y no ocupa lugar hasta entonces; al escribir muestra los resultados
+let RELOJ_B = 0;
+function abrirBusqueda() {
+  if ($('#bbus')) { $('#bustodo').focus(); return; } const inp = el('input', { id: 'bustodo', type: 'search', placeholder: 'Nombre, DNI, legajo, patente, lugar...', 'aria-label': 'Buscar en todo', autocomplete: 'off', value: S.bus.q, oninput: () => { S.bus.q = inp.value; clearTimeout(RELOJ_B); RELOJ_B = setTimeout(mostrarB, 250); }, onkeydown: e => { if (e.key === 'Enter') { clearTimeout(RELOJ_B); mostrarB(); inp.blur(); } if (e.key === 'Escape') cerrarBusqueda(true); } });
+  const mostrarB = () => { if (S.vista === 'buscar') { if (S.bus.pinta) S.bus.pinta(); } else if (pegado(inp.value.trim()).length > 1) { S.bus.de = S.vista; ir('buscar'); } };
+  $('#marco main').prepend(el('div', { id: 'bbus' }, ico('buscar'), inp, el('button', { type: 'button', 'aria-label': 'Cerrar la búsqueda', onclick: () => cerrarBusqueda(true) }, ico('cerrar')))); $('.lupa').setAttribute('aria-expanded', 'true'); inp.focus();
+}
+function cerrarBusqueda(volver) { const b = $('#bbus'); if (!b) return false; clearTimeout(RELOJ_B); b.remove(); S.bus.q = ''; const l = $('.lupa'); if (l) l.setAttribute('aria-expanded', 'false'); if (volver && S.vista === 'buscar') ir(S.bus.de && S.bus.de !== 'buscar' ? S.bus.de : 'inicio'); return true; }
 async function verBuscar(entrar) {
-  const v = $('#vista'); if (!entrar && $('#bustodo')) return; let turno = 0, reloj = 0; const out = el('div', {}), n = el('p.sub', { style: 'margin:10px 2px' }), inp = el('input', { id: 'bustodo', type: 'search', placeholder: 'Nombre, DNI, legajo, patente, IPP, lugar, serie...', 'aria-label': 'Buscar en todo', autocomplete: 'off', value: S.bus.q, oninput: () => { S.bus.q = inp.value; clearTimeout(reloj); reloj = setTimeout(pinta, 250); }, onkeydown: e => { if (e.key === 'Enter') { clearTimeout(reloj); pinta(); inp.blur(); } } });
+  const v = $('#vista'); abrirBusqueda(); if (!entrar && $('#bres')) return; let turno = 0; const inp = $('#bustodo'), out = el('div', { id: 'bres' }), n = el('p.sub', { style: 'margin:0 2px 12px' }); if (inp.value !== S.bus.q) inp.value = S.bus.q;
   async function pinta() {
     const q = inp.value.trim(), t = ++turno; if (pegado(q).length < 2) { n.textContent = 'Busca en partes, personas, efectivos, vehículos, IPP, móviles, armas, chalecos, radiogramas, operativos, agenda, órdenes y alertas.'; out.replaceChildren(); return; }
     n.textContent = 'Buscando...'; let r; try { r = await buscarTodo(q); } catch (e) { console.error(e); n.textContent = e.message; return; } if (t !== turno || !out.isConnected) return; const tot = r.reduce((s, x) => s + x[1].length, 0); n.textContent = tot ? `${tot} ${tot === 1 ? 'resultado' : 'resultados'}: ${r.map(([k, l]) => `${k.toLowerCase()} ${l.length}`).join(', ')}.` : 'Nada en lo registrado.';
     out.replaceChildren(...r.map(([k, l]) => el('section.caja.seccion', {}, secV(k, l, 6))), gestiona() ? el('p', { style: 'text-align:center' }, el('button.btn', { onclick: () => buscarMails(q) }, 'Buscar también en los mails')) : '');
   }
-  v.replaceChildren(el('div.pag', { style: 'max-width:860px' }, inp, n, out)); if (entrar) inp.focus(); pinta();
+  v.replaceChildren(el('div.pag', { style: 'max-width:860px' }, n, out)); S.bus.pinta = pinta; pinta();
 }
-const cajaBuscar = () => el('div.pag', { style: 'padding-bottom:0' }, el('button.buscar', { type: 'button', onclick: () => { S.bus.q = ''; ir('buscar'); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5' })), 'Buscar cualquier dato'));
 
 // ---------------------------------------------------------------- búsqueda directa en la casilla, sin guardar nada
 async function buscarMails(q, ef) {

@@ -1,5 +1,4 @@
-- En Windows se pueden traer los datos de un celular: partes, planillas, correcciones y todo lo cargado a mano. En el celular, "Enviar copia de los datos", "Para una PC"
-- Busca actualizaciones al abrir y cada hora, y se actualiza sola cuando no se está usando. En Windows se vuelve a abrir sola; en Android puede pedir una confirmación. Se puede apagar en Ajustes
-- Botón Salir en la pantalla principal: cierra la app del todo y deja de leer la casilla
-- Se elige cuánto para atrás leer los mails: 1, 3, 6 o 12 meses, en Ajustes. Acortarlo no borra lo cargado
-- Animaciones suaves al cambiar de sección; se apagan en Ajustes, Apariencia
+- Aspecto renovado: avisos, tarjetas, menú y botones más prolijos en todos los temas
+- La lupa de la cabecera abre la búsqueda; hasta entonces no ocupa lugar
+- Actualizar partes queda solo en la cabecera, con una línea que se mueve mientras busca
+- Cargar parte pasa a Hechos y al menú Más

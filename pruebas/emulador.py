@@ -82,7 +82,7 @@ def app():
     finally: G.kill()
 def actualizar():
     adb("uninstall", PKG); log(adb("install", APK, t=300)); sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); sh(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow"); ver = lambda: (re.search(r"versionName=(\S+)", sh(f"dumpsys package {PKG}")) or [0, ""])[1]; log("antes", ver()); w = abrir(); time.sleep(4)
-    ok("ve la versión nueva", hasta(lambda: w.js("try{const n=await buscarVersion();return n&&n.v}catch(e){window.__ultimo=e.message;return ''}") or time.sleep(12), 240), w.js("return NUEVA?NUEVA.url:window.__ultimo")); log("instalación", w.js("return NP.callada()")); ok("empieza sola", hasta(lambda: w.js("vigilarVersion();return !!BAJA") or ver() not in ("", "0.0.1"), 45), w.js("return [VIN&&1,!!NUEVA,NP.callada(),desocupada(),Date.now()-ABRIO]")) or w.js("NP.instalar(NUEVA.url)")
+    ok("ve la versión nueva", hasta(lambda: w.js("try{const n=await buscarVersion();return n&&n.v}catch(e){window.__ultimo=e.message;return ''}") or time.sleep(12), 240), w.js("return NUEVA?NUEVA.url:window.__ultimo")); log("instalación", w.js("return NP.callada()")); ok("empieza sola", hasta(lambda: w.js("ABRIO=Date.now();vigilarVersion();return !!BAJA") or ver() not in ("", "0.0.1"), 45), w.js("return [VIN&&1,!!NUEVA,NP.callada(),desocupada(),Date.now()-ABRIO]")) or w.js("NP.instalar(NUEVA.url)")
     for _ in range(60):
         time.sleep(3); x = sh("uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml"); m = re.search(r'text="(?:Update|Actualizar|Install|Instalar)"[^>]*package="[^"]*packageinstaller[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
         if m: foto("c1_confirmar"); a = list(map(int, m.groups())); sh(f"input tap {(a[0] + a[2]) // 2} {(a[1] + a[3]) // 2}")

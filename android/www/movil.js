@@ -220,10 +220,13 @@ function contarEstado() {
 window.__leer = () => { if (VIN) { dicho = ''; sincronizar(); } else if (N && N.servicio) N.servicio(false); };
 function barra() {
   contarEstado(); if (!$('#marco')) return; const f = faltan().length, u = BD.mem.meta.get('ultima'), nm = mesesLeer().filter(d => !BD.mem.meta.has(claveMes(d))).length;
-  franja('fcopia', u || nm < cuantosMeses() ? '' : '¿Le pasaron una copia de los datos?', el('button.btn', { onclick: () => elegirCopia() }, 'Abrir copia'));
-  if (SIN.estado === 'leyendo') return franja('fred', SIN.pausa ? `Google pide ir más despacio: sigue sola en un minuto. ${HECHOS.length} hechos cargados.` : u && !nm && !f ? 'Buscando partes nuevos...' : `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}: ${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}.${nm ? ` Faltan ${nm} ${nm === 1 ? 'mes' : 'meses'}. Puede llevar más de una hora; se puede minimizar.` : ''}`);
-  if (SIN.estado === 'sinred') return franja('fred', u ? `Sin conexión. Partes al ${horaDe(u)}.` : 'Sin conexión.', el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar'));
-  franja('fred', SIN.estado === 'error' ? SIN.error : '', SIN.estado === 'error' ? el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar') : null);
+  const lee = SIN.estado === 'leyendo', tot = cuantosMeses(); leyendoAhora(lee);
+  franja('fcopia', u || nm < tot ? '' : { t: '¿Le pasaron una copia de los datos?', sub: 'Abrirla evita leer todo de nuevo' }, el('button.btn', { onclick: () => elegirCopia() }, 'Abrir copia'));
+  if (lee && SIN.pausa) return franja('fred', { t: 'Google pide ir más despacio', sub: `Sigue sola en un minuto. ${HECHOS.length} hechos cargados`, tipo: 'lee' });
+  if (lee && u && !nm && !f) return franja('fred', ''); // una revisión corta: alcanza con la línea que se mueve en la cabecera
+  if (lee) return franja('fred', { t: `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}`, sub: `${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}${nm ? `. ${nm === 1 ? 'Falta 1 mes' : `Faltan ${nm} meses`}. Se puede minimizar` : ''}`, pct: nm ? 100 * (tot - nm) / tot : null, tipo: 'lee' });
+  const otra = el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar'); if (SIN.estado === 'sinred') return franja('fred', { t: 'Sin conexión', sub: u ? `Partes al ${horaDe(u)}` : '', tipo: 'mal' }, otra);
+  franja('fred', SIN.estado === 'error' ? { t: 'No se pudo leer la casilla', sub: SIN.error, tipo: 'mal' } : '', otra);
 }
 actualizarPartes = async () => { const n = await sincronizar(); if (!VIN) return; if (SIN.error) throw new Error(SIN.error); avisar(n ? n === 1 ? 'Llegó 1 parte nuevo.' : `Llegaron ${n} partes nuevos.` : 'No hay partes nuevos.'); };
 AL_ARMAR.push(barra);
@@ -424,7 +427,7 @@ if (N) try { Object.defineProperty(navigator, 'clipboard', { value: { writeText:
 const temaBase = aplicarTema; aplicarTema = () => { temaBase(); if (NP) { const c = getComputedStyle(document.documentElement); NP.barras(c.getPropertyValue('--sup').trim(), tema() === 'noche'); } };
 if (NP && NP.salir) salirApp = () => () => NP.salir();
 if (NP && NP.salir) EXTRA_MAS.push(['Minimizar', 'La app sigue leyendo', 'M6 18h12', () => NP.minimizar()], ['Salir', 'Deja de leer hasta que se abra de nuevo', 'M7 7l10 10M17 7 7 17', () => NP.salir()]);
-window.__volver = () => { const d = $('dialog'); if (d) { d.close(); return true; } if (!S.u) return false; if (S.ubicar) { S.ubicar = null; pintar(true); return true; } if (S.vista !== 'inicio') { ir('inicio'); return true; } return false; };
+window.__volver = () => { const d = $('dialog'); if (d) { d.close(); return true; } if (!S.u) return false; if ($('#bbus')) { cerrarBusqueda(true); return true; } if (S.ubicar) { S.ubicar = null; pintar(true); return true; } if (S.vista !== 'inicio') { ir('inicio'); return true; } return false; };
 verAjustes = () => {
   const sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h), dos = (t, t2, f) => { const b = el('button.btn.peligro', { onclick: intentar(async () => { if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = t2; return; } await f(); }) }, t); return b; };
   const u = BD.mem.meta.get('ultima'), cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length;
@@ -451,21 +454,19 @@ async function buscarVersion() {
   const a = j.assets.find(x => x.name === 'Partes-Urgentes.apk'); NUEVA = a && mayor(j.tag_name, VERSION_APP) ? { v: j.tag_name.replace(/^v/, ''), url: a.browser_download_url, notas: j.body || '' } : null; avisoVersion(); return NUEVA;
 }
 function avisoVersion() {
-  if (!NUEVA) return; if (BAJA) return franja('fversion', BAJA);
-  franja('fversion', `Hay una versión nueva: ${NUEVA.v}.`, NUEVA.notas ? el('button.btn', { onclick: () => ventana('Novedades', 'Versión ' + NUEVA.v, el('div.rel', {}, NUEVA.notas.replace(/[*#]/g, ''))) }, 'Qué cambia') : null, el('button.btn.p', { id: 'bactualizar', onclick: () => { if (NP) { BAJA = 'Bajando la versión nueva...'; avisoVersion(); NP.instalar(NUEVA.url); } } }, 'Actualizar'));
+  if (!NUEVA) return; if (BAJA) return franja('fversion', { t: BAJA, tipo: 'nueva' });
+  franja('fversion', { t: `Versión ${NUEVA.v}`, sub: 'Lista para instalar', tipo: 'nueva' }, NUEVA.notas ? el('button.btn', { 'aria-label': 'Qué cambia', onclick: () => ventana('Novedades', 'Versión ' + NUEVA.v, el('div.rel', {}, NUEVA.notas.replace(/[*#]/g, ''))) }, 'Ver') : null, el('button.btn.p', { id: 'bactualizar', onclick: () => { if (NP) { BAJA = 'Bajando la versión nueva...'; avisoVersion(); NP.instalar(NUEVA.url); } } }, 'Actualizar'));
 }
 AL_ARMAR.push(avisoVersion);
 // al abrir y cada hora. callada(): 2 se instala sin preguntar, 1 Android pide confirmar, 0 falta el permiso y queda solo el botón
 let BUSCO = 0; function vigilarVersion() {
   if (Date.now() - BUSCO > 36e5) { BUSCO = Date.now(); buscarVersion().catch(() => { BUSCO = Date.now() - 33e5; }); }
-  if (!NUEVA || BAJA || !NP || !NP.callada || !VIN || BD.mem.meta.get('sinAuto') || corriendo && Date.now() - ABRIO > 90000 || !desocupada()) return; const m = NP.callada(), i = BD.mem.meta.get('intentos') || {}, n = i.v === NUEVA.v ? i.n : 0;
+  if (!NUEVA || BAJA || !NP || !NP.callada || BD.mem.meta.get('sinAuto') || corriendo && Date.now() - ABRIO > 90000 || (VIN ? !desocupada() : Date.now() - ABRIO > 90000 || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName))) return; const m = NP.callada(), i = BD.mem.meta.get('intentos') || {}, n = i.v === NUEVA.v ? i.n : 0;
   if (!m || n > 2 || m < 2 && (document.hidden || Date.now() - ABRIO > 90000 || window.__pregunto)) return; window.__pregunto = true; BD.poner('meta', 'intentos', { v: NUEVA.v, n: n + 1 }); BAJA = 'Bajando la versión nueva...'; avisoVersion(); BD.cola.then(() => NP.instalar(NUEVA.url));
 }
 setInterval(vigilarVersion, 15000);
 window.__aviso = (t, a) => { if (t === 'nota') return avisar(a, 7000); if (t === 'ir') return S.u && ir(a); if (t === 'copia') return VIN ? copiaRecibida() : avisar('Primero hay que vincular este celular; la copia se carga sola después.', 9000); if (t === 'pct') BAJA = `Bajando la versión nueva: ${a} %`; else if (t === 'inst') BAJA = 'Instalando...'; else { BAJA = ''; if (t === 'error') avisar(a, 9000); } if ($('#marco')) avisoVersion(); };
 
-// botón para buscar partes nuevos, siempre a mano en la cabecera
-const marcoBase = marco; marco = () => { marcoBase(); $('.cab .esp').after(el('button.act', { 'aria-label': 'Actualizar partes', onclick: async e => { const b = e.currentTarget; b.classList.add('gira'); await intentar(actualizarPartes)(e); b.classList.remove('gira'); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: 'M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })))); };
 
 (async () => {
   aplicarTema(); S.f.per = 'anio';

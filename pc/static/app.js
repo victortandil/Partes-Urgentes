@@ -28,12 +28,16 @@ async function api(ruta, metodo = 'GET', datos) {
   if (!r.ok) throw new Error(j.error || 'No se pudo completar.');
   return j;
 }
-function avisar(t, ms = 5000) { const d = el('div', {}, t); $('#avisos').append(d); setTimeout(() => d.remove(), ms); }
+// avisos cortos abajo: a lo sumo dos a la vez. tipo: bien, mal o info; si no se dice, sale del texto
+function avisar(t, ms = 5000, tipo) {
+  tipo = tipo || (/^(?:Guardad|Copiad|Listo|Casilla conectada|Copia cargada|Lleg|Ingres|Hecho borrado|Es la última|Lector actualizado|Usuario guardado|Fondo|Escudo|Enlace)/.test(t) ? 'bien' : 'info'); const c = $('#avisos'), d = el('div.' + tipo, {}, el('i', {}, ico(tipo)), el('span', {}, t)), fuera = () => { if (!d.isConnected) return; d.classList.add('sale'); setTimeout(() => d.remove(), 200); };
+  while (c.children.length > 1) c.firstElementChild.remove(); d.addEventListener('click', fuera); c.append(d); setTimeout(fuera, ms);
+}
 const intentar = f => async ev => {
   ev && ev.preventDefault && ev.preventDefault();
   const b = ev && (ev.submitter || ev.currentTarget);
   if (b && 'disabled' in b) b.disabled = true;
-  try { await f(ev); } catch (e) { avisar(e.message); } finally { if (b && 'disabled' in b) b.disabled = false; }
+  try { await f(ev); } catch (e) { avisar(e.message, 7000, 'mal'); } finally { if (b && 'disabled' in b) b.disabled = false; }
 };
 const S = { u: null, est: {}, hechos: [], vista: 'inicio', capa: 'puntos', f: { per: '365', desde: '', hasta: '', cpr: '', clase: 'D', tipo: '', q: '' }, ubicar: null };
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
@@ -59,7 +63,7 @@ function tema() { const t = leerPref('tema'), r = document.documentElement; if (
 const conMov = () => !leerPref('sinmov') && !matchMedia('(prefers-reduced-motion:reduce)').matches;
 function aplicarTema() { const t = tema(); document.documentElement.dataset.tema = t; document.documentElement.toggleAttribute('data-mov', conMov()); const m = $('meta[name=theme-color]'); if (m) m.content = TEMAS.find(x => x[0] === t)[2]; }
 const NS = 'http://www.w3.org/2000/svg', svg = (t, a, ...h) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a || {})) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v); e.append(...h); return e; };
-const TRAZOS = { buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', agenda: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4M9 14h2M13 14h2M9 17h2', control: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4', vencer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M5 3 2.5 5.5M19 3l2.5 2.5', recursos: 'M8 4h8v3H8zM8 5H5v15h14V5h-3M8 11h1M12 11h4M8 15h1M12 15h4', radios: 'M5 9h14v11H5zM8 9l8-6M9 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 13h2M14 16h2', moviles: 'M3 16v-4l2-5h9l4 5h3v4h-2M8 16h7M3 16h1M5 12h13M6 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', inicio: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6', mapa: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', hechos: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', datos: 'M4 20h16M7 20v-7M12 20V5M17 20v-10', revisar: 'M9 11l3 3 8-9M20 12v8H4V4h11', prevencion: 'M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6zM8.500 12l2.500 2.500 4.500-5', personas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500', mas: 'M4 7h16M4 12h16M4 17h16', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' };
+const TRAZOS = { nueva: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14', mal: 'M12 8v5M12 16.4v.1M10.3 4.3 2.8 17.5a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z', bien: 'M5 12.5l4.5 4.5L19 7.5', info: 'M12 11v6M12 7.4v.1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', lee: 'M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7', cerrar: 'M6 6l12 12M18 6 6 18', salir: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9', cargar: 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 16v4h14v-4', buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', agenda: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4M9 14h2M13 14h2M9 17h2', control: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4', vencer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M5 3 2.5 5.5M19 3l2.5 2.5', recursos: 'M8 4h8v3H8zM8 5H5v15h14V5h-3M8 11h1M12 11h4M8 15h1M12 15h4', radios: 'M5 9h14v11H5zM8 9l8-6M9 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 13h2M14 16h2', moviles: 'M3 16v-4l2-5h9l4 5h3v4h-2M8 16h7M3 16h1M5 12h13M6 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', inicio: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6', mapa: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', hechos: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', datos: 'M4 20h16M7 20v-7M12 20V5M17 20v-10', revisar: 'M9 11l3 3 8-9M20 12v8H4V4h11', prevencion: 'M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6zM8.500 12l2.500 2.500 4.500-5', personas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500', mas: 'M4 7h16M4 12h16M4 17h16', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' };
 const ico = k => svg('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: TRAZOS[k] }));
 // escudo de la Superintendencia de Seguridad Rural; se puede cambiar por otro en Ajustes
 function escudo() { const u = leerPref('escudo'); return el('img.escudo', { src: u && /^data:image\/(png|webp|jpeg);base64,/.test(u) ? u : AQUI + 'escudo.png', alt: 'Escudo de la Superintendencia de Seguridad Rural' }); }
@@ -100,11 +104,16 @@ function apariencia() {
 let abrirOriginal = null; // en el celular el original se baja de la casilla
 const MESES_L = [['1', 'Último mes'], ['3', 'Últimos 3 meses'], ['6', 'Últimos 6 meses'], ['12', 'Últimos 12 meses']];
 let salirApp = () => null; // cada equipo pone cómo se cierra del todo
-const AL_ARMAR = [], AL_AJUSTAR = [], EXTRA_MAS = [];
+const AL_ARMAR = [], AL_AJUSTAR = [], EXTRA_MAS = [['Cargar un parte', 'Desde un archivo de este equipo', 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 16v4h14v-4', () => gestiona() ? cargar() : avisar('Disponible para la sub coordinación.')]];
 // lee la casilla y avisa qué llegó; el celular lo reemplaza por su propia lectura
-let actualizarPartes = async () => { avisar('Buscando partes nuevos...'); const r = await api('correo/leer', 'POST', {}); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla || r.cumplimiento || r.radiograma ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.cumplimiento, 'cumplimientos'], [r.radiograma, 'radiogramas'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
+let actualizarPartes = async () => { const r = await api('correo/leer', 'POST', {}); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla || r.cumplimiento || r.radiograma ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.cumplimiento, 'cumplimientos'], [r.radiograma, 'radiogramas'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
 // aviso fijo arriba de la pantalla; sin texto, lo quita
-function franja(id, txt, ...h) { const v = document.getElementById(id); if (!txt) { v && v.remove(); return; } const n = el('div.franja', { id, role: 'status' }, el('span', {}, txt), h), m = $('#marco main'); if (v) v.replaceWith(n); else if (m) m.prepend(n); }
+// tarjeta fija arriba del contenido. x: texto, o { t, sub, tipo: lee | mal | nueva | info, pct }
+function franja(id, x, ...h) {
+  let v = document.getElementById(id); if (!x) { if (v) v.remove(); return; } if (typeof x === 'string') x = { t: x }; const p = /(\d{1,3}) %/.exec(x.t), pct = x.pct ?? (p ? +p[1] : null), tipo = x.tipo || 'info', m = $('#marco main'); if (!v) { if (!m) return; v = el('div.franja', { id, role: 'status' }); m.prepend(v); }
+  v.className = 'franja ' + tipo; v.replaceChildren(el('i.fi', {}, ico(tipo)), el('div.ft', {}, el('b', {}, x.t), x.sub ? el('span', {}, x.sub) : null), ...h.filter(Boolean).length ? [el('div.fb', {}, h)] : [], ...pct === null ? [] : [el('div.fp', {}, el('i', { style: `width:${Math.max(3, Math.min(100, pct))}%` }))]);
+}
+const leyendoAhora = si => { const m = $('#marco'); if (m) m.toggleAttribute('data-lee', !!si); };
 
 // ---------------------------------------------------------------- inicio
 async function arrancar() {
@@ -137,12 +146,12 @@ function acceso(nuevo) {
   $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'SIPRE Gestión'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), f));
 }
 function marco() {
-  const v = [['inicio', 'Inicio'], ['buscar', 'Buscar'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas'], ['moviles', 'Móviles'], ['recursos', 'Cumplimientos'], ['vencer', 'Vencimientos'], ['radios', 'Radiogramas']];
+  const v = [['inicio', 'Inicio'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas'], ['moviles', 'Móviles'], ['recursos', 'Cumplimientos'], ['vencer', 'Vencimientos'], ['radios', 'Radiogramas']];
   if (gestiona()) v.push(['agenda', 'Agenda'], ['localidades', 'Localidades'], ['control', 'Control'], ['revisar', 'Revisar']); const SEC = ['buscar', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar'];
   const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'revisar' && S.est.pendientes ? el('span.num', {}, String(S.est.pendientes)) : null)), EXTRA_MAS.map(([t, sub, d, f]) => el('button', { onclick: () => { $('dialog').close(); f(); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' })), el('span', {}, t, el('span.sub', { style: 'display:block' }, sub))))));
   $('#app').replaceChildren(el('div', { id: 'marco' },
     el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, 'SIPRE Gestión' + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : 'Seguridad Rural Tandil')),
-      el('div.esp'), gestiona() ? el('button', { onclick: cargar }, innerWidth < 760 ? 'Cargar' : 'Cargar parte') : null, el('button.aj', { 'data-v': 'ajustes', 'aria-label': gestiona() ? 'Ajustes' : 'Mi cuenta', onclick: () => ir('ajustes') }, ico('ajustes'), el('span', {}, gestiona() ? 'Ajustes' : 'Mi cuenta'))),
+      el('div.esp'), el('button.red.lupa', { 'aria-label': 'Buscar', 'aria-expanded': 'false', title: 'Buscar', onclick: () => $('#bbus') ? cerrarBusqueda(true) : abrirBusqueda() }, ico('buscar')), gestiona() && !S.est.demo ? el('button.red.act', { 'aria-label': 'Actualizar partes', title: 'Actualizar partes', onclick: async e => { const b = e.currentTarget; if (!S.est.correo_listo) { ir('ajustes'); return; } b.classList.add('gira'); leyendoAhora(true); await intentar(actualizarPartes)(e); b.classList.remove('gira'); leyendoAhora(false); } }, ico('lee')) : null, el('button.red.aj', { 'data-v': 'ajustes', 'aria-label': gestiona() ? 'Ajustes' : 'Mi cuenta', onclick: () => ir('ajustes') }, ico('ajustes'))),
     el('nav', { 'aria-label': 'Secciones' }, v.map(([k, t]) => el('button' + (SEC.includes(k) ? '.secun' : ''), { 'data-v': k, onclick: () => ir(k) }, ico(k), t, k === 'revisar' ? el('span.num.npend') : null)), el('button.mas', { id: 'bmas', onclick: masOpciones }, ico('mas'), 'Más', el('span.num.npend'))),
     el('main', {}, el('div', { id: 'filtros' }), el('div', { id: 'vista' }))));
   AL_ARMAR.forEach(f => f()); filtros(); ir(S.vista);
@@ -156,7 +165,7 @@ function animarEntrada(nodos) {
 }
 AL_ARMAR.push(() => { const v = $('#vista'); if (!v || v.mira) return; v.mira = new MutationObserver(l => { if (Date.now() - ENTRO > 6000 || !conMov()) return; const n = l.flatMap(x => [...x.addedNodes]).filter(x => x.nodeType === 1 && x.isConnected); if (!n.length || n.every(x => x.matches('.vacio'))) return; ENTRO = 0; animarEntrada(n); }); v.mira.observe(v, { childList: true }); });
 function ir(v) {
-  S.vista = v; S.ubicar = null; ENTRO = Date.now(); if (v !== 'hechos') S.soloSin = false;
+  if (v !== 'buscar') cerrarBusqueda(); S.vista = v; S.ubicar = null; ENTRO = Date.now(); if (v !== 'hechos') S.soloSin = false;
   document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('#filtros').hidden = ['inicio', 'buscar', 'agenda', 'localidades', 'control', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
   const bm = $('#bmas'); if (bm) ['buscar', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
@@ -190,13 +199,13 @@ function verInicio() {
   const cprs = S.u.rol === 'cpr' ? [S.u.cpr] : S.est.cprs, por = Object.fromEntries(cprs.map(c => [c, m30.filter(h => h.cpr === c).length])), mx = Math.max(1, ...Object.values(por));
   const ult = S.hechos.filter(h => esDelito(h) && h.fecha && h.fecha <= iso(hoy)).slice(0, 5), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
   const kpi = (t, n, d, f) => el('button.caja.kpi', { style: 'text-align:left', onclick: f }, el('span.sub', {}, t), el('strong', {}, String(n)), el('span.sub', {}, d));
-  $('#vista').replaceChildren(cajaBuscar(), el('section.porta', {}, paisaje(),
+  $('#vista').replaceChildren(el('section.porta', {}, paisaje(),
     el('div', {}, el('div.enc', {}, escudo(), el('div', {}, el('p.org', {}, 'Coordinación de Zona de Seguridad Rural Olavarría'), el('h1', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil'))),
       el('p.dia', {}, hoy.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())),
       el('p.res', {}, !S.hechos.length ? 'Todavía no hay partes cargados' : `${d24.length ? nombrar(d24.length, 'D') : 'Sin hechos'} en las últimas 24 horas`),
       d24.length ? el('p.det', {}, frase(d24) + '.') : s7.length ? el('p.det', {}, `En los últimos 7 días: ${frase(s7)}.`) : null,
       S.hechos.length ? el('p.det', {}, el('b', {}, i24.length ? nombrar(i24.length, 'I') : 'Sin infracciones'), ' en las últimas 24 horas', i24.length ? `: ${frase(i24).replace(/Infracción (?:de )?/g, '')}.` : '.', o24 ? ` Además, ${nombrar(o24, 'O')}.` : '') : null,
-      el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), gestiona() && !S.est.demo ? el('button.bact', { onclick: async e => { const b = e.currentTarget; b.disabled = true; await intentar(S.est.correo_listo ? actualizarPartes : async () => ir('ajustes'))(e); b.disabled = false; } }, S.est.correo_listo ? 'Actualizar partes' : 'Conectar la casilla') : null, botonSalir())),
+      el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), gestiona() && !S.est.demo && !S.est.correo_listo ? el('button', { onclick: () => ir('ajustes') }, 'Conectar la casilla') : null, botonSalir())),
     jurisdiccion(por, mx, c => irA('mapa', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }))),
   el('div.pag', {}, el('div.kpis', {},
     kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores, ${D(mes).length} en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, () => irA('hechos', { per: '7' })), kpi('Infracciones en 7 días', i7.length, `${I(t14).length} en los 7 días anteriores`, () => irA('hechos', { per: '7', clase: 'I' })),
@@ -360,11 +369,11 @@ function verHechos() {
   let hs = actuales(); const n = hs.length, cu = c => { const v = S.f.clase; S.f.clase = c; const x = filtrar(...rango()).length; S.f.clase = v; return x; };
   if (S.soloSin) hs = hs.filter(h => h.lat === null);
   const lim = S.lim || 200;
-  $('#vista').replaceChildren(el('div.clases', { role: 'group', 'aria-label': 'Hechos o infracciones' }, CLASES.slice(0, 3).map(([c, t]) => el('button', { 'aria-pressed': String(S.f.clase === c), onclick: () => { S.f.clase = c; S.f.tipo = ''; S.soloSin = false; filtros(); pintar(); } }, t.replace(' (delitos)', '').replace('Otras intervenciones', 'Otras'), el('b', {}, String(cu(c)))))), el('div.linea', { style: 'padding:12px 18px;border-bottom:1px solid var(--linea)' },
-    el('b', { style: 'flex:1' }, S.soloSin ? `${hs.length} sin coordenadas` : nombrar(n)),
+  $('#vista').replaceChildren(el('div.clases', { role: 'group', 'aria-label': 'Hechos o infracciones' }, CLASES.slice(0, 3).map(([c, t]) => el('button', { 'aria-pressed': String(S.f.clase === c), onclick: () => { S.f.clase = c; S.f.tipo = ''; S.soloSin = false; filtros(); pintar(); } }, t.replace(' (delitos)', '').replace('Otras intervenciones', 'Otras'), el('b', {}, String(cu(c)))))), el('div.linea.hbar', {},
+    el('b', {}, S.soloSin ? `${hs.length} sin coordenadas` : nombrar(n)),
     S.soloSin ? el('button.btn', { onclick: () => { S.soloSin = false; pintar(); } }, 'Ver todos') : null,
-    el('button.btn', { disabled: !hs.length, onclick: intentar(async () => { const b = await api('exportar', 'POST', { ids: hs.map(h => h.id) }); await guardarArchivo(b, `hechos-${iso(new Date())}.csv`); }) }, 'Bajar para Excel'),
-    gestiona() ? el('button.btn', { onclick: () => editar(null) }, 'Alta manual') : null),
+    el('button.btn', { 'aria-label': 'Bajar para Excel', disabled: !hs.length, onclick: intentar(async () => { const b = await api('exportar', 'POST', { ids: hs.map(h => h.id) }); await guardarArchivo(b, `hechos-${iso(new Date())}.csv`); }) }, 'Excel'),
+    gestiona() ? el('button.btn', { onclick: cargar }, 'Cargar parte') : null, gestiona() ? el('button.btn', { onclick: () => editar(null) }, 'Alta manual') : null),
   hs.length ? el('div', {}, hs.slice(0, lim).map(fila)) : el('div.vacio', {}, S.hechos.length ? 'No hay partes con estos filtros.' : 'Todavía no hay partes cargados.'),
   hs.length > lim ? el('div.vacio', {}, el('button.btn', { onclick: () => { S.lim = lim + 200; pintar(); } }, 'Ver más')) : null);
 }
