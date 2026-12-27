@@ -19,8 +19,8 @@ def propias():  # en el emulador también se ven las pantallas web de otras apps
     p = sh(f"pidof {PKG}").split(); return [x for x in re.findall(r"@(webview_devtools_remote_(?:\d+))", sh("cat /proc/net/unix")) if x.rsplit("_", 1)[1] in p]
 class Web:
     def __init__(s):
-        for i in range(60):
-            if i in (20, 40): log('no responde, se vuelve a abrir', sh('cat /proc/net/unix | grep webview_devtools')); foto(f'sinrespuesta{i}'); sh('input keyevent 224; input keyevent 82'); time.sleep(2); sh('input text 1234; input keyevent 66'); time.sleep(3); sh(f'am force-stop {PKG}; am start -n {PKG}/.MainActivity'); pin()
+        for i in range(130):
+            if i in (30, 65, 100): log('no responde, se vuelve a abrir', sh('cat /proc/net/unix | grep webview_devtools')); foto(f'sinrespuesta{i}'); sh('input keyevent 224; input keyevent 82'); time.sleep(2); sh('input text 1234; input keyevent 66'); time.sleep(3); sh(f'am force-stop {PKG}; am start -n {PKG}/.MainActivity'); pin()
             m = propias()
             for q in reversed(m):
                 adb("forward", "tcp:9222", "localabstract:" + q)

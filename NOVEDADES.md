@@ -1,3 +1,8 @@
+- Corregido: en algunas listas del celular la cantidad salía partida en letras
+- Cada hecho tiene un apartado Para investigar: forma de actuar, vehículos controlados cerca en los días previos, otros hechos con la misma forma y secuestros para cotejar
+- Control, Investigar: vehículos cerca de hechos, forma de actuar, quién anda con quién, robado contra secuestrado
+- Control, Planificar: hechos en los límites entre CPR, campos que se repiten, antes y después de los operativos
+- La lista de Control quedó ordenada en cuatro grupos
 - En cada hecho, aviso si alguien con antecedentes (imputado en un delito, caza, ingreso a campos o cargado a mano) fue identificado, infraccionado o visto cerca en los 15 días previos. También en Control, Con antecedentes cerca de hechos
 - Un archivo o un parte con datos dañados ya no deja una página en blanco: se aparta y se dice cuál es
 - Si algo no se puede mostrar aparece Reintentar, y la falla queda anotada en Ajustes

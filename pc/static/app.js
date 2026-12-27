@@ -489,6 +489,7 @@ async function ficha(id) {
     h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, T(h.sintesis))] : null,
     [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp && (ippK(h.ipp) ? vin('i', ippK(h.ipp), h.ipp) : h.ipp)], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal && T(h.personal)], ['Confeccionó', h.confeccion && T(h.confeccion)], ['Firma', h.firma && T(h.firma)]]),
     h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${encodeURIComponent(a.hash)}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null,
+    regla(bloqueInvestigar, S.hechos.find(x => x.id === h.id)),
     (v => v.length ? el('div.vtodo', {}, el('h2', {}, 'Información vinculada'), v) : null)(vinculadoCon(h, h.personas))
   ], !gestiona() ? pieInf() : [...pieInf(), botonPedir(h.cpr, puntosParte(h), `${pu(h)}, solicitud de datos`),
     h.estado === 'revisar' ? el('button.btn.p', { onclick: guardar({ confirmar: true }) }, 'Dar por revisado') : null,
