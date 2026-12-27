@@ -1,3 +1,4 @@
+- Atrás del teléfono hace lo mismo que el botón Volver: recorre de a una las ventanas, pestañas y páginas por las que se pasó, sin saltear
 - Al entrar o volver a la app, un aviso dice cuántas novedades hubo desde el último ingreso y abre una página con todo el detalle
 - Localidades, Resumen: habitantes, hectáreas, ganado, establecimientos, caminos, rutas, autoridades y fiestas de cada partido, con la fuente de cada dato y corrección a mano
 - Localidades, CPR: informe completo de la dependencia con jefatura, oficinas, fuerza operativa, móviles, chalecos, armas y suministros. Se puede sacar en PDF

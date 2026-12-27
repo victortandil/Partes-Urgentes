@@ -169,7 +169,7 @@ function ir(v) {
   document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('#filtros').hidden = ['inicio', 'buscar', 'novedades', 'agenda', 'localidades', 'control', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
   const bm = $('#bmas'); if (bm) ['buscar', 'novedades', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
-  $('#vista').scrollTop = 0; pintar(true);
+  $('#vista').scrollTop = 0; pintar(true); darPaso();
 }
 function pintar(entrar) {
   document.querySelectorAll('.npend').forEach(n => { n.textContent = S.est.pendientes || ''; n.hidden = !S.est.pendientes; });
@@ -446,8 +446,9 @@ async function verRevisar() {
 
 // ---------------------------------------------------------------- ficha
 function ventana(titulo, sub, cuerpo, pie) {
-  let d = $('dialog');
-  if (!d) { d = el('dialog', { onclose: () => d.remove() }); document.body.append(d); }
+  let d = $('dialog'); if (d && !d.open) { d.remove(); d = null; }
+  if (!d) { d = el('dialog', { onclose: () => d.remove() }); d._ = null; const cerrar = d.close; d.close = () => { dejaVentana(d); cerrar.call(d); }; document.body.append(d); }
+  const antes = pasoVentana(d, titulo, sub); if (antes) { const b = [pie].flat(9).filter(x => x && !(x.nodeType === 1 && x.textContent === 'Volver')); pie = [el('button.btn', { onclick: volverVentana }, 'Volver'), ...b]; }
   d.replaceChildren(el('div.dc', {}, el('div.dt', {}, el('div', {}, el('h2', {}, titulo), sub ? el('div.sub', {}, sub) : null), el('button.btn', { onclick: () => d.close() }, 'Cerrar')), el('div.db', {}, cuerpo), pie ? el('div.dp', {}, pie) : null));
   if (!d.open) d.showModal(); d.querySelector('.db').scrollTop = 0;
   return d;

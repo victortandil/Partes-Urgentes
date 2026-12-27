@@ -428,7 +428,7 @@ guardaNov = { leer: () => BD.mem.meta.get('novedades') || null, poner: x => BD.p
 const temaBase = aplicarTema; aplicarTema = () => { temaBase(); if (NP) { const c = getComputedStyle(document.documentElement); NP.barras(c.getPropertyValue('--sup').trim(), tema() === 'noche'); } };
 if (NP && NP.salir) salirApp = () => () => NP.salir();
 if (NP && NP.salir) EXTRA_MAS.push(['Minimizar', 'La app sigue leyendo', 'M6 18h12', () => NP.minimizar()], ['Salir', 'Deja de leer hasta que se abra de nuevo', 'M7 7l10 10M17 7 7 17', () => NP.salir()]);
-window.__volver = () => { const d = $('dialog'); if (d) { d.close(); return true; } if (!S.u) return false; if ($('#bbus')) { cerrarBusqueda(true); return true; } if (S.ubicar) { S.ubicar = null; pintar(true); return true; } if (S.vista !== 'inicio') { ir('inicio'); return true; } return false; };
+window.__volver = atrasDeTodo;
 verAjustes = () => {
   const sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h), dos = (t, t2, f) => { const b = el('button.btn.peligro', { onclick: intentar(async () => { if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = t2; return; } await f(); }) }, t); return b; };
   const u = BD.mem.meta.get('ultima'), cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length;

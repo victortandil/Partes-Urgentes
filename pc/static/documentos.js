@@ -146,7 +146,7 @@ async function cie() { if (!CIEL) CIEL = new Map((await (await fetch('/static/ci
 const cieT = c => c.length > 3 ? c.slice(0, 3) + '.' + c.slice(3) : c;
 async function verCie(c) {
   const m = await cie(), a = m.get(c), p = m.get(c.slice(0, 3)), sub = [...m].filter(([k]) => k.length === 4 && k.startsWith(c.slice(0, 3)) && k !== c);
-  ventana('CIE-10 ' + cieT(c), a || p || 'Código no encontrado', [el('dl', {}, parV('Significado', a || (p ? 'El código exacto no figura en la lista' : 'No figura en la lista: puede estar mal escrito')), parV('Grupo', c.length > 3 && p && `${c.slice(0, 3)}, ${p}`)), secV(c.length > 3 ? 'Otros del mismo grupo' : 'Códigos de este grupo', sub.map(([k, d]) => renglon(cieT(k), d, null, () => informe('x', k)))), el('p.sub', {}, 'Clasificación Internacional de Enfermedades, décima revisión. Es dato de salud: se ve solo en este teléfono y no va en los informes de control.')], [volverInf()]);
+  ventana('CIE-10 ' + cieT(c), a || p || 'Código no encontrado', [el('dl', {}, parV('Significado', a || (p ? 'El código exacto no figura en la lista' : 'No figura en la lista: puede estar mal escrito')), parV('Grupo', c.length > 3 && p && `${c.slice(0, 3)}, ${p}`)), secV(c.length > 3 ? 'Otros del mismo grupo' : 'Códigos de este grupo', sub.map(([k, d]) => renglon(cieT(k), d, null, () => informe('x', k)))), el('p.sub', {}, 'Clasificación Internacional de Enfermedades, décima revisión. Es dato de salud: se ve solo en este teléfono y no va en los informes de control.')], [null]);
 }
 
 // ---------------------------------------------------------------- fichas de órdenes, C.O.P. y D.M.P.T.
