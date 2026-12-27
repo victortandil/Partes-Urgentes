@@ -1,10 +1,2 @@
-- Nueva sección Vencimientos: licencias de conducir y chalecos vencidos o por vencer, con aviso por mail a la dependencia
-- Al tocar un efectivo, móvil, arma o chaleco se abre un informe cruzado con todo lo vinculado
-- Los lugares, QTH y coordenadas abren Google Maps
-- Celular: la app queda en memoria y lee la casilla cada 15 minutos (se puede cambiar), con el estado en la barra de notificaciones
-- Celular: botones Minimizar y Salir; atrás en el inicio minimiza
-- Nueva sección Cumplimientos: personal, licencias, móviles, chalecos, armas, equipos y operativos de cada CPR, con buscador
-- Avisos de diferencias entre planillas
-- Nueva sección Radiogramas, ordenados por tema, con buscador
-- Se pueden cargar a mano los Excel de los CPR
-- Para leer solos los Excel hay que actualizar una vez el lector de Google: Ajustes, Casilla de Gmail
+- El celular se puede conectar a la casilla sin la PC: "Conectar desde este celular"
+- Desde el celular también se puede actualizar el lector de Google

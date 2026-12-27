@@ -11,7 +11,7 @@ R = Path(__file__).resolve().parent.parent
 class S(SimpleHTTPRequestHandler):
     def translate_path(self, p):
         p = p.split("?")[0].lstrip("/") or "index.html"
-        return str(R / "pc" / p if p.startswith("static/") else R / "android/www" / p)
+        return str(R / "pc" / p if p.startswith(("static/", "lector_google.")) else R / "android/www" / p)
 
     def log_message(self, *a):
         pass

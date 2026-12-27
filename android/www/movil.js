@@ -227,7 +227,61 @@ const portada = (...h) => $('#app').replaceChildren(el('div.acc', {}, paisaje(),
 function bienvenida(txt) {
   const err = el('div.err', { role: 'alert' }), probar = async t => { err.textContent = ''; try { await vincularCon(t); } catch (e) { err.textContent = e.message; } };
   const f = el('form', { hidden: true, style: 'display:grid;gap:10px', onsubmit: e => { e.preventDefault(); probar(new FormData(f).get('codigo')); } }, el('label.c', {}, 'Código', el('textarea', { name: 'codigo', required: true, rows: 4, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' })), el('button.btn.p', {}, 'Vincular'));
-  portada(txt ? el('p', {}, el('b', {}, txt)) : null, el('p', {}, 'En la PC de la sub coordinación, abrir Ajustes, Celulares, y tocar "Vincular un celular". Se hace una sola vez.'), el('button.btn.p', { type: 'button', onclick: intentar(() => escanear(probar)) }, 'Escanear el código'), el('button.btn', { type: 'button', onclick: () => { f.hidden = false; f.querySelector('textarea').focus(); } }, 'Pegar el código'), f, err);
+  portada(txt ? el('p', {}, el('b', {}, txt)) : null, el('p', {}, 'Hay que conectar la casilla una sola vez. Después este celular lee por su cuenta, sin la PC.'), el('button.btn.p', { type: 'button', onclick: intentar(conectarAca) }, guardado.leer('clavenueva') ? 'Seguir con la conexión' : 'Conectar desde este celular'), el('p.sub', {}, 'O usar el código de una PC ya conectada: Ajustes, Celulares, "Vincular un celular".'), el('button.btn', { type: 'button', onclick: intentar(() => escanear(probar)) }, 'Escanear el código'), el('button.btn', { type: 'button', onclick: () => { f.hidden = false; f.querySelector('textarea').focus(); } }, 'Pegar el código'), f, err);
+}
+// ---------------------------------------------------------------- conectar la casilla sin la PC: el celular genera su clave y guía la instalación del lector
+const enlace = (t, u) => el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, t), negrita = t => el('b', {}, t);
+const copiaL = (t, txt) => el('button.btn', { type: 'button', style: 'display:block;margin:8px 0 4px', onclick: intentar(async () => { await navigator.clipboard.writeText(txt).catch(() => { throw new Error('No se pudo copiar.'); }); avisar('Copiado. Pegarlo en Google.'); }) }, t);
+async function codigoLector(k) {
+  const [gs, man] = await Promise.all(['lector_google.gs', 'lector_google.json'].map(async f => { const r = await fetch('/' + f); if (!r.ok) throw new Error('No se pudo preparar el código.'); return r.text(); }));
+  return { codigo: gs.replace('__HUELLA__', hex(await crypto.subtle.digest('SHA-256', enc.encode(k)))), manifiesto: man };
+}
+function direccionLector(t) {
+  t = String(t || '').trim(); if (EN_PRUEBA && /^http:\/\/127\.0\.0\.1:\d+\/exec$/.test(t)) return t;
+  const m = /https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+\/|macros\/(?:u\/\d+\/)?)s\/[\w-]{20,}\/exec/.exec(t); if (m) return m[0];
+  if (/script\.google\.com.*\/dev/.test(t)) throw new Error('Esa es la dirección de prueba. Copiar la que termina en /exec.');
+  if (/script\.google\.com/.test(t)) throw new Error('Esa es la dirección del editor. Copiar la URL de la aplicación web, que termina en /exec.');
+  throw new Error('Pegar la URL de la aplicación web. Empieza con https://script.google.com y termina en /exec.');
+}
+async function probarLector(u, k) {
+  const pedirle = async (t, d) => {
+    let r; try { const x = await fetch(u, { method: 'POST', body: JSON.stringify({ k, t, ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, cache: 'no-store', credentials: 'omit' }); r = await x.text(); }
+    catch { throw new Error(navigator.onLine === false ? 'Sin conexión a internet.' : 'No se pudo entrar al lector. Revisar que en "Quién tiene acceso" diga Cualquier persona, y que haya internet.'); }
+    let j; try { j = JSON.parse(r); } catch { throw new Error(/accounts\.google|ServiceLogin/.test(r) ? 'Google pide iniciar sesión. En "Quién tiene acceso" elegir Cualquier persona.' : 'El lector respondió algo inesperado. Revisar que el código esté completo y crear una versión nueva de la implementación.'); }
+    if (j.error === 'clave') throw new Error('El lector tiene otro código. Copiar de nuevo el código de esta pantalla, guardarlo y crear una versión nueva de la implementación.');
+    if (j.error) { const m = String(j.detalle || ''); throw new Error(/not defined|not enabled|has not been used/i.test(m) ? 'Falta pegar el archivo appsscript.json, o no se creó una versión nueva después de pegarlo.' : /permission|authoriz|scope/i.test(m) ? 'Falta autorizar el lector con la cuenta de la casilla.' : 'Gmail respondió con un error: ' + m.slice(0, 120)); }
+    return j;
+  };
+  const q = await pedirle('quien'); if (!q.casilla) throw new Error('El lector no informó la casilla.'); await pedirle('listar', { desde: seg(Date.now() - 864e5) }); return q;
+}
+const consejoCel = () => el('p.sub', {}, 'La página de Google está pensada para computadora. En Chrome, el menú de los tres puntos tiene "Sitio de escritorio": con eso aparecen todos los botones. Se puede ir y volver de la app sin perder nada.');
+async function conectarAca() {
+  let k = guardado.leer('clavenueva'); if (!k || !/^[\w-]{40,60}$/.test(k)) { k = aB64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); guardado.poner('clavenueva', k); if (guardado.leer('clavenueva') !== k) throw new Error('No se pudo guardar la clave en este teléfono.'); }
+  const { codigo, manifiesto } = await codigoLector(k), err = el('div.err', { role: 'alert' }), bot = el('button.btn.p', {}, 'Probar y conectar');
+  const f = el('form', { style: 'display:grid;gap:12px;box-shadow:none;padding:0;width:auto;background:none', onsubmit: async e => {
+    e.preventDefault(); err.textContent = ''; bot.disabled = true; bot.textContent = 'Probando...';
+    try {
+      const d = new FormData(f), u = direccionLector(d.get('url')), q = await probarLector(u, k), n = String(d.get('nombre') || '').trim().slice(0, 60) || 'Celular';
+      if (!confirmada.has(q.casilla)) { confirmada.add(q.casilla); err.replaceChildren(el('span', {}, `La casilla conectada es ${q.casilla}. Si es la de la sub coordinación, tocar otra vez para empezar a leer.`)); return; }
+      await vincularCon('PU2.' + aB64(enc.encode(JSON.stringify({ u, k, n, c: q.casilla }))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')); guardado.poner('clavenueva', null);
+    } catch (x) { err.textContent = x.message; } finally { bot.disabled = false; bot.textContent = 'Probar y conectar'; }
+  } }, el('label.c', {}, 'URL de la aplicación web', el('input', { name: 'url', required: true, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'https://script.google.com/.../exec' })), el('label.c', {}, '¿De quién es este celular?', el('input', { name: 'nombre', required: true, maxlength: 60, placeholder: 'Jefe de turno' })), err, bot), confirmada = new Set();
+  portada(el('b', {}, 'Conectar desde este celular'), consejoCel(), el('ol.pasos-n', { style: 'gap:12px' },
+    el('li', {}, 'Abrir ', enlace('script.google.com/create', 'https://script.google.com/create'), '. Arriba a la derecha tiene que figurar la cuenta de la casilla de la sub coordinación, no la personal.'),
+    el('li', {}, 'En ', negrita('Código.gs'), ', borrar todo y pegar esto.', copiaL('Copiar código', codigo)),
+    el('li', {}, 'En la rueda, ', negrita('Configuración del proyecto'), ', tildar ', negrita('Mostrar el archivo de manifiesto "appsscript.json"'), '.'),
+    el('li', {}, 'Volver al ', negrita('Editor'), ', abrir ', negrita('appsscript.json'), ', borrar todo y pegar esto.', copiaL('Copiar appsscript.json', manifiesto)),
+    el('li', {}, 'Tocar el ícono de ', negrita('guardar'), ' (el disquete).'),
+    el('li', {}, negrita('Implementar, Nueva implementación'), '. En la rueda elegir ', negrita('Aplicación web'), '. Ejecutar como: ', negrita('Yo'), '. Quién tiene acceso: ', negrita('Cualquier persona'), '. Tocar Implementar.'),
+    el('li', {}, negrita('Autorizar acceso'), ' con la misma cuenta. Google avisa que no verificó la app, porque es propia: ', negrita('Configuración avanzada, Ir a (no seguro)'), ' y Permitir. El único permiso que pide es ver los mails.'),
+    el('li', {}, 'Copiar la ', negrita('URL'), ' que termina en /exec y pegarla acá abajo.')), f,
+    el('p.sub', {}, '"Cualquier persona" permite que la app llegue al lector sin iniciar sesión. Sin la clave que queda guardada en este celular, el lector no entrega nada.'), el('button.btn', { type: 'button', onclick: () => bienvenida('') }, 'Volver'));
+  $('#app .acc').classList.add('pasos'); scrollTo(0, 0);
+}
+async function actualizarLector() {
+  const { codigo } = await codigoLector(VIN.k);
+  ventana('Actualizar el lector', 'Se hace con la cuenta de Gmail de la casilla', [consejoCel(), el('ol.pasos-n', { style: 'gap:12px;margin-top:12px' }, el('li', {}, 'Abrir ', enlace('script.google.com', 'https://script.google.com/home'), ' y entrar al proyecto del lector.'), el('li', {}, 'En ', negrita('Código.gs'), ', borrar todo, pegar esto y guardar.', copiaL('Copiar código nuevo', codigo)), el('li', {}, negrita('Implementar, Administrar implementaciones'), ', el lápiz, y en Versión elegir ', negrita('Nueva versión'), '. Tocar Implementar.'), el('li', {}, 'La URL no cambia. Volver acá y tocar Comprobar.')),
+    el('button.btn.p', { onclick: intentar(async () => { const q = await probarLector(VIN.u, VIN.k); if ((q.version || 1) < VERSION_LECTOR) throw new Error('Todavía responde el código viejo. Falta crear la versión nueva de la implementación.'); $('dialog').close(); avisar('Lector actualizado.'); BD.poner('meta', 'version', q.version); await sincronizar(); if (S.vista === 'ajustes') verAjustes(); }) }, 'Comprobar')]);
 }
 let CAM = null;
 const cortarCamara = () => { if (CAM) { CAM.getTracks().forEach(t => t.stop()); CAM = null; } };
@@ -263,7 +317,7 @@ window.__volver = () => { const d = $('dialog'); if (d) { d.close(); return true
 verAjustes = () => {
   const sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h), dos = (t, t2, f) => { const b = el('button.btn.peligro', { onclick: intentar(async () => { if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = t2; return; } await f(); }) }, t); return b; };
   const u = BD.mem.meta.get('ultima'), cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length;
-  $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la sub coordinación', el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. ${N && N.minutos ? `Se lee cada ${N.minutos()} minutos, aunque la app esté minimizada.` : 'Se actualiza cada vez que se abre la app.'}` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'))),
+  $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la sub coordinación', el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. ${N && N.minutos ? `Se lee cada ${N.minutos()} minutos, aunque la app esté minimizada.` : 'Se actualiza cada vez que se abre la app.'}` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'), S.est.lector_viejo ? el('button.btn', { onclick: intentar(actualizarLector) }, 'Actualizar el lector') : null)),
     NP && N.minutos ? sec('En segundo plano', el('p', {}, 'La app queda en memoria y sigue leyendo la casilla. En la barra de notificaciones se ve qué está haciendo.'),
       el('label.c', {}, 'Leer cada', el('select', { onchange: e => { N.ponerMinutos(+e.target.value); avisar('Guardado.'); setTimeout(verAjustes, 300); } }, opciones([['5', '5 minutos'], ['15', '15 minutos'], ['30', '30 minutos'], ['60', '1 hora'], ['120', '2 horas']], String(N.minutos())))),
       N.notificaciones() ? null : el('div.ojo', { style: 'margin-top:14px' }, el('p', { style: 'margin:0 0 10px' }, 'Las notificaciones están apagadas: no se ve el estado de la lectura.'), el('button.btn', { onclick: () => NP.ajustesNotificaciones() }, 'Activarlas')),

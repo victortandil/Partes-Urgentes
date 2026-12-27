@@ -12,3 +12,4 @@
 .vinc p{margin:0}
 .cab .act{padding:0 12px}.cab .act.gira .ico{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.cab .act.gira .ico{animation:none;opacity:.5}}
 @media (max-width:760px){.cab .aj span{display:none}}
+.acc.pasos{place-items:start center;align-content:start}.acc.pasos header{display:none}.vinc .pasos-n{font-size:15px;line-height:1.4}

@@ -29,6 +29,10 @@ No guarda los Excel originales. Descarta antes de guardar los datos de familia, 
 
 Quien conectó la casilla con una versión anterior a la 1.3.0 tiene que pegar una vez el código nuevo del lector: Ajustes, Casilla de Gmail, Actualizar el lector.
 
+## Celular sin PC
+
+En la primera pantalla, "Conectar desde este celular" genera una clave propia y guía la instalación del lector en la cuenta de Google. No hace falta la PC. Si hay una PC ya conectada, es más rápido escanear su código.
+
 ## Celular en segundo plano
 
 La app queda en memoria y lee la casilla cada 15 minutos (de 5 a 120, en Ajustes). La notificación fija muestra si está leyendo, en espera o sin conexión, con los botones Leer ahora y Salir. Atrás en el inicio minimiza; Salir la cierra y deja de leer hasta que se abra de nuevo. Sigue después de reiniciar el teléfono o cerrarla desde recientes. En teléfonos con ahorro de batería agresivo hay que dejarla sin restricciones: Ajustes, En segundo plano, Permitir.
