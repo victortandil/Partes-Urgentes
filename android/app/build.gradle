@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 def v = new Properties(); rootProject.file('../version.properties').withInputStream { v.load(it) }
 def web = layout.buildDirectory.dir('web')
 // la pantalla es la misma de la PC (pc/static) más lo propio del celular (android/www)
-tasks.register('armarWeb', Sync) { into web; from(rootProject.file('www')) { into 'www' }; from(rootProject.file('../pc/static')) { into 'www/static'; exclude 'index.html', 'arranque.js', 'celulares.js', 'manifest.json', 'vendor/qrcode.js' }; from(rootProject.file('../pc')) { into 'www'; include 'lector_google.gs', 'lector_google.json' } }
+tasks.register('armarWeb', Sync) { into web; from(rootProject.file('www')) { into 'www' }; from(rootProject.file('../pc/static')) { into 'www/static'; exclude 'index.html', 'arranque.js', 'celulares.js', 'manifest.json' }; from(rootProject.file('../pc')) { into 'www'; include 'lector_google.gs', 'lector_google.json' } }
 android {
     namespace 'com.victortandil.partesurgentes'
     compileSdk 35

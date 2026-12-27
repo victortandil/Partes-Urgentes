@@ -96,6 +96,7 @@ function apariencia() {
 }
 
 // agregados propios de cada versión (PC, celular): se ejecutan al armar la pantalla y al refrescar
+let abrirOriginal = null; // en el celular el original se baja de la casilla
 const AL_ARMAR = [], AL_AJUSTAR = [], EXTRA_MAS = [];
 // lee la casilla y avisa qué llegó; el celular lo reemplaza por su propia lectura
 let actualizarPartes = async () => { avisar('Buscando partes nuevos...'); const r = await api('correo/leer', 'POST', {}); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla || r.cumplimiento || r.radiograma ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.cumplimiento, 'cumplimientos'], [r.radiograma, 'radiogramas'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
@@ -421,29 +422,30 @@ function ventana(titulo, sub, cuerpo, pie) {
   let d = $('dialog');
   if (!d) { d = el('dialog', { onclose: () => d.remove() }); document.body.append(d); }
   d.replaceChildren(el('div.dc', {}, el('div.dt', {}, el('div', {}, el('h2', {}, titulo), sub ? el('div.sub', {}, sub) : null), el('button.btn', { onclick: () => d.close() }, 'Cerrar')), el('div.db', {}, cuerpo), pie ? el('div.dp', {}, pie) : null));
-  if (!d.open) d.showModal();
+  if (!d.open) d.showModal(); d.querySelector('.db').scrollTop = 0;
   return d;
 }
 async function ficha(id) {
-  let h; try { h = await api('hechos/' + id); } catch (e) { return avisar(e.message); }
+  let h; try { h = await api('hechos/' + id); } catch (e) { return avisar(e.message); } pila('h', id); await precargar(); const T = t => conVinculos(t, h.cpr, h.personas);
   const dato = l => el('dl', {}, l.filter(x => x[1]).map(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]));
   const tiene = h.lat !== null, coord = tiene ? `${h.lat}, ${h.lon}` : '';
   const guardar = d => intentar(async () => { await api('hechos/' + id, 'PUT', d); await refrescar(true); ficha(id); });
   const ubicar = () => { $('dialog').close(); S.vista = 'mapa'; if (tiene) CENTRO = [[h.lat, h.lon], 13]; ir('mapa'); S.ubicar = { id, txt: [h.lugar, h.partido].filter(Boolean).join(', ') || pu(h) }; verMapa(); };
   ventana(h.tipo, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`, [
     h.avisos.length && gestiona() ? el('div.ojo', {}, el('b', {}, 'Para revisar'), el('ul', {}, h.avisos.map(a => el('li', {}, a)))) : null,
-    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto], ['Calificación', h.calificacion !== h.extracto && h.calificacion], ['Modalidad', h.modalidad], ['Lugar', h.lugar && !tiene ? enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr) : h.lugar], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
+    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto && T(h.extracto)], ['Calificación', h.calificacion && h.calificacion !== h.extracto && T(h.calificacion)], ['Modalidad', h.modalidad], ['Lugar', h.lugar && enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr, h.lat, h.lon)], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
       ['Coordenadas', tiene && el('span', {}, coord, ' ', el('a', { href: `https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lon}`, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, 'Abrir en Google Maps'))], ['Jurisdicción', h.jurisdiccion]]),
-    h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, p.nombre || 'Sin nombre'), ' ', el('span.et', {}, p.rol), +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, [p.dni && 'DNI ' + p.dni, p.edad && p.edad + ' años', p.telefono && 'Tel. ' + p.telefono, p.nacionalidad, p.ocupacion].filter(Boolean).join(', ')), el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
-    h.sustraidos ? [el('h3', {}, 'Elementos sustraídos'), el('div.rel', {}, h.sustraidos)] : null,
-    h.secuestrados ? [el('h3', {}, 'Elementos secuestrados'), el('div.rel', {}, h.secuestrados)] : null,
-    h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, conLugares(h.sintesis, h.cpr))] : null,
-    [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal], ['Confeccionó', h.confeccion], ['Firma', h.firma]]),
-    h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${a.hash}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null
-  ], gestiona() ? [
+    h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, vin('d', personaK(p), p.nombre || 'Sin nombre')), ' ', el('span.et', {}, p.rol), +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, unirV([p.dni && el('span', {}, 'DNI ', vin('d', personaK(p), p.dni)), p.edad && p.edad + ' años', p.telefono && el('span', {}, 'Tel. ', el('a.vin', { href: 'tel:' + p.telefono.replace(/[^\d+]/g, '') }, p.telefono)), p.nacionalidad, p.ocupacion].filter(Boolean))), el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
+    h.sustraidos ? [el('h3', {}, 'Elementos sustraídos'), el('div.rel', {}, T(h.sustraidos))] : null,
+    h.secuestrados ? [el('h3', {}, 'Elementos secuestrados'), el('div.rel', {}, T(h.secuestrados))] : null,
+    h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, T(h.sintesis))] : null,
+    [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp && (ippK(h.ipp) ? vin('i', ippK(h.ipp), h.ipp) : h.ipp)], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal && T(h.personal)], ['Confeccionó', h.confeccion && T(h.confeccion)], ['Firma', h.firma && T(h.firma)]]),
+    h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${a.hash}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null,
+    (v => v.length ? el('div.vtodo', {}, el('h2', {}, 'Información vinculada'), v) : null)(vinculadoCon(h, h.personas))
+  ], !gestiona() ? [volverInf()] : [volverInf(),
     h.estado === 'revisar' ? el('button.btn.p', { onclick: guardar({ confirmar: true }) }, 'Dar por revisado') : null,
     el('button.btn', { onclick: () => editar(h) }, 'Corregir'), el('button.btn', { onclick: ubicar }, tiene ? 'Mover en el mapa' : 'Ubicar en el mapa'),
-    jefe() ? el('button.btn.peligro', { onclick: intentar(async e => { const b = e.currentTarget; if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = 'Tocar otra vez: se borra para siempre'; return; } await api('hechos/' + id, 'DELETE'); $('dialog').close(); avisar('Hecho borrado.'); await refrescar(true); }) }, 'Borrar') : null] : null);
+    jefe() ? el('button.btn.peligro', { onclick: intentar(async e => { const b = e.currentTarget; if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = 'Tocar otra vez: se borra para siempre'; return; } await api('hechos/' + id, 'DELETE'); $('dialog').close(); avisar('Hecho borrado.'); await refrescar(true); }) }, 'Borrar') : null]);
 }
 function editar(h) {
   const n = !h; h = h || { personas: [], fecha: iso(new Date()), zona: 'Rural' };

@@ -626,16 +626,13 @@ def hechos():
     filtro, p = alcance()
     filas = bd().execute(
         "SELECT h.id,h.cpr,h.nro,h.anio,h.tipo,h.extracto,h.fecha,h.hora,h.lugar,h.localidad,h.partido,h.cuartel,h.zona,"
-        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,h.personal,h.confeccion,h.firma,h.sintesis,"
+        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,h.personal,h.confeccion,h.firma,h.sintesis,h.calificacion,h.fiscalia,h.juzgado,"
         "(SELECT COUNT(*) FROM personas p WHERE p.hecho_id=h.id AND p.rol='Imputado') imputados,"
         "(SELECT GROUP_CONCAT(p.nombre||' '||COALESCE(p.dni,''),' ') FROM personas p WHERE p.hecho_id=h.id) gente "
         f"FROM hechos h WHERE 1=1{filtro} ORDER BY h.fecha IS NULL DESC, h.fecha DESC, h.hora DESC, h.id DESC", p).fetchall()
     r = [dict(f) for f in filas]
     for f in r:
         f["avisos"] = json.loads(f["avisos"])
-        # quiénes y qué móviles intervinieron, para los informes cruzados
-        s = f.pop("sintesis") or ""
-        f["actuantes"] = " ".join(filter(None, [f.pop("personal"), f.pop("confeccion"), f.pop("firma"), *re.findall(r"(?<![\d.])\d{2,3}\.?\d{3}(?![\d.])", s)]))
     return jsonify(r)
 
 

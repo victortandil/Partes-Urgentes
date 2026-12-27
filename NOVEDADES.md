@@ -1,3 +1,5 @@
-- Los hechos (delitos) y las infracciones van separados en el inicio, la lista, el mapa y las estadísticas
-- Nuevas categorías de infracción: guías y marcas, cereales, código rural y faltas agrarias
-- Siniestros, paraderos y hallazgos figuran aparte, como otras intervenciones
+- Corregido: al abrir algunos partes aparecía "Página web no disponible"
+- El parte original se abre desde el celular, sin entrar a Gmail
+- Se puede tocar cualquier nombre, DNI, patente, IPP, legajo, móvil o lugar para ver todo lo vinculado
+- Compartir la app: QR para instalarla, QR de vinculación y copia cifrada de los datos para otro celular
+- Los hechos (delitos) y las infracciones van separados, con categorías nuevas

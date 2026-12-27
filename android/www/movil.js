@@ -52,7 +52,7 @@ function armar() {
     if (x.libro || x.radio) { const b = { cpr: x.cprMail || x.cprDoc || null, recibido: x.hora || x.fecha, nombre: x.archivo, asunto: x.asunto || '', de: x.cprMail && x.de || '' }; if (x.recibido > viejo) x.libro ? RECURSOS.libros.push({ ...b, hojas: x.libro }) : RECURSOS.radios.push({ ...b, texto: x.radio }); continue; }
     if (x.plan) { PLANILLAS.push({ ...x.plan, recibido: x.hora || x.fecha, nombre: x.archivo }); continue; }
     if (!x.r.es_parte) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: 'El documento no parece un parte urgente' }); continue; }
-    const d = x.r.datos, ps = x.r.personas, av = [...x.r.avisos], a = { hash: k, nombre: x.archivo, recibido: x.fecha, url: x.url };
+    const d = x.r.datos, ps = x.r.personas, av = [...x.r.avisos], a = { hash: k, nombre: x.archivo, recibido: x.fecha, bajar: !(BD.mem.mails.get(x.mid) || {}).manual };
     const clave = d.cpr && d.nro && d.anio ? `${d.cpr}|${d.nro}|${d.anio}` : null, ig = clave && por.get(clave) || [], v = ig.find(h => mismoHecho(h, d, ps));
     if (v) {
       v.archivos.unshift(a); if (CAMPOS.every(c => (d[c] || null) === (v[c] || null))) continue;
@@ -61,14 +61,14 @@ function armar() {
       v.avisos = [...new Set([...av.filter(t => !(v.lat !== null && t.startsWith('Sin coordenadas'))), 'Llegó otra versión de este parte y se actualizaron los datos: verificar'])]; continue;
     }
     if (ig.length) av.push(`El CPR ya usó el número ${d.nro} para otro hecho (${ig[0].tipo}, ${(ig[0].fecha || '').split('-').reverse().join('/')})`);
-    const h = { ...d, id: numero(x.mid) * 8 + x.i, clave: k, personas: ps.map(p => ({ ...p })), avisos: av, archivos: x.url ? [a] : [] };
+    const h = { ...d, id: numero(x.mid) * 8 + x.i, clave: k, personas: ps.map(p => ({ ...p })), avisos: av, archivos: [a] };
     l.push(h); if (clave) por.set(clave, [...ig, h]);
   }
   for (const [k, e] of BD.mem.edits) { // correcciones hechas en este dispositivo
     if (e.nulo || e.resuelto || /^F\|/.test(k)) continue;
     let h = l.find(x => x.clave === k); if (!h && e.nuevo) { h = { id: e.id, clave: k, personas: [], avisos: [], archivos: [], ...Object.fromEntries(CAMPOS.map(c => [c, c === 'lat' || c === 'lon' ? null : ''])) }; l.push(h); }
     if (!h) continue; if (e.borrado) { l.splice(l.indexOf(h), 1); continue; }
-    const n = h.archivos.length; Object.assign(h, e.datos); if (e.personas) h.personas = e.personas;
+    const n = Math.max(0, h.archivos.length - 1); Object.assign(h, e.datos); if (e.personas) h.personas = e.personas;
     if (e.visto !== undefined) h.avisos = n > e.visto ? h.avisos.filter(t => t.startsWith('Llegó')) : []; else if (h.lat !== null) h.avisos = h.avisos.filter(t => !t.includes('oordenadas'));
   }
   HECHOS = l; for (const h of l) h.estado = h.avisos.length ? 'revisar' : 'ok';
@@ -144,7 +144,7 @@ const faltan = () => [...BD.mem.mails].filter(([, m]) => !m.listo).sort((a, b) =
 async function vaciarCola() {
   const cola = faltan(), libre = new Map(cola); let t = Date.now(), n = 0;
   const obrero = async () => {
-    for (let g; (g = [...libre.keys()].slice(0, 6)).length;) {
+    for (let g; (g = [...libre.keys()].filter(i => !BD.mem.mails.get(i).listo || libre.delete(i) && 0).slice(0, 6)).length;) {
       const m = new Map(g.map(i => [i, libre.get(i)])); g.forEach(i => libre.delete(i));
       const r = (await pedir('bajar', { ids: g, ...xls() })).mails; if (!r.length) throw new Corte('El lector no entregó los adjuntos. Se vuelve a intentar en la próxima lectura.');
       for (const x of r) { await anotar(x.id, m.get(x.id), x.adj); m.delete(x.id); n++; } m.forEach((v, k) => libre.set(k, v)); barra();
@@ -187,6 +187,7 @@ function contarEstado() {
 window.__leer = () => { if (VIN) { dicho = ''; sincronizar(); } else if (N && N.servicio) N.servicio(false); };
 function barra() {
   contarEstado(); if (!$('#marco')) return; const f = faltan().length, u = BD.mem.meta.get('ultima'), nm = mesesLeer().filter(d => !BD.mem.meta.has(claveMes(d))).length;
+  franja('fcopia', u || nm < 12 ? '' : '¿Le pasaron una copia de los datos?', el('button.btn', { onclick: () => elegirCopia() }, 'Abrir copia'));
   if (SIN.estado === 'leyendo') return franja('fred', SIN.pausa ? `Google pide ir más despacio: sigue sola en un minuto. ${HECHOS.length} hechos cargados.` : u && !nm && !f ? 'Buscando partes nuevos...' : `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}: ${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}.${nm ? ` Faltan ${nm} ${nm === 1 ? 'mes' : 'meses'}. Puede llevar más de una hora; se puede minimizar.` : ''}`);
   if (SIN.estado === 'sinred') return franja('fred', u ? `Sin conexión. Partes al ${horaDe(u)}.` : 'Sin conexión.', el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar'));
   franja('fred', SIN.estado === 'error' ? SIN.error : '', SIN.estado === 'error' ? el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar') : null);
@@ -210,7 +211,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
     const h = HECHOS.find(x => x.id === Number(id)) || falla('No se encontró.');
     if (metodo === 'GET') return JSON.parse(JSON.stringify(h));
     const e = BD.mem.edits.get(h.clave) || { datos: {} };
-    if (metodo === 'DELETE') { if (e.nuevo) BD.poner('edits', h.clave, { nulo: true }); else BD.poner('edits', h.clave, { ...e, borrado: true }); } else { const o = limpiarEntrada(d), n = { ...e, datos: { ...e.datos, ...Object.fromEntries(Object.entries(o).filter(([k, v]) => (v || null) !== (h[k] || null) || k in e.datos)) } }; if (d.personas) n.personas = d.personas; if (d.confirmar) n.visto = h.archivos.length; BD.poner('edits', h.clave, n); }
+    if (metodo === 'DELETE') { if (e.nuevo) BD.poner('edits', h.clave, { nulo: true }); else BD.poner('edits', h.clave, { ...e, borrado: true }); } else { const o = limpiarEntrada(d), n = { ...e, datos: { ...e.datos, ...Object.fromEntries(Object.entries(o).filter(([k, v]) => (v || null) !== (h[k] || null) || k in e.datos)) } }; if (d.personas) n.personas = d.personas; if (d.confirmar) n.visto = Math.max(0, h.archivos.length - 1); BD.poner('edits', h.clave, n); }
     armar(); marca++; return {};
   }
   if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
@@ -317,13 +318,51 @@ async function vincularCon(t) {
   let j; try { if (!t.startsWith('PU2.')) throw 0; j = JSON.parse(dec.decode(deB64(t.slice(4).replace(/-/g, '+').replace(/_/g, '/')))); } catch { throw new Error('Ese código no es de SIPRE Gestión o está incompleto.'); }
   if (!(EN_PRUEBA || /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+\/|macros\/(u\/\d+\/)?)s\/[\w-]{20,}\/exec$/.test(j.u)) || !/^[\w-]{40,60}$/.test(j.k)) throw new Error('El código no es válido.');
   const cas = String(j.c || ''); if (BD.mem.meta.has('casilla') && BD.mem.meta.get('casilla') !== cas) await BD.vaciar('docs', 'mails', 'edits', 'meta'); BD.poner('meta', 'casilla', cas);
-  VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); if (N && N.servicio) N.servicio(true); sincronizar();
+  VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); if (N && N.servicio) N.servicio(true); sincronizar(); copiaRecibida();
 }
 function salir() { if (N && N.servicio) N.servicio(false); VIN = null; guardado.poner('vinculo', null); S.u = null; S.hechos = []; HECHOS = []; PENDIENTES = []; PLANILLAS = []; RECURSOS = { libros: [], radios: [] }; PLAN = null; REC = null; if (MAPA) { MAPA.remove(); MAPA = null; } if ($('dialog')) $('dialog').remove(); }
 // se cambió la clave desde la PC: no se muestra nada hasta volver a vincular; las correcciones quedan guardadas, cifradas
 async function bloquear() { salir(); await BD.cola; bienvenida('Este celular fue desvinculado desde la PC.'); }
 
+// ---------------------------------------------------------------- compartir: QR desde el celular y copia de los datos
+codigoVincular = async nombre => 'PU2.' + aB64(enc.encode(JSON.stringify({ u: VIN.u, k: VIN.k, n: nombre, c: VIN.c }))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+if (NP && NP.compartirTexto) mandarTexto = t => NP.compartirTexto(t);
+// la copia va cifrada con una clave que sale de la del lector: la abre solo un celular vinculado a la misma casilla
+const MARCA_COPIA = 'SIPRE1', claveCopia = async sal => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: sal, info: enc.encode('copia de datos') }, await crypto.subtle.importKey('raw', enc.encode(VIN.k), 'HKDF', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+const pasar = async (b, t) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(t)).arrayBuffer());
+async function armarCopia(cor) {
+  const m = BD.mem, j = { c: VIN.c, de: VIN.n, cuando: Date.now(), docs: [...m.docs], mails: [...m.mails], edits: cor ? [...m.edits] : [], meta: [...m.meta].filter(([k]) => k !== 'casilla') };
+  const z = await pasar(enc.encode(JSON.stringify(j)), new CompressionStream('gzip')), sal = crypto.getRandomValues(new Uint8Array(16)), n = crypto.getRandomValues(new Uint8Array(12)), c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n, additionalData: enc.encode(MARCA_COPIA) }, await claveCopia(sal), z);
+  return new Blob([MARCA_COPIA, sal, n, c], { type: 'application/octet-stream' });
+}
+mandarCopia = volver => {
+  if (!HECHOS.length) return avisar('Todavía no hay partes leídos.'); const f = mesesLeer().filter(d => !BD.mem.meta.has(claveMes(d))).length, cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length, chk = el('input', { type: 'checkbox', checked: true });
+  const b = el('button.btn.p', { onclick: intentar(async () => { b.disabled = true; b.textContent = 'Preparando...'; try { await guardarArchivo(await armarCopia(chk.checked), `SIPRE-Gestion-copia-${iso(new Date())}.sipre`); } finally { b.disabled = false; b.textContent = 'Enviar copia'; } }) }, 'Enviar copia');
+  ventana('Copia de los datos', `${HECHOS.length} partes, planillas y radiogramas`, [f ? el('div.ojo', {}, `Este celular todavía no terminó de leer: ${f === 1 ? 'falta 1 mes' : `faltan ${f} meses`}. La copia lleva lo leído hasta ahora y el otro celular lee el resto.`) : null,
+    cor ? el('label.k', {}, chk, `Incluir las correcciones y contactos cargados acá (${cor})`) : null, el('p', {}, 'Se puede mandar por WhatsApp o mail. Va cifrada: la abre solo un celular ya vinculado a la misma casilla.'), el('p', {}, 'En el otro celular: primero vincular y después tocar el archivo, o ir a Ajustes, "Abrir una copia".')], [typeof volver === 'function' ? el('button.btn', { onclick: volver }, 'Volver') : null, b]);
+};
+async function abrirCopia(b) {
+  if (!VIN) throw new Error('Primero hay que vincular este celular y después abrir la copia.');
+  if (b.length < 40 || dec.decode(b.subarray(0, 6)) !== MARCA_COPIA) throw new Error('Ese archivo no es una copia de SIPRE Gestión.');
+  let j; try { j = JSON.parse(dec.decode(await pasar(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(22, 34), additionalData: enc.encode(MARCA_COPIA) }, await claveCopia(b.subarray(6, 22)), b.subarray(34)), new DecompressionStream('gzip')))); } catch { throw new Error('No se pudo abrir: la copia está incompleta, es de otra casilla o de antes de cambiar la clave.'); }
+  if ((j.c || '') !== (VIN.c || '')) throw new Error('La copia es de otra casilla.');
+  avisar('Cargando la copia...'); const m = BD.mem, antes = HECHOS.length, meta = new Map(j.meta), u = meta.get('ultima'), mes = u && claveMes(new Date(u)), listos = new Set(j.mails.filter(([, v]) => v.listo).map(([k]) => k));
+  // lo propio no se pisa. Primero los partes y al final las marcas de lo leído: si se corta, se vuelve a leer lo que falte
+  for (const [k, v] of j.docs) if (!m.docs.has(k)) BD.poner('docs', k, v);
+  for (const [k, v] of j.edits) if (!m.edits.has(k)) BD.poner('edits', k, v);
+  for (const [k, v] of j.mails) if (!m.mails.has(k) || listos.has(k) && !m.mails.get(k).listo) BD.poner('mails', k, v);
+  for (const [k, v] of meta) if (!m.meta.has(k) && !(k === mes && mes !== claveMes(new Date()))) BD.poner('meta', k, v); // el mes que quedó a medias se repasa
+  await BD.cola; if ($('dialog')) $('dialog').close(); mostrar(); barra(); const n = HECHOS.length - antes; avisar(n ? `Copia cargada: ${n} partes. Sigue con los nuevos.` : 'La copia no tenía partes que faltaran acá.', 8000); releer(); if (S.vista === 'ajustes') verAjustes(); sincronizar();
+}
+const elegirCopia = () => { const i = el('input', { type: 'file', onchange: intentar(async () => { if (i.files[0]) await abrirCopia(new Uint8Array(await i.files[0].arrayBuffer())); }) }); i.click(); };
+const copiaRecibida = intentar(async () => { if (!NP || !NP.entrada || !VIN) return; const b = NP.entrada(); if (b) await abrirCopia(deB64(b)); });
+
 // ---------------------------------------------------------------- propio del teléfono
+abrirOriginal = async a => {
+  const [mid, i] = a.hash.split('#'); avisar('Bajando el original...'); const m = (await pedir('bajar', { ids: [mid], ...xls() })).mails[0], l = m ? m.adj.filter(x => x.b64) : [], x = l.find(y => y.nombre === a.nombre) || l[+i]; if (!x) throw new Error('El original ya no está en la casilla.');
+  const e = (/\.(\w+)$/.exec(x.nombre) || [0, 'docx'])[1].toLowerCase(), t = { doc: 'application/msword', rtf: 'application/rtf', pdf: 'application/pdf' }[e] || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (NP && NP.abrir) { if (!NP.abrir(x.nombre, t, x.b64)) throw new Error('No se pudo abrir el archivo.'); } else await guardarArchivo(new Blob([deB64(x.b64)], { type: t }), x.nombre);
+};
 guardarArchivo = async (b, nombre) => { if (!N) { const a = el('a', { href: URL.createObjectURL(b), download: nombre }); a.click(); return; } if (!NP.compartir(nombre, b.type || 'application/octet-stream', aB64(new Uint8Array(await b.arrayBuffer())))) throw new Error('No se pudo guardar el archivo.'); };
 if (N) try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => NP.copiar(t) } }); } catch { /* usa el del sistema */ }
 const temaBase = aplicarTema; aplicarTema = () => { temaBase(); if (NP) { const c = getComputedStyle(document.documentElement); NP.barras(c.getPropertyValue('--sup').trim(), tema() === 'noche'); } };
@@ -339,6 +378,7 @@ verAjustes = () => {
       N.bateriaLibre() ? null : el('div.ojo', { style: 'margin-top:14px' }, el('p', { style: 'margin:0 0 10px' }, 'El ahorro de batería del teléfono puede cortar la lectura. Para evitarlo hay que dejar la app sin restricciones.'), el('button.btn', { onclick: () => NP.pedirBateria() }, 'Permitir')),
       el('div.linea', { style: 'margin-top:14px' }, el('button.btn', { onclick: () => NP.minimizar() }, 'Minimizar'), dos('Salir', 'Tocar otra vez: deja de leer', () => NP.salir()))) : null,
     sec('Este celular', el('p', {}, `Vinculado como ${VIN.n}.`), el('p.sub', {}, 'Los partes se guardan cifrados en este teléfono y se ven sin internet. Lo que se corrige acá queda solo en este celular.'), dos('Desvincular y borrar', cor ? `Tocar otra vez: se pierden ${cor} correcciones` : 'Tocar otra vez: se borran los datos de acá', async () => { salir(); if (corriendo) await corriendo; await BD.vaciar('docs', 'mails', 'edits', 'meta'); bienvenida('Celular desvinculado. Se borraron los datos.'); })),
+    sec('Otros celulares', el('p', {}, 'Instalar la app, vincularla con un QR y pasarle los datos ya leídos.'), el('div.linea', {}, el('button.btn.p', { onclick: compartirApp }, 'Compartir la app'), el('button.btn', { onclick: () => mandarCopia() }, 'Enviar copia de los datos'), el('button.btn', { onclick: elegirCopia }, 'Abrir una copia')), el('p.sub', { style: 'margin-top:10px' }, 'Todos los celulares usan la misma clave. Si se pierde uno, hay que cambiarla y volver a vincular a los demás.')),
     sec('Versión', el('p', {}, 'Versión ' + VERSION_APP), el('button.btn', { onclick: intentar(async () => { avisar(await buscarVersion() ? `Hay una versión nueva: ${NUEVA.v}.` : 'Es la última versión.'); }) }, 'Buscar actualización')), apariencia()));
 };
 let NUEVA = null, BAJA = '';
@@ -356,7 +396,7 @@ function avisoVersion() {
   franja('fversion', `Hay una versión nueva: ${NUEVA.v}.`, NUEVA.notas ? el('button.btn', { onclick: () => ventana('Novedades', 'Versión ' + NUEVA.v, el('div.rel', {}, NUEVA.notas.replace(/[*#]/g, ''))) }, 'Qué cambia') : null, el('button.btn.p', { id: 'bactualizar', onclick: () => { if (NP) { BAJA = 'Bajando la versión nueva...'; avisoVersion(); NP.instalar(NUEVA.url); } } }, 'Actualizar'));
 }
 AL_ARMAR.push(avisoVersion);
-window.__aviso = (t, a) => { if (t === 'pct') BAJA = `Bajando la versión nueva: ${a} %`; else if (t === 'inst') BAJA = 'Instalando...'; else { BAJA = ''; if (t === 'error') avisar(a, 9000); } if ($('#marco')) avisoVersion(); };
+window.__aviso = (t, a) => { if (t === 'nota') return avisar(a, 7000); if (t === 'copia') return VIN ? copiaRecibida() : avisar('Primero hay que vincular este celular; la copia se carga sola después.', 9000); if (t === 'pct') BAJA = `Bajando la versión nueva: ${a} %`; else if (t === 'inst') BAJA = 'Instalando...'; else { BAJA = ''; if (t === 'error') avisar(a, 9000); } if ($('#marco')) avisoVersion(); };
 
 // botón para buscar partes nuevos, siempre a mano en la cabecera
 const marcoBase = marco; marco = () => { marcoBase(); $('.cab .esp').after(el('button.act', { 'aria-label': 'Actualizar partes', onclick: async e => { const b = e.currentTarget; b.classList.add('gira'); await intentar(actualizarPartes)(e); b.classList.remove('gira'); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d: 'M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })))); };
@@ -369,5 +409,5 @@ const marcoBase = marco; marco = () => { marcoBase(); $('.cab .esp').after(el('b
   buscarVersion().catch(() => { });
   let v = null; try { v = JSON.parse(guardado.leer('vinculo')); } catch { /* sin vincular */ }
   if (!v || !v.n || !v.k || !/^[\w-]{40,60}$/.test(v.k)) { bienvenida(v ? 'La app cambió: ahora cada celular lee la casilla por su cuenta. Hay que vincularlo de nuevo.' : ''); return; }
-  VIN = v; if (NP && N.servicio) N.servicio(true); armar(); await arrancar(); releer(); sincronizar();
+  VIN = v; if (NP && N.servicio) N.servicio(true); armar(); await arrancar(); releer(); sincronizar(); copiaRecibida();
 })();

@@ -102,6 +102,26 @@ public class MainActivity extends Activity {
         borrar(new File(getCacheDir(), "salida"));
         candado = armarCandado();
         root.addView(candado, new FrameLayout.LayoutParams(-1, -1));
+        if (b == null) recibir(getIntent());
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); recibir(i); }
+
+    // ---------- copia de los datos que mandaron desde otro celular ----------
+    private File entrada() { return new File(getCacheDir(), "entrada.sipre"); }
+    @SuppressWarnings("deprecation") private void recibir(Intent i) {
+        if (i == null) return;
+        Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
+        if (u == null || !"content".equals(u.getScheme()) || (getPackageName() + ".archivos").equals(u.getAuthority())) return;
+        io.execute(() -> {
+            File f = new File(getCacheDir(), "entrada.tmp"); boolean bien = false;
+            try (InputStream in = getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(f)) {
+                byte[] b = new byte[1 << 16]; int k, n = 0;
+                while ((k = in.read(b)) > 0) { if (n == 0 && !new String(b, 0, Math.min(k, 6), StandardCharsets.US_ASCII).equals("SIPRE1")) throw new IOException("no es una copia"); n += k; if (n > 150_000_000) throw new IOException("muy grande"); o.write(b, 0, k); }
+                bien = n > 0;
+            } catch (Exception e) { Log.w(TAG, "copia: " + e.getMessage()); }
+            if (bien && f.renameTo(entrada())) js("copia", "");
+            else { f.delete(); runOnUiThread(() -> android.widget.Toast.makeText(this, "Ese archivo no es una copia de SIPRE Gestión", android.widget.Toast.LENGTH_LONG).show()); }
+        });
     }
 
     private static void borrar(File d) { File[] l = d.listFiles(); if (l != null) for (File f : l) f.delete(); }
@@ -217,7 +237,7 @@ public class MainActivity extends Activity {
         Cliente() { super(MainActivity.this); }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
-            if (HOST.equals(u.getHost())) return false;
+            if (HOST.equals(u.getHost())) return !"/index.html".equals(u.getPath()); // la app es una sola página: nunca se va a otra
             String s = u.getScheme();
             if (r.isForMainFrame() && ("https".equals(s) || "tel".equals(s) || "geo".equals(s) || "mailto".equals(s))) // tel abre el marcador, no llama; mailto abre el borrador, no envía
                 try { startActivity(new Intent("tel".equals(s) ? Intent.ACTION_DIAL : "mailto".equals(s) ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { js("error", "No hay una app para abrir ese enlace"); }
@@ -296,14 +316,27 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ajustesNotificaciones() { runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))); }
         @JavascriptInterface public void pedirCamara() { runOnUiThread(() -> { if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) camara(true); else requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMARA); }); }
         @JavascriptInterface public void copiar(String t) { runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("SIPRE Gestión", t))); }
-        @JavascriptInterface public boolean compartir(String nombre, String mime, String b64) {
+        /** La copia recibida, una sola vez. */
+        @JavascriptInterface public String entrada() {
+            File f = MainActivity.this.entrada(); if (!f.exists()) return null;
+            try (InputStream in = new java.io.FileInputStream(f)) { byte[] b = new byte[(int) f.length()]; new java.io.DataInputStream(in).readFully(b); return Base64.encodeToString(b, Base64.NO_WRAP); }
+            catch (Exception e) { Log.e(TAG, "entrada", e); return null; } finally { f.delete(); }
+        }
+        @JavascriptInterface public void compartirTexto(String t) { runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Enviar"))); }
+        @JavascriptInterface public boolean compartir(String nombre, String mime, String b64) { return sacar(nombre, mime, b64, false); }
+        /** Abre el archivo con la app que tenga el celular; si no hay ninguna, ofrece guardarlo o enviarlo. */
+        @JavascriptInterface public boolean abrir(String nombre, String mime, String b64) { return sacar(nombre, mime, b64, true); }
+        private boolean sacar(String nombre, String mime, String b64, boolean ver) {
             try {
                 File d = new File(getCacheDir(), "salida"); d.mkdirs(); borrar(d);
                 File f = new File(d, nombre.replaceAll("[^\\p{L}\\p{N}._-]", "_"));
                 try (OutputStream o = new FileOutputStream(f)) { o.write(Base64.decode(b64, Base64.DEFAULT)); }
                 Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".archivos", f);
                 Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(ClipData.newRawUri("", u));
-                runOnUiThread(() -> startActivity(Intent.createChooser(i, "Guardar o enviar"))); return true;
+                runOnUiThread(() -> {
+                    if (ver) try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); return; } catch (ActivityNotFoundException e) { js("nota", "No hay una app para ver este archivo. Se puede guardar o enviar."); }
+                    startActivity(Intent.createChooser(i, "Guardar o enviar"));
+                }); return true;
             } catch (Exception e) { Log.e(TAG, "compartir", e); return false; }
         }
         @JavascriptInterface public void despierto(boolean si) { runOnUiThread(() -> { if (web != null) web.setKeepScreenOn(si); }); }

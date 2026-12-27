@@ -35,6 +35,10 @@ Quien conectó la casilla con una versión anterior a la 1.3.0 tiene que pegar u
 
 En la primera pantalla, "Conectar desde este celular" genera una clave propia y guía la instalación del lector en la cuenta de Google. No hace falta la PC. Si hay una PC ya conectada, es más rápido escanear su código.
 
+## Pasar la app a otro celular
+
+En **Más, Compartir la app** (o en Ajustes): un QR para bajar la app, el QR de vinculación y, desde un celular, una copia de los datos ya leídos. La copia va cifrada con una clave que sale de la del lector: la abre solo un celular vinculado a la misma casilla. Después cada celular sigue leyendo por su cuenta desde ese punto.
+
 ## Celular en segundo plano
 
 La app queda en memoria y lee la casilla cada 15 minutos (de 5 a 120, en Ajustes). La notificación fija muestra si está leyendo, en espera o sin conexión, con los botones Leer ahora y Salir. Atrás en el inicio minimiza; Salir la cierra y deja de leer hasta que se abra de nuevo. Sigue después de reiniciar el teléfono o cerrarla desde recientes. En teléfonos con ahorro de batería agresivo hay que dejarla sin restricciones: Ajustes, En segundo plano, Permitir.

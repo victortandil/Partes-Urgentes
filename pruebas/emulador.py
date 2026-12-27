@@ -15,11 +15,13 @@ def hasta(f, s=40):
             if r := f(): return r
         except Exception: pass
         time.sleep(1)
+def propias():  # en el emulador también se ven las pantallas web de otras apps
+    p = sh(f"pidof {PKG}").split(); return [x for x in re.findall(r"@(webview_devtools_remote_(?:\d+))", sh("cat /proc/net/unix")) if x.rsplit("_", 1)[1] in p]
 class Web:
     def __init__(s):
         for i in range(60):
             if i in (20, 40): log('no responde, se vuelve a abrir', sh('cat /proc/net/unix | grep webview_devtools')); foto(f'sinrespuesta{i}'); sh(f'am force-stop {PKG}; am start -n {PKG}/.MainActivity'); pin()
-            m = re.findall(r"@(webview_devtools_remote_\d+)", sh("cat /proc/net/unix"))
+            m = propias()
             for q in reversed(m):
                 adb("forward", "tcp:9222", "localabstract:" + q)
                 try:
@@ -44,7 +46,7 @@ def app():
     try:
         k = casilla.clave_nueva(); hasta(lambda: gf("/codigo", casilla.codigo(k)["codigo"]) == {}); gf("/mails", json.dumps(P.casilla())); cod = "PU2." + base64.urlsafe_b64encode(json.dumps(dict(u="http://127.0.0.1:9400/exec", k=k, n="Jefe", c="casilla@ejemplo.test")).encode()).decode().rstrip("=")
         log(adb("install", "-r", APK, t=300)); sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); adb("reverse", "tcp:9400", "tcp:9400"); log(sh("dumpsys webviewupdate | grep -i 'current webview'").strip())
-        sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5); ok("no abre sin el PIN", not re.search("webview_devtools", sh("cat /proc/net/unix")))
+        sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5); ok("no abre sin el PIN", not propias())
         sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); w = Web(); time.sleep(3); foto("a2_vincular"); ok("pide vincular", "Escanear el código" in w.js("return document.body.innerText")); w.js("await conectarAca()"); time.sleep(1); foto("a2_conectar"); ok("arma el código del lector en el teléfono", w.js("return /const HUELLA = '[0-9a-f]{64}'/.test((await codigoLector(guardado.leer('clavenueva'))).codigo)")); w.js("bienvenida('')")
         n = lambda: w.js("return HECHOS.length"); w.js(f"vincularCon({json.dumps(cod)}).catch(e=>console.error(e.message))"); ok("se vincula y lee la casilla solo", hasta(lambda: n() == 40 and w.js("return SIN.estado") == "listo", 120), w.js("return [HECHOS.length,SIN.estado,SIN.error]")); time.sleep(3); foto("a3_inicio")
         ok("deja lugar a la barra de estado", w.js("return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st'))") > 10)
@@ -62,6 +64,11 @@ def app():
         nuevo(502); ok("lee minimizada", hasta(lambda: n() == 42, 150), n()); ok("la notificación avisa", hasta(lambda: "1 parte nuevo" in nota(), 20), nota()); sh("cmd statusbar expand-notifications"); time.sleep(3); foto("b3_notificacion"); sh("cmd statusbar collapse"); time.sleep(1)
         t = re.search(r"taskId=(\d+): " + re.escape(PKG), sh("am stack list")); log("tarea", t and t[1]); sh(f"am stack remove {t[1]}"); time.sleep(6); ok("cerrada desde recientes, sigue el servicio", serv() and not arriba()); w = Web(); nuevo(503); ok("lee sin pantalla", hasta(lambda: n() == 43, 150), n()); w = abrir(); ok("al abrir está todo", hasta(lambda: n() == 43, 40), n()); foto("b4_reabierta")
         w.js("setTimeout(()=>NP.salir(),200)"); ok("salir corta todo", hasta(lambda: not serv() and not nota() and not arriba(), 20), nota()); time.sleep(75); ok("no vuelve sola", not serv()); w = abrir(); ok("al abrir vuelve a leer", hasta(lambda: serv() and n() == 43, 60)); w.js("ir('ajustes')"); time.sleep(1); foto("b5_segundoplano")
+        w.js("compartirApp()"); time.sleep(2); foto("b6_compartir"); w.js("document.querySelector('dialog').close()"); h = w.js("await ficha(HECHOS.find(h=>h.nro===501).id);const b=document.querySelector('dialog h3 + p button');return b&&b.textContent"); ok("el original se ofrece como botón", h, h)
+        w.js("location.href='/api/hechos/1'"); time.sleep(2); ok("ningún enlace saca de la app", w.js("return location.pathname==='/index.html'&&!!document.querySelector('#marco')")); w.js("document.querySelector('dialog')?.close()")
+        # copia: se arma, se borra todo y se vuelve a abrir tocando el archivo
+        b = w.js("return aB64(new Uint8Array(await (await armarCopia(true)).arrayBuffer()))"); (OUT / "x.sipre").write_bytes(base64.b64decode(b)); adb("push", str(OUT / "x.sipre"), "/sdcard/Download/x.sipre"); (OUT / "x.sipre").unlink(); w.js("BD.mem.docs.clear();BD.mem.meta.delete('ultima');await BD.vaciar('docs');armar()"); ok("quedó vacío", n() == 0)
+        log(sh("am start --grant-read-uri-permission -a android.intent.action.VIEW -t application/octet-stream -d content://com.android.externalstorage.documents/document/primary%3ADownload%2Fx.sipre -n " + PKG + "/.MainActivity")); ok("abre la copia al tocar el archivo", hasta(lambda: n() == 43, 40), n())
         gf("/codigo", casilla.codigo(casilla.clave_nueva())["codigo"]); time.sleep(5); w.js("sincronizar()"); ok("con la clave cambiada deja de mostrar", hasta(lambda: w.js("return document.body.innerText.includes('desvinculado')&&!document.querySelector('#marco')"), 60)); time.sleep(3); foto("b2_baja")
         e = [l for l in adb("logcat", "-d", "-s", "Partes:*", "AndroidRuntime:E").decode(errors="replace").splitlines() if " ERROR " in l or f"Process: {PKG}" in l]; ok("sin errores", not e, e[:6])
     finally: G.kill()

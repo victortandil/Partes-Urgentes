@@ -36,22 +36,7 @@ AL_ARMAR.push(() => {
 });
 
 // ---------------------------------------------------------------- celulares
-function dibujarQR(txt) {
-  const q = qrcode(0, 'L'); q.addData(txt); q.make();
-  const n = q.getModuleCount(), k = 6, m = 4, c = el('canvas.qr', { width: (n + m * 2) * k, height: (n + m * 2) * k, role: 'img', 'aria-label': 'Código QR para vincular el celular' }), g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + m) * k, (y + m) * k, k, k);
-  return c;
-}
-function vincular() {
-  const f = el('form', { style: 'display:grid;gap:12px', onsubmit: intentar(async () => {
-    const nombre = new FormData(f).get('nombre'), { codigo } = await api('celular', 'POST', { nombre });
-    ventana('Vincular celular', nombre, [el('ol.pasos-n', {}, el('li', {}, 'Abrir la app SIPRE Gestión en el celular.'), el('li', {}, 'Tocar "Escanear el código".'), el('li', {}, 'Apuntar a este cuadro.')), dibujarQR(codigo),
-      el('p.ojo', {}, 'Este código da acceso a todos los partes de la casilla. No sacarle fotos ni mandarlo por WhatsApp o mail. Cerrar esta ventana al terminar.'),
-      el('details', {}, el('summary', {}, 'La cámara no lo lee'), el('p.sub', {}, 'Escribirlo o pegarlo en la app, en "Pegar el código".'), el('div.codigo', {}, codigo))]);
-  }) }, el('label.c', {}, '¿De quién es el celular?', el('input', { name: 'nombre', required: true, maxlength: 60, placeholder: 'Jefe de turno' })), el('div', {}, el('button.btn.p', {}, 'Mostrar el código')));
-  ventana('Vincular celular', null, f);
-}
+puedeVincular = () => !!(S.est && S.est.correo_listo);
 // ---------------------------------------------------------------- casilla, con el lector instalado en la cuenta de Google
 const lineaCopia = (t, txt) => el('button.btn', { type: 'button', onclick: intentar(async () => { await navigator.clipboard.writeText(txt).catch(() => { throw new Error('No se pudo copiar.'); }); avisar('Copiado. Pegarlo en Google.'); }) }, t);
 async function asistente(c, cambiar, nuevo) {
@@ -76,7 +61,7 @@ AL_AJUSTAR.push((sec, c) => {
   return [sec('Casilla de Gmail', google ? [el('p', {}, `Conectada: ${m.casilla}.`), S.est.lector_viejo ? el('div.ojo', {}, el('b', {}, 'El lector de Google es de una versión anterior'), el('p', { style: 'margin:6px 0 10px' }, 'Para leer solos los cumplimientos en Excel hay que pegar el código nuevo. Los celulares siguen vinculados.'), el('button.btn', { onclick: intentar(() => asistente(c, false, true)) }, 'Actualizar el lector')) : null, el('p.sub', {}, l ? l.ok ? `Última lectura: ${fch(l.cuando.slice(0, 10))} ${l.cuando.slice(11, 16)}. Se lee al abrir la app y cada ${m.minutos} minutos.` : el('span.err', {}, l.error) : 'Primera lectura en curso.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); verAjustes(); }) }, 'Actualizar partes'), el('button.btn', { onclick: intentar(() => asistente(c)) }, 'Cambiar la configuración'))] :
     [el('p', {}, 'La app lee los partes con un lector chico que se instala en la cuenta de Google de la casilla. No hace falta la contraseña de Gmail ni la contraseña de aplicación. Solo lee: no puede enviar, mover ni borrar mails.'), el('button.btn.p', { onclick: intentar(() => asistente(c)) }, 'Conectar la casilla')]),
     sec('Celulares', el('p', {}, 'Cada celular lee la casilla por su cuenta, al abrir la app o al tocar "Actualizar partes". No depende de esta PC.'), el('p.sub', {}, 'Lo que se corrige en un equipo queda solo en ese equipo.'),
-      google ? el('div.linea', {}, el('button.btn.p', { onclick: vincular }, 'Vincular un celular'), dosToques('Se perdió un celular', 'Tocar otra vez: se cambia la clave', () => asistente(c, true))) : el('p.sub', {}, 'Primero hay que conectar la casilla.'),
+      google ? el('div.linea', {}, el('button.btn.p', { onclick: () => vincular() }, 'Vincular un celular'), el('button.btn', { onclick: compartirApp }, 'Compartir la app'), dosToques('Se perdió un celular', 'Tocar otra vez: se cambia la clave', () => asistente(c, true))) : el('p.sub', {}, 'Primero hay que conectar la casilla.'),
       google ? el('p.sub', { style: 'margin-top:10px' }, 'Si se pierde un celular, se cambia la clave del lector. Ese equipo deja de recibir partes y, al abrir la app con internet, deja de mostrar los que tenía. Los demás se vuelven a vincular y conservan sus correcciones.') : null)];
 }, (sec, c) => {
   const a = S.est.actualizacion || {};
