@@ -1,3 +1,12 @@
+- Resumen del día en el menú Más, y en el celular como notificación a la hora que se elija en Ajustes
+- Control, Evolución de cada CPR: seis meses de demoras, datos faltantes y planillas, con mejora o empeora
+- Control, Hechos sin novedades: robos, hurtos y abigeatos sin IPP ni ampliación, con el pedido por mail listo
+- Control, Kilómetros y combustible: odómetros que retroceden o no cambian, y litros esperables
+- Control, Dónde y cuándo patrullar: zonas, días y horarios según los hechos del último año
+- Revisar, separado en lo que se resuelve acá, lo que tiene que corregir el CPR y lo que la app ya acomodó. Se puede dar por visto de una vez, y el número rojo cuenta solo lo que hay que resolver acá
+- Control, Pedidos a los CPR: qué se pidió, cuándo vence, quién contestó, reiteración con un toque e historial por CPR
+- Visita de control: lista para verificar en la dependencia, con fotos y acta en PDF
+- Celular: copia automática diaria, cifrada, en Google Drive o donde se elija. Con el código se recupera todo en otro equipo
 - El mismo efectivo aunque lo escriban distinto: nombre y apellido al revés, un solo nombre o una letra cambiada
 - Control avisa cuando un efectivo figura con dos números de legajo y dice en qué planilla o parte está cada uno
 - Control, Excesos de velocidad: quién manejaba, por qué, y alerta si el mismo efectivo se repite

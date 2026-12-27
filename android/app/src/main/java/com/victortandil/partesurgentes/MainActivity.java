@@ -75,7 +75,7 @@ import javax.crypto.spec.GCMParameterSpec;
 public class MainActivity extends Activity {
     static final String TAG = "Partes", HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
     static final String VERSIONES = "https://github.com/victortandil/partes-urgentes/releases/download/";
-    static final int CAMARA = 1, ORIGENES = 2, ARCHIVO = 3, NOTIFICACIONES = 4;
+    static final int CAMARA = 1, ORIGENES = 2, COPIA = 77, ARCHIVO = 3, NOTIFICACIONES = 4;
     static final long GRACIA = 120_000; // al volver después de dos minutos pide el PIN o la huella otra vez
     static volatile MainActivity current;
 
@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
     private File entrada() { return new File(getCacheDir(), "entrada.sipre"); }
     @SuppressWarnings("deprecation") private void recibir(Intent i) {
         if (i == null) return;
-        String d = i.getStringExtra("ir"); if ("control".equals(d)) { destino = d; if (lista) js("ir", d); }
+        String d = i.getStringExtra("ir"); if ("control".equals(d) || "resumen".equals(d)) { destino = d; if (lista) js("ir", d); }
         Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
         if (u == null || !"content".equals(u.getScheme()) || (getPackageName() + ".archivos").equals(u.getAuthority())) return;
         io.execute(() -> {
@@ -307,6 +307,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void servicio(boolean si) { c.getMainExecutor().execute(() -> { if (!si) { Lectura.terminar(c); return; } Lectura.iniciar(c); MainActivity a = current; if (a != null) a.permisoNotificaciones(); }); }
         @JavascriptInterface public void estado(String tipo, String texto) { Lectura.estado(c, tipo, texto); }
         @JavascriptInterface public void alerta(String titulo, String texto) { Lectura.alerta(c, titulo, texto); }
+        /** Dónde va la copia automática: el nombre que muestra el sistema, o null si no se eligió. */
+        @JavascriptInterface public String copiaDonde() { return prefs(c).getString("copiaNombre", null); }
+        @JavascriptInterface public boolean copiaGuardar(String b64) {
+            String u = prefs(c).getString("copiaUri", null); if (u == null) return false;
+            byte[] b = Base64.decode(b64, Base64.DEFAULT); if (b.length < 40) return false;
+            try (OutputStream o = c.getContentResolver().openOutputStream(Uri.parse(u), "wt")) { o.write(b); return true; }
+            catch (Exception e) { Log.w(TAG, "copia automática: " + e); return false; }
+        }
+        @JavascriptInterface public void resumen(String titulo, String texto) { Lectura.resumen(c, titulo, texto); }
         @JavascriptInterface public int minutos() { return Lectura.minutos(c); }
         @JavascriptInterface public void ponerMinutos(int m) { c.getMainExecutor().execute(() -> Lectura.minutos(c, m)); }
         @JavascriptInterface public boolean bateriaLibre() { return c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName()); }
@@ -315,6 +324,8 @@ public class MainActivity extends Activity {
 
     /** Lo que necesita la pantalla abierta. */
     private class Pantalla {
+        @JavascriptInterface public void copiaElegir(String nombre) { runOnUiThread(() -> { try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, nombre), COPIA); } catch (ActivityNotFoundException e) { js("nota", "Este celular no permite elegir un lugar."); } }); }
+        @JavascriptInterface public void copiaQuitar() { prefs(getApplicationContext()).edit().remove("copiaUri").remove("copiaNombre").commit(); }
         @JavascriptInterface public void minimizar() { runOnUiThread(() -> moveTaskToBack(true)); }
         @JavascriptInterface public void salir() { runOnUiThread(() -> Lectura.salir(getApplicationContext())); }
         @JavascriptInterface public void pedirBateria() { runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } }); }
@@ -426,6 +437,13 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int q, int r, Intent d) {
         super.onActivityResult(q, r, d);
         if (q == ORIGENES) { String u = porInstalar; porInstalar = null; if (u == null) return; if (getPackageManager().canRequestPackageInstalls()) io.execute(() -> actualizar(u)); else js("error", "Para actualizar hay que permitir la instalación."); }
+        else if (q == COPIA) {
+            Uri u = r == RESULT_OK && d != null ? d.getData() : null; if (u == null) return;
+            try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_WRITE_URI_PERMISSION | (d.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (SecurityException e) { js("nota", "Ese lugar no permite guardar en forma automática. Elegir otro."); return; }
+            String h = String.valueOf(u.getAuthority()), n = h.contains("docs.storage") ? "Google Drive" : h.contains("skydrive") ? "OneDrive" : "este celular";
+            prefs(getApplicationContext()).edit().putString("copiaUri", u.toString()).putString("copiaNombre", n).commit();
+            if (web != null) web.evaluateJavascript("window.__copia&&__copia()", null);
+        }
         else if (q == ARCHIVO && elegir != null) {
             Uri[] l = null;
             if (r == RESULT_OK && d != null) { ClipData c = d.getClipData(); if (c != null) { l = new Uri[c.getItemCount()]; for (int i = 0; i < l.length; i++) l[i] = c.getItemAt(i).getUri(); } else if (d.getData() != null) l = new Uri[] { d.getData() }; }

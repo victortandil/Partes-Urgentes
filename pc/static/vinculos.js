@@ -43,7 +43,7 @@ const unirV = l => l.flatMap((x, i) => i ? [', ', x] : [x]);
 // lista con título y cantidad; las largas se abren con un botón
 function secV(t, l, max = 6) {
   if (!l.length) return null; const caja = el('div', {}, l.slice(0, max)), mas = l.length > max ? el('button.btn', { type: 'button', style: 'margin-top:8px', onclick: () => { caja.append(...l.slice(max)); mas.remove(); } }, `Ver los ${l.length}`) : null;
-  return el('section.vsec', {}, el('h3', {}, t, el('span.et', {}, String(l.length))), caja, mas);
+  return el('section.vsec', {}, t ? el('h3', {}, t, el('span.et', {}, String(l.length))) : null, caja, mas);
 }
 const parteV = (h, extra) => renglon(`${h.tipo}, ${pu(h)}`, [`${fch(h.fecha)}${h.hora ? ' ' + h.hora : ''}`, h.lugar, h.partido || h.localidad, h.cpr && 'CPR ' + h.cpr, extra].filter(Boolean).join(', '), null, () => ficha(h.id));
 function partesV(l, extra = () => '') { l = [...new Set(l)].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')); return [['D', 'Hechos (delitos)'], ['I', 'Infracciones'], ['O', 'Otras intervenciones']].map(([c, t]) => secV(t, l.filter(h => clase(h) === c).map(h => parteV(h, extra(h))))); }

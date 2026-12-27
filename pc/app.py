@@ -964,6 +964,38 @@ def editar(hid):
     return jsonify(ok=True)
 
 
+@app.post("/api/revisados")
+@requiere(*GESTION)
+def revisados():  # varios partes dados por vistos de una vez
+    ids, c = [i for i in cuerpo().get("ids") or [] if isinstance(i, int)][:20000], bd()
+    c.executemany("UPDATE hechos SET estado='ok',avisos='[]',modificado=? WHERE id=?", [(ahora(), i) for i in ids])
+    auditar(c, g.u["usuario"], "Confirmación", f"{len(ids)} partes dados por vistos")
+    c.commit()
+    return jsonify(ok=True)
+
+
+@app.get("/api/visitas")
+@requiere(*GESTION)
+def visitas():
+    bd().execute("CREATE TABLE IF NOT EXISTS visitas(id TEXT PRIMARY KEY, datos TEXT)")
+    return jsonify([json.loads(x["datos"]) for x in bd().execute("SELECT datos FROM visitas ORDER BY id DESC")])
+
+
+@app.post("/api/visitas")
+@requiere(*GESTION)
+def poner_visita():
+    j, c = cuerpo(), bd()
+    i, d = str(j.get("id") or "")[:40], j.get("datos")
+    if not i or d is not None and not isinstance(d, dict):
+        abort(400)
+    c.execute("CREATE TABLE IF NOT EXISTS visitas(id TEXT PRIMARY KEY, datos TEXT)")
+    c.execute("DELETE FROM visitas WHERE id=?", (i,))
+    if d:
+        c.execute("INSERT INTO visitas VALUES(?,?)", (i, json.dumps(d, ensure_ascii=False)))
+    c.commit()
+    return jsonify(ok=True)
+
+
 @app.delete("/api/hechos/<int:hid>")
 @requiere("coordinacion")
 def borrar(hid):

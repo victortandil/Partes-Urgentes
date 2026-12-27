@@ -81,6 +81,12 @@ public class Lectura extends Service {
         PendingIntent abrir = PendingIntent.getActivity(c, 4, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("ir", "control"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         m.notify(8, deAlerta(c, titulo, t, abrir).setStyle(new Notification.BigTextStyle().bigText(t)).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(deAlerta(c, titulo, "Desbloquear para ver el detalle", abrir).build()).build());
     }
+    static void resumen(Context c, String titulo, String t) {
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        m.createNotificationChannel(new NotificationChannel("resumen", "Resumen de la mañana", NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent abrir = PendingIntent.getActivity(c, 6, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("ir", "resumen"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        m.notify(10, deAlerta(c, titulo, t, abrir).setChannelId("resumen").setStyle(new Notification.BigTextStyle().bigText(t)).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(deAlerta(c, titulo, "Desbloquear para ver el detalle", abrir).setChannelId("resumen").build()).build());
+    }
     private static Notification.Builder deAlerta(Context c, String titulo, String t, PendingIntent abrir) { return new Notification.Builder(c, "alertas").setSmallIcon(R.drawable.ic_estado).setColor(c.getColor(R.color.marca)).setContentTitle(titulo).setContentText(t).setAutoCancel(true).setContentIntent(abrir).setCategory(Notification.CATEGORY_STATUS); }
     /** La app abre su propia pantalla: la oculta se cierra, porque las dos usan los mismos datos. */
     static void soltar() { if (viva != null) viva.cerrarOculta(); }
