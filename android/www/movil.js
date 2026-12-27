@@ -223,7 +223,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
 
 
 // ---------------------------------------------------------------- vincular
-const portada = (...h) => $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'Partes Urgentes'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), el('div.vinc', {}, h)));
+const portada = (...h) => $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'SIPRE Gestión'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), el('div.vinc', {}, h)));
 function bienvenida(txt) {
   const err = el('div.err', { role: 'alert' }), probar = async t => { err.textContent = ''; try { await vincularCon(t); } catch (e) { err.textContent = e.message; } };
   const f = el('form', { hidden: true, style: 'display:grid;gap:10px', onsubmit: e => { e.preventDefault(); probar(new FormData(f).get('codigo')); } }, el('label.c', {}, 'Código', el('textarea', { name: 'codigo', required: true, rows: 4, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false' })), el('button.btn.p', {}, 'Vincular'));
@@ -299,7 +299,7 @@ async function escanear(listo) {
 }
 async function vincularCon(t) {
   t = String(t).replace(/\s+/g, ''); if (t.startsWith('PU1.')) throw new Error('Ese código es de una versión anterior. Actualizar la app de la PC y mostrar uno nuevo.');
-  let j; try { if (!t.startsWith('PU2.')) throw 0; j = JSON.parse(dec.decode(deB64(t.slice(4).replace(/-/g, '+').replace(/_/g, '/')))); } catch { throw new Error('Ese código no es de Partes Urgentes o está incompleto.'); }
+  let j; try { if (!t.startsWith('PU2.')) throw 0; j = JSON.parse(dec.decode(deB64(t.slice(4).replace(/-/g, '+').replace(/_/g, '/')))); } catch { throw new Error('Ese código no es de SIPRE Gestión o está incompleto.'); }
   if (!(EN_PRUEBA || /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+\/|macros\/(u\/\d+\/)?)s\/[\w-]{20,}\/exec$/.test(j.u)) || !/^[\w-]{40,60}$/.test(j.k)) throw new Error('El código no es válido.');
   const cas = String(j.c || ''); if (BD.mem.meta.has('casilla') && BD.mem.meta.get('casilla') !== cas) await BD.vaciar('docs', 'mails', 'edits', 'meta'); BD.poner('meta', 'casilla', cas);
   VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); if (N && N.servicio) N.servicio(true); sincronizar();

@@ -128,14 +128,14 @@ function acceso(nuevo) {
     el('label.c', {}, 'Contraseña', el('input', { name: 'clave', type: 'password', required: true, minlength: nuevo ? 8 : null, autocomplete: nuevo ? 'new-password' : 'current-password' })),
     nuevo ? el('label.c', {}, 'Repetir contraseña', el('input', { name: 'clave2', type: 'password', required: true, autocomplete: 'new-password' })) : null,
     err, el('button.btn.p', {}, nuevo ? 'Crear usuario' : 'Ingresar')]);
-  $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'Partes Urgentes'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), f));
+  $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'SIPRE Gestión'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), f));
 }
 function marco() {
   const v = [['inicio', 'Inicio'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas'], ['moviles', 'Móviles'], ['recursos', 'Cumplimientos'], ['vencer', 'Vencimientos'], ['radios', 'Radiogramas']];
   if (gestiona()) v.push(['revisar', 'Revisar']); const SEC = ['personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar'];
   const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'revisar' && S.est.pendientes ? el('span.num', {}, String(S.est.pendientes)) : null)), EXTRA_MAS.map(([t, sub, d, f]) => el('button', { onclick: () => { $('dialog').close(); f(); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' })), el('span', {}, t, el('span.sub', { style: 'display:block' }, sub))))));
   $('#app').replaceChildren(el('div', { id: 'marco' },
-    el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, 'Partes Urgentes' + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : 'Seguridad Rural Tandil')),
+    el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, 'SIPRE Gestión' + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : 'Seguridad Rural Tandil')),
       el('div.esp'), gestiona() ? el('button', { onclick: cargar }, innerWidth < 760 ? 'Cargar' : 'Cargar parte') : null, el('button.aj', { 'data-v': 'ajustes', 'aria-label': gestiona() ? 'Ajustes' : 'Mi cuenta', onclick: () => ir('ajustes') }, ico('ajustes'), el('span', {}, gestiona() ? 'Ajustes' : 'Mi cuenta'))),
     el('nav', { 'aria-label': 'Secciones' }, v.map(([k, t]) => el('button' + (SEC.includes(k) ? '.secun' : ''), { 'data-v': k, onclick: () => ir(k) }, ico(k), t, k === 'revisar' ? el('span.num.npend') : null)), el('button.mas', { id: 'bmas', onclick: masOpciones }, ico('mas'), 'Más', el('span.num.npend'))),
     el('main', {}, el('div', { id: 'filtros' }), el('div', { id: 'vista' }))));

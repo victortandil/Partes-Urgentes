@@ -1,5 +1,5 @@
 /**
- * Lector de Partes Urgentes
+ * Lector de SIPRE Gestión
  * Va dentro de la cuenta de Gmail de la sub coordinación. Solo lee: no puede enviar, mover ni borrar mails.
  * Entrega únicamente los mails con adjuntos Word, PDF o Excel, y solo a quien tenga la clave de la app.
  */
@@ -7,7 +7,7 @@ const HUELLA = '__HUELLA__';
 const BUSCAR = x => 'has:attachment {filename:doc filename:docx filename:rtf filename:pdf' + (x ? ' filename:xls filename:xlsx' : '') + '} -in:sent after:';
 
 function doGet() {
-  return ContentService.createTextOutput('Lector de Partes Urgentes en marcha.');
+  return ContentService.createTextOutput('Lector de SIPRE Gestión en marcha.');
 }
 
 function doPost(e) {

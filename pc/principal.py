@@ -55,8 +55,8 @@ def main():
         threading.Event().wait()
     import pystray
     from PIL import Image
-    pystray.Icon("partes", Image.open(m.BASE / "static" / "icono.png"), "Partes Urgentes", pystray.Menu(
-        pystray.MenuItem("Abrir Partes Urgentes", lambda i, _: ventana(), default=True),
+    pystray.Icon("partes", Image.open(m.BASE / "static" / "icono.png"), "SIPRE Gestión", pystray.Menu(
+        pystray.MenuItem("Abrir SIPRE Gestión", lambda i, _: ventana(), default=True),
         pystray.MenuItem("Salir (deja de leer mails)", lambda i, _: (i.stop(), os._exit(0))))).run()
 
 

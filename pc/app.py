@@ -1,4 +1,4 @@
-"""Partes Urgentes - servidor web. Uso: python app.py [--demo]"""
+"""SIPRE Gestión - servidor web. Uso: python app.py [--demo]"""
 import base64
 import csv
 import email.utils
@@ -1151,5 +1151,5 @@ def servir():
 
 if __name__ == "__main__":
     preparar()
-    print(f"Partes Urgentes en http://localhost:{PUERTO}" + ("  (DEMO: usuario demo, contraseña demo1234)" if DEMO else ""))
+    print(f"SIPRE Gestión en http://localhost:{PUERTO}" + ("  (DEMO: usuario demo, contraseña demo1234)" if DEMO else ""))
     servir()

@@ -1,2 +1,1 @@
-- El celular se puede conectar a la casilla sin la PC: "Conectar desde este celular"
-- Desde el celular también se puede actualizar el lector de Google
+- La app pasa a llamarse SIPRE Gestión, parte del ecosistema SIPRE. Se actualiza encima, sin perder datos

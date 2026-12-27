@@ -143,7 +143,7 @@ public class Lectura extends Service {
         PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String sub = proxima > 0 ? "Próxima lectura " + new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(proxima)) : null;
         Notification.Builder b = new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.ic_estado).setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.escudo)).setColor(getColor(R.color.marca))
-            .setContentTitle("Partes Urgentes").setContentText(texto).setStyle(new Notification.BigTextStyle().bigText(sub == null ? texto : texto + "\n" + sub))
+            .setContentTitle("SIPRE Gestión").setContentText(texto).setStyle(new Notification.BigTextStyle().bigText(sub == null ? texto : texto + "\n" + sub))
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setCategory(Notification.CATEGORY_SERVICE).setVisibility(Notification.VISIBILITY_PUBLIC).setContentIntent(abrir)
             .addAction(new Notification.Action.Builder(null, "Leer ahora", aviso(this, LEER, 2)).build())
             .addAction(new Notification.Action.Builder(null, "Salir", aviso(this, SALIR, 3)).build());

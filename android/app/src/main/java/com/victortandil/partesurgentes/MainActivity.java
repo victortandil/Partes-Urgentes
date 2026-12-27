@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER); c.setBackgroundColor(getColor(R.color.marca)); c.setPadding((int) (32 * d), 0, (int) (32 * d), 0); c.setClickable(true);
         ImageView i = new ImageView(this); i.setImageResource(R.mipmap.ic_fg); c.addView(i, new LinearLayout.LayoutParams((int) (260 * d), (int) (260 * d)));
-        TextView t = new TextView(this); t.setText("Partes Urgentes"); t.setTextColor(Color.WHITE); t.setTextSize(24); t.setGravity(Gravity.CENTER); c.addView(t);
+        TextView t = new TextView(this); t.setText("SIPRE Gestión"); t.setTextColor(Color.WHITE); t.setTextSize(24); t.setGravity(Gravity.CENTER); c.addView(t);
         aviso = new TextView(this); aviso.setTextColor(0xCCFFFFFF); aviso.setTextSize(16); aviso.setGravity(Gravity.CENTER); aviso.setPadding(0, (int) (12 * d), 0, (int) (20 * d)); aviso.setText("Desbloquear para ver los partes"); c.addView(aviso);
         Button b = new Button(this); b.setText("Desbloquear"); b.setAllCaps(false); b.setTextSize(16); b.setOnClickListener(v -> desbloquear()); c.addView(b);
         return c;
@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
             startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
             return;
         }
-        BiometricPrompt.Builder p = new BiometricPrompt.Builder(this).setTitle("Partes Urgentes").setSubtitle("Confirmar que es usted");
+        BiometricPrompt.Builder p = new BiometricPrompt.Builder(this).setTitle("SIPRE Gestión").setSubtitle("Confirmar que es usted");
         if (Build.VERSION.SDK_INT >= 30) p.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
         else p.setDeviceCredentialAllowed(true);
         preguntando = true;
@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pedirBateria() { runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } }); }
         @JavascriptInterface public void ajustesNotificaciones() { runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))); }
         @JavascriptInterface public void pedirCamara() { runOnUiThread(() -> { if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) camara(true); else requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMARA); }); }
-        @JavascriptInterface public void copiar(String t) { runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Partes Urgentes", t))); }
+        @JavascriptInterface public void copiar(String t) { runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("SIPRE Gestión", t))); }
         @JavascriptInterface public boolean compartir(String nombre, String mime, String b64) {
             try {
                 File d = new File(getCacheDir(), "salida"); d.mkdirs(); borrar(d);

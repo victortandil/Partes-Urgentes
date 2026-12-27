@@ -46,7 +46,7 @@ function dibujarQR(txt) {
 function vincular() {
   const f = el('form', { style: 'display:grid;gap:12px', onsubmit: intentar(async () => {
     const nombre = new FormData(f).get('nombre'), { codigo } = await api('celular', 'POST', { nombre });
-    ventana('Vincular celular', nombre, [el('ol.pasos-n', {}, el('li', {}, 'Abrir la app Partes Urgentes en el celular.'), el('li', {}, 'Tocar "Escanear el código".'), el('li', {}, 'Apuntar a este cuadro.')), dibujarQR(codigo),
+    ventana('Vincular celular', nombre, [el('ol.pasos-n', {}, el('li', {}, 'Abrir la app SIPRE Gestión en el celular.'), el('li', {}, 'Tocar "Escanear el código".'), el('li', {}, 'Apuntar a este cuadro.')), dibujarQR(codigo),
       el('p.ojo', {}, 'Este código da acceso a todos los partes de la casilla. No sacarle fotos ni mandarlo por WhatsApp o mail. Cerrar esta ventana al terminar.'),
       el('details', {}, el('summary', {}, 'La cámara no lo lee'), el('p.sub', {}, 'Escribirlo o pegarlo en la app, en "Pegar el código".'), el('div.codigo', {}, codigo))]);
   }) }, el('label.c', {}, '¿De quién es el celular?', el('input', { name: 'nombre', required: true, maxlength: 60, placeholder: 'Jefe de turno' })), el('div', {}, el('button.btn.p', {}, 'Mostrar el código')));

@@ -1,4 +1,6 @@
-# Partes Urgentes
+# SIPRE Gestión
+
+Parte del ecosistema SIPRE, junto con SIPRE Despacho, SIPRE Móviles y SIPRE Campo. Antes se llamaba Partes Urgentes: los nombres de los archivos, del repositorio y de la carpeta de datos se mantienen para que las actualizaciones funcionen.
 
 Registro, mapa, estadísticas y prevención a partir de los partes urgentes que llegan por mail.
 

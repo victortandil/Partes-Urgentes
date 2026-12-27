@@ -1,5 +1,6 @@
-; Instalador por usuario: no pide permisos de administrador y no toca los datos guardados
-#define Nombre "Partes Urgentes"
+﻿; Instalador por usuario: no pide permisos de administrador y no toca los datos guardados
+; La carpeta y el programa conservan el nombre anterior para que se actualice encima y no se pierdan los datos
+#define Nombre "SIPRE Gestión"
 [Setup]
 AppId={{7B1E5C0A-52C6-4C5B-9F0E-3A6B6E0D9C41}
 AppName={#Nombre}
@@ -23,14 +24,18 @@ CloseApplications=no
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
+; accesos directos con el nombre anterior
+Type: files; Name: "{userdesktop}\Partes Urgentes.lnk"
+Type: files; Name: "{userprograms}\Partes Urgentes.lnk"
+Type: files; Name: "{userstartup}\Partes Urgentes.lnk"
 [Files]
 Source: "..\dist\PartesUrgentes\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 [Icons]
-Name: "{userdesktop}\Partes Urgentes"; Filename: "{app}\PartesUrgentes.exe"
-Name: "{userprograms}\Partes Urgentes"; Filename: "{app}\PartesUrgentes.exe"
-Name: "{userstartup}\Partes Urgentes"; Filename: "{app}\PartesUrgentes.exe"; Parameters: "--fondo"
+Name: "{userdesktop}\{#Nombre}"; Filename: "{app}\PartesUrgentes.exe"
+Name: "{userprograms}\{#Nombre}"; Filename: "{app}\PartesUrgentes.exe"
+Name: "{userstartup}\{#Nombre}"; Filename: "{app}\PartesUrgentes.exe"; Parameters: "--fondo"
 [Run]
-Filename: "{app}\PartesUrgentes.exe"; Description: "Abrir Partes Urgentes"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\PartesUrgentes.exe"; Description: "Abrir {#Nombre}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\PartesUrgentes.exe"; Parameters: "--fondo"; Flags: nowait; Check: Reabrir
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM PartesUrgentes.exe"; Flags: runhidden; RunOnceId: "Cerrar"

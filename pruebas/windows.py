@@ -28,11 +28,13 @@ def hasta(f, s=90):
         except OSError: pass
         time.sleep(1)
 try:
+    viejo = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Startup/Partes Urgentes.lnk"; viejo.parent.mkdir(parents=True, exist_ok=True); viejo.write_bytes(b"x")
     ok("instala sin preguntar", subprocess.run([str(EXE), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], timeout=300).returncode == 0)
-    ok("inicio con Windows", (Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Startup/Partes Urgentes.lnk").exists())
+    ok("inicio con Windows", (Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Startup/SIPRE Gestión.lnk").exists())
+    ok("saca el acceso directo con el nombre anterior", not viejo.exists())
     (APP / "_internal/version.properties").write_text("name=0.0.1\ncode=1\n")  # se hace pasar por una versión vieja
     subprocess.Popen([str(APP / "PartesUrgentes.exe"), "--fondo"])
-    ok("arranca", hasta(lambda: api("/api/estado")["version"] == "0.0.1")); ok("pantalla", b"Partes Urgentes" in api("/") and len(api("/static/app.js")) > 50000)
+    ok("arranca", hasta(lambda: api("/api/estado")["version"] == "0.0.1")); ok("pantalla", "SIPRE Gestión".encode() in api("/") and len(api("/static/app.js")) > 50000)
     api("/api/instalar", "POST", dict(usuario="prueba", nombre="Prueba", clave="12345678"))
     i = api("/api/hechos", "POST", dict(cpr="Tandil", tipo="Hurto", fecha="2026-12-01", nro="1", personas=[]))["id"]
     gf("/mails", json.dumps(partes_inventados.casilla(12))); gf("/codigo", api("/api/lector/codigo", "POST", {})["codigo"])
