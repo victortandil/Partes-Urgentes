@@ -50,7 +50,7 @@ const RESTO = new Set('DE DEL LA POL POLICIA PCIA PROVINCIA PRINCIPAL PPAL INSPE
 // los que figuran con legajo o en las planillas y, si no, por grado y nombre
 function firmantes(h) {
   const r = new Map([...actuantes(h)].map(([l, n]) => [l, { l, n }])), t = mayus(h.personal || '').replace(/\([^)]*\)/g, ' '), ya = [...r.values()].map(x => nombreK(x.n));
-  for (const p of t.split(new RegExp(`\\b${GRADO}`)).slice(1)) { if (/\d{2,3}[.,]?\s?\d{3}/.test(p.slice(0, 40))) continue; const w = (p.match(/[A-ZÑ]{3,}/g) || []).filter(x => !RESTO.has(x)).slice(0, 2); if (w.length < 2 || ya.some(n => n.includes(w[0]) || n.includes(w[1]))) continue; const k = 'N|' + h.cpr + '|' + [...w].sort().join(' '); r.set(k, { l: k, n: w.join(' ').toLowerCase().replace(/(^| )\S/g, c => c.toUpperCase()), sin: true }); } return [...r.values()];
+  for (const p of t.split(new RegExp(`\\b${GRADO}`)).slice(1)) { if (/\d{2,3}[.,]?\s?\d{3}/.test(p.slice(0, 40))) continue; const w = (p.match(/[A-ZÑ]{3,}/g) || []).filter(x => !RESTO.has(x)).slice(0, 2); if (w.length < 2 || ya.some(n => n.includes(w[0]) || n.includes(w[1]))) continue; const q = quienEs(w.join(' '), h.cpr); if (q) { r.set(q.l, { l: q.l, n: q.n }); continue; } const k = 'N|' + h.cpr + '|' + [...w].sort().join(' '); r.set(k, { l: k, n: w.join(' ').toLowerCase().replace(/(^| )\S/g, c => c.toUpperCase()), sin: true }); } return [...r.values()];
 }
 function porEfectivo(cs, lim) {
   const m = new Map(), hs = unaVez(S.hechos.filter(h => cs.includes(h.cpr) && h.fecha && h.fecha >= lim && contrav(h))); let sin = 0;

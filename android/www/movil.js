@@ -49,7 +49,7 @@ function armar() {
   const l = [], por = new Map(); PENDIENTES = []; PLANILLAS = []; RECURSOS = { libros: [], radios: [] }; const viejo = Date.now() - 130 * 864e5;
   for (const [k, x] of [...BD.mem.docs].sort((a, b) => a[1].recibido - b[1].recibido || (a[0] < b[0] ? -1 : 1))) {
     const res = BD.mem.edits.has('R|' + k); if (x.error) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: x.error }); continue; }
-    if (x.libro || x.radio) { const b = { cpr: x.cprMail || x.cprDoc || null, recibido: x.hora || x.fecha, nombre: x.archivo, asunto: x.asunto || '', de: x.cprMail && x.de || '' }; if (x.recibido > (x.radio && conPersonal() ? viejo - 270 * 864e5 : viejo)) x.libro ? RECURSOS.libros.push({ ...b, hojas: x.libro }) : RECURSOS.radios.push({ ...b, texto: x.radio }); continue; }
+    if (x.libro || x.radio) { const b = { cpr: x.cprMail || x.cprDoc || null, recibido: x.hora || x.fecha, nombre: x.archivo, asunto: x.asunto || '', de: x.cprMail && x.de || '' }; if (x.recibido > (x.radio && (conPersonal() || VELOC.test(Lector.norm((x.asunto || '') + ' ' + x.archivo + ' ' + x.radio.slice(0, 1500)))) ? viejo - 270 * 864e5 : viejo)) x.libro ? RECURSOS.libros.push({ ...b, hojas: x.libro }) : RECURSOS.radios.push({ ...b, texto: x.radio }); continue; }
     if (x.plan) { PLANILLAS.push({ ...x.plan, recibido: x.hora || x.fecha, nombre: x.archivo }); continue; }
     if (!x.r.es_parte) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: 'El documento no parece un parte urgente' }); continue; }
     const d = x.r.datos, ps = x.r.personas, av = [...x.r.avisos], a = { hash: k, nombre: x.archivo, recibido: x.fecha, bajar: !(BD.mem.mails.get(x.mid) || {}).manual };
@@ -108,11 +108,12 @@ async function pedir(t, d) {
 }
 // por la casilla también pasan planillas, radiogramas y mails de otras dependencias
 const RUIDO = /PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b/, SENAL = /\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA/;
+const VELOC = /EXCES\w*.{0,20}VELOC/;
 const LIC = /SANCION|APERCIB|J\.?P\.?K|LICENCIA|ASIST|\bR\.?A\.?T\b|\bR\.?M\.?H\b|CASAM|MATRIM|DONACI/;
 function interesa(m) {
   const x = /^\s*"?([^"<]*)"?\s*<([^>]+)>/.exec(m.de) || [0, '', m.de], de = x[2].trim().toLowerCase(), q = Lector.norm(x[1] + ' ' + de).replaceAll('.', ''), a = Lector.norm(m.asunto);
   if (de === (VIN.c || '').toLowerCase()) return null; const cpr = !/CPR|PREVENCION RURAL/.test(q) ? null : /AZUL/.test(q) ? 'Azul' : /JUAREZ/.test(q) ? 'Juárez' : /RAUCH/.test(q) ? 'Rauch' : /FLORES/.test(q) ? 'Las Flores' : /TANDIL/.test(q) ? 'Tandil' : null;
-  return SENAL.test(a) || cpr && (!RUIDO.test(a) || m.fecha > Date.now() - (conPersonal() && LIC.test(a) && !/PLANIL/.test(a) ? 400 : 100) * 864e5) ? { de, cpr } : null;
+  return SENAL.test(a) || cpr && (!RUIDO.test(a) || m.fecha > Date.now() - (VELOC.test(a) || conPersonal() && LIC.test(a) && !/PLANIL/.test(a) ? 400 : 100) * 864e5) ? { de, cpr } : null;
 }
 const seg = d => Math.floor(+d / 1000);
 // repaso: mails ya vistos que la versión anterior salteaba y ahora se leen: planillas, radiogramas y cumplimientos

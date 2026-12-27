@@ -135,7 +135,7 @@ def interesa(de, asunto, conocido, fecha=0):
     a = norm(asunto)
     if SENAL.search(a):
         return True
-    return bool(conocido) and (not RUIDO.search(a) or fecha / 1000 > time.time() - DIAS_PLANILLAS * 86400)
+    return bool(conocido) and (not RUIDO.search(a) or fecha / 1000 > time.time() - (400 if re.search(r"EXCES\w*.{0,20}VELOC", a) else DIAS_PLANILLAS) * 86400)
 
 
 def leer_agenda(conf, ya):

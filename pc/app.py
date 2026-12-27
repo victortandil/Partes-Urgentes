@@ -1065,7 +1065,9 @@ def ver_planillas():
 @app.get("/api/recursos")
 @requiere()
 def ver_recursos():
-    q, p = "SELECT * FROM recursos WHERE recibido>=?", [(date.today() - timedelta(days=130)).isoformat()]
+    # los radiogramas por exceso de velocidad se miran por un año, para ver si se repiten
+    q, p = ("SELECT * FROM recursos WHERE (recibido>=? OR clase<>'libro' AND recibido>=? AND (upper(asunto||' '||nombre||' '||datos) LIKE '%EXCE%VELOC%' OR upper(datos) LIKE '%VELOC%EXCE%'))",
+            [(date.today() - timedelta(days=130)).isoformat(), (date.today() - timedelta(days=400)).isoformat()])
     if g.u["rol"] == "cpr":
         q, p = q + " AND cpr=?", p + [g.u["cpr"]]
     r = {"libros": [], "radios": []}

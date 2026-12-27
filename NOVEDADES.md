@@ -1,3 +1,8 @@
+- El mismo efectivo aunque lo escriban distinto: nombre y apellido al revés, un solo nombre o una letra cambiada
+- Control avisa cuando un efectivo figura con dos números de legajo y dice en qué planilla o parte está cada uno
+- Control, Excesos de velocidad: quién manejaba, por qué, y alerta si el mismo efectivo se repite
+- Control, Choferes sin actividad: fueron choferes y hace 30 días o más que no figuran en nada, sin licencia ni oficina
+- Móviles: año, combustible y ficha técnica con tanque, consumo, autonomía y tracción
 - Corregido: en algunos listados aparecía la palabra "null" al final
 - Estadísticas, Comparar CPR: gráficos de hechos, infracciones, efectivos, licencias, móviles, chalecos, demoras y proporciones por superficie y ganado. Cada barra abre su detalle
 - Localidades, CPR: cada cantidad abre la lista de efectivos, móviles, chalecos o partes que cuenta
