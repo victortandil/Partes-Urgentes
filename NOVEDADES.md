@@ -1,5 +1,6 @@
-- Corregido: al abrir algunos partes aparecía "Página web no disponible"
-- El parte original se abre desde el celular, sin entrar a Gmail
-- Se puede tocar cualquier nombre, DNI, patente, IPP, legajo, móvil o lugar para ver todo lo vinculado
-- Compartir la app: QR para instalarla, QR de vinculación y copia cifrada de los datos para otro celular
-- Los hechos (delitos) y las infracciones van separados, con categorías nuevas
+- Control de los CPR: alertas por horarios, funciones superpuestas, licencias, móviles, numeración, personas y vehículos repetidos, relatos calcados, y armado del informe
+- Vehículos secuestrados con su destino, y carga horaria del personal
+- Agenda de invitaciones, reuniones y actos, con registro de asistencia (hay que actualizar el lector de Google)
+- Cumplimientos y radiogramas enviados por la Sub Coordinación: personal, móvil, armas, chalecos y equipos (hay que actualizar el lector de Google)
+- Llamar o abrir WhatsApp desde cualquier teléfono
+- Vencidos que siguen sin informarse como renovados

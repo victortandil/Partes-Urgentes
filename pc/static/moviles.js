@@ -2,7 +2,7 @@
 // Planillas diarias de los CPR: móviles que recorren, choferes y kilómetros
 S.mov = { c: '', per: '30', q: '' };
 const ESTADOS_M = { recorre: 'En recorrida', puesto: 'Puesto fijo', gto: 'G.T.O.', base: 'En base', combustible: 'Rac. de combustible', personal: 'Falta de personal', mecanica: 'Mecánica', radiado: 'Radiado', sin_avl: 'No posee AVL', '': 'Sin dato' };
-const PARADO = ['combustible', 'personal', 'mecanica', 'radiado'], roTxt = r => /^\d{5}$/.test(r) ? `R.O. ${r.slice(0, 2)}.${r.slice(2)}` : 'Dominio ' + r, mil = n => n === null || n === undefined ? '' : n.toLocaleString('es-AR');
+const PARADO = ['combustible', 'personal', 'mecanica', 'radiado'], roTxt = r => /^\d{4,5}$/.test(r) ? `R.O. ${r.slice(0, -3)}.${r.slice(-3)}` : 'Dominio ' + r, mil = n => n === null || n === undefined ? '' : n.toLocaleString('es-AR');
 const nomCh = c => c ? [c.grado, c.nombre].filter(Boolean).join(' ') : '';
 let PLAN = null;
 async function traerPlanillas() { if (PLAN && PLAN.marca === S.marca) return PLAN; const l = unirPlanillas(await api('planillas')); l.marca = S.marca; return PLAN = l; }

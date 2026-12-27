@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS correos(id INTEGER PRIMARY KEY, mid TEXT, de TEXT, as
 CREATE TABLE IF NOT EXISTS fichas(clave TEXT PRIMARY KEY, datos TEXT, quien TEXT, modificado TEXT);
 CREATE TABLE IF NOT EXISTS planillas(hash TEXT PRIMARY KEY, cpr TEXT, fecha TEXT, recibido TEXT, nombre TEXT, datos TEXT);
 CREATE TABLE IF NOT EXISTS recursos(hash TEXT PRIMARY KEY, clase TEXT, cpr TEXT, recibido TEXT, nombre TEXT, asunto TEXT, datos TEXT, de TEXT);
+CREATE TABLE IF NOT EXISTS agenda(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
 CREATE TABLE IF NOT EXISTS mails_leidos(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
 CREATE TABLE IF NOT EXISTS auditoria(id INTEGER PRIMARY KEY, cuando TEXT, usuario TEXT, accion TEXT, detalle TEXT);
@@ -324,6 +325,30 @@ def leer_correo(quien="automático"):
                     conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(),
                     lambda de: (remitentes.get(canon(email.utils.parseaddr(de)[1])) if remitentes else None) or casilla.cpr_de(de),
                     procesar, anotar, lambda n, t: AVANCE.update(x=[n, t] if t > 8 else None), PARAR.is_set)
+                try:  # la agenda va aparte: si falla, los partes ya están
+                    ev = casilla.leer_agenda(conf, lambda i: c.execute("SELECT 1 FROM agenda WHERE id=?", (i,)).fetchone())
+                    c.executemany("INSERT OR REPLACE INTO agenda VALUES(?,?,?)", [(m["id"], m["fecha"], json.dumps(m, ensure_ascii=False)) for m in ev])
+                    if conf.get("agenda"):
+                        cfg_poner(c, "correo", {**cfg(c, "correo"), "agenda": conf["agenda"]})
+                    cuenta["agenda"] = len(ev)
+
+                    def propio(datos, nombre, asunto, f):
+                        try:
+                            with candado:
+                                recurso(c, datos, nombre, asunto, casilla.PROPIA, f)
+                        except lector.NoLegible:
+                            pass
+                        except Exception:
+                            logging.exception("Error leyendo un enviado")
+
+                    def leido(i):
+                        c.execute("INSERT OR IGNORE INTO mails_leidos VALUES(?)", (i,))
+                        c.commit()
+                    casilla.leer_enviados(conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(), propio, leido)
+                    if conf.get("enviados"):
+                        cfg_poner(c, "correo", {**cfg(c, "correo"), "enviados": conf["enviados"]})
+                except correo.ErrorCorreo as e:
+                    logging.warning("Agenda y enviados: %s", e)
             else:
                 cuenta["mails"] = correo.leer_nuevos(conf, procesar, avanzar)
             cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": True, **cuenta})
@@ -527,13 +552,14 @@ def estado():
         if u["rol"] == "cpr":
             q, p = q + " WHERE cpr=?", [u["cpr"]]
         t = bd().execute(q, p).fetchone()
-        r["marca"] = f"{t[0]}|{t[1]}|" + str(bd().execute("SELECT COUNT(*) FROM planillas").fetchone()[0]) + "|" + "|".join(map(str, bd().execute("SELECT COUNT(*),MAX(recibido) FROM recursos").fetchone()))
+        r["marca"] = f"{t[0]}|{t[1]}|" + str(bd().execute("SELECT COUNT(*) FROM planillas").fetchone()[0]) + "|" + "|".join(map(str, bd().execute("SELECT COUNT(*),MAX(recibido) FROM recursos").fetchone())) + "|" + str(bd().execute("SELECT COUNT(*) FROM agenda").fetchone()[0])
         if u["rol"] != "cpr":
             r["pendientes"] = t[2] + bd().execute("SELECT COUNT(*) FROM correos WHERE pendiente=1").fetchone()[0]
             r["lectura"] = cfg(bd(), "ultima_lectura")
             r["leyendo"] = AVANCE.get("x")
             m = cfg(bd(), "correo") or {}
             r["lector_viejo"] = m.get("metodo") == "google" and bool(m.get("ultima")) and m.get("version", 1) < casilla.VERSION
+            r["lector_version"] = m.get("version", 1)
             if es_local():
                 r["actualizacion"] = {**actualizar.estado, "puede": actualizar.INSTALADA}
             r["correo_listo"] = bool((cfg(bd(), "correo") or {}).get("clave"))
@@ -626,7 +652,7 @@ def hechos():
     filtro, p = alcance()
     filas = bd().execute(
         "SELECT h.id,h.cpr,h.nro,h.anio,h.tipo,h.extracto,h.fecha,h.hora,h.lugar,h.localidad,h.partido,h.cuartel,h.zona,"
-        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,h.personal,h.confeccion,h.firma,h.sintesis,h.calificacion,h.fiscalia,h.juzgado,"
+        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,h.personal,h.confeccion,h.firma,h.sintesis,h.calificacion,h.fiscalia,h.juzgado,h.modalidad,h.fecha_conocimiento,(SELECT MIN(c.fecha) FROM correos c WHERE c.hecho_id=h.id) recibido,"
         "(SELECT COUNT(*) FROM personas p WHERE p.hecho_id=h.id AND p.rol='Imputado') imputados,"
         "(SELECT GROUP_CONCAT(p.nombre||' '||COALESCE(p.dni,''),' ') FROM personas p WHERE p.hecho_id=h.id) gente "
         f"FROM hechos h WHERE 1=1{filtro} ORDER BY h.fecha IS NULL DESC, h.fecha DESC, h.hora DESC, h.id DESC", p).fetchall()
@@ -644,6 +670,12 @@ def personas():
     auditar(bd(), g.u["usuario"], "Consulta del registro de personas")
     bd().commit()
     return jsonify(r)
+
+
+@app.get("/api/agenda")
+@requiere(*GESTION)
+def ver_agenda():
+    return jsonify([json.loads(x[0]) for x in bd().execute("SELECT datos FROM agenda ORDER BY fecha")])
 
 
 @app.get("/api/fichas")

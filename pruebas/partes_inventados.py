@@ -14,6 +14,16 @@ def parte(cpr, nro, f, n, extracto="ABIGEATO"):
                  f"VICTIMA: PRODUCTOR FICTICIO {n}, argentino, 50 años, DNI 90.000.{n:03d}, domiciliado en calle Inventada {n}, teléfono 0249-15400{n:04d}.", "ELEMENTOS SUSTRAÍDOS: 4 novillos.", "RESEÑA DEL HECHO: Texto inventado para la prueba automática."])
 def mail(i, de, asunto, f, adj):
     return dict(id=f"{0x19a000000000 + i:016x}", de=de, asunto=asunto, fecha=int(f.timestamp() * 1000), adj=[dict(nombre=n, b64=base64.b64encode(b).decode()) for n, b in adj])
+def eventos():
+    """Invitaciones: una próxima, una que se reprogramó, un acto con la imagen adjunta, un recordatorio y un mail que no es evento."""
+    M = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(); L = lambda d: f"{d.day} de {M[d.month - 1]}"; D = lambda n: HOY + timedelta(days=n); F = '"Foro Inventado" <foro@ejemplo.test>'
+    def e(i, de, asunto, f, texto, adj=()): return {**mail(700 + i, de, asunto, f, []), "texto": texto, "adj": [dict(nombre=n, b64="") for n in adj]}
+    return [e(1, F, "INVITACION REUNION MENSUAL FORO DE SEGURIDAD MUNICIPAL", D(-2), f"Buenas tardes, por la presente el FORO DE SEGURIDAD MUNICIPAL lo\ninvita a su próxima reunión, a realizarse el día *miércoles {L(D(5))}\n de {D(5).year} a las 18 hs en la Cámara Inventada de Tandil.*\n\n*ORDEN DEL DÍA:*\n\n1. Tema para el {L(D(20))}."),
+            e(2, F, "Invitación reunión mensual FORO DE SEGURIDAD", D(-42), f"El FORO DE SEGURIDAD MUNICIPAL lo invita a su próxima reunión, a realizarse el día {L(D(-40))} de {D(-40).year} a las 18 hs en la Cámara Inventada."),
+            e(3, F, "REPROGRAMACIÓN: REUNIÓN MENSUAL FORO DE SEGURIDAD", D(-40), f"Les informamos que la reunión mensual prevista para el día de hoy,\nmiércoles {L(D(-40))}, se suspende por la alerta.\n\nLa misma ha sido reprogramada para el próximo viernes {L(D(-38))} a las\n19:30 hs, manteniéndose el mismo lugar de encuentro (Cámara Inventada)."),
+            e(4, '"Jefatura Inventada" <jefatura@ejemplo.test>', 'Invitación acto "Día de la Prueba"', D(-3), f"Se adjunta invitación con motivo del acto por el *\"Día de la Prueba\"*, que se llevará a cabo el próximo {L(D(9))}.", ["invitacion.jpg"]),
+            e(5, F, "RECORDATORIO: Orden del Día - Reunión", D(-1), f"Recordamos que la reunión mensual está pautada para el día *{D(5):%-d/%m/%Y}*. Se reciben temas hasta el {D(3):%d/%m/%Y}."),
+            e(6, '"Tienda" <no-reply@ejemplo.test>', "Te invitamos a comprar", D(-1), "Invitación especial del 3 de mayo"), e(7, '"Otro" <otro@ejemplo.test>', "Personal reservado", D(-1), "Nota interna sin nada para la agenda")]
 def planilla(cpr, f, filas, efectivos=8, km="", recorren=None, total=None, superficie=400000):
     """Control diario de móviles, como lo mandan los CPR. filas: (R.O., texto)."""
     s = f + timedelta(days=1); rec = recorren if recorren is not None else sum("LEG" in t for _, t in filas)
@@ -63,6 +73,13 @@ def cumplimientos():
             mail(964, A, "RADIOGRAMA INFORMANDO JPK", h, [("RADIOGRAMA.docx", radiograma("Azul", 41, HOY, ["informo a Usted, respecto del:", "OFICIAL (E.G) Legajo 900.001", "NOMBRE Y APELLIDO: UNO FICTICIO", f"A partir del día {d(2):%d/%m/%Y} comienza a usufructuar la primera fracción de su licencia anual, finalizando la misma el día {d(18):%d/%m/%Y}."]))]),
             mail(965, J, "RAD 42", h, [("RAD 42.docx", radiograma("Benito Juarez", 42, HOY, ["Informo a Ud. que SALE Móvil R.O 9201 de jurisdicción a cargo de Leg. 920.001 IMAGINARIA, hacia Tandil. Diagnostico F999."]))]),
             mail(966, A, "RADIOGRAMA VIEJO", h - timedelta(days=150), [("RAD VIEJO.docx", radiograma("Azul", 9, HOY - timedelta(days=150), ["Se suspende operativo."]))])]
+def propios():
+    """Lo que manda la sub coordinación: teléfonos, equipos y un radiograma. El parte reenviado no se tiene que cargar otra vez."""
+    Y = '"Sub Coordinación" <casilla@ejemplo.test>'; D = "S.C.Z.S.R.TANDIL"; h = HOY.replace(hour=8, minute=0) - timedelta(days=2)
+    tel = xlsx({"Hoja 1": [["DPTAL", "DESTINO", "PARTIDO", "APELLIDO Y NOMBRE", "LEGAJO", "JERARQUIA", "D.N.I.", "TELEFONOS", ""], ["", "", "", "", "", "", "", "FIJO", "CELULAR"], ["68", "SUBCOORDINACION", "TANDIL", "PROPIO SIETE", 930001, "OFICIAL", 39999111, "NO POSEE", "0249-154000077"]]})
+    eq = xlsx({"E. COMUNICACIÓN": [["ELEMENTOS DE COMUNICACIONES"], ["DEPENDENCIA", "TIPO DE EQUIPO", "COLOCADO EN", "MARCA", "MODELO", "NUMERO DE SERIE", "SITUACION"], [D, "HANDY", "DEPENDENCIA", "FICTICIA", "F1", "PROPIO77", "OPERATIVO"]]})
+    rad = docx(["RADIOGRAMA 77/26", "PROCEDENCIA: SUBCOORD. ZONAL DE SEGURIDAD RURAL TANDIL", "DESTINATARIO: JEFES C.P.R. TANDIL, C.P.R. AZUL.", f"FECHA: {HOY:%d/%m/%Y}", "HORARIO: 11:15 TRASMITIÓ: PROPIO SIETE", "TEXTO: Se solicita a usted la elevación de los partes."])
+    return [{**mail(980, Y, "CUMPLIMIENTO MENSUAL", h, [("ANEXO TELEFONOS.xlsx", tel), ("CPTO 101.xlsx", eq)]), "env": True}, {**mail(981, Y, "RAD 77-26", h, [("RAD 77.docx", rad), ("reenvio.docx", parte("Azul", 9999, h, 99))]), "env": True}]
 def casilla(total=40):
     C = ["Azul", "Tandil", "Benito Juárez", "Rauch", "Las Flores"]; r = []
     for i in range(1, total + 1):

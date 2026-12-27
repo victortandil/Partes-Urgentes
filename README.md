@@ -39,6 +39,14 @@ En la primera pantalla, "Conectar desde este celular" genera una clave propia y 
 
 En **Más, Compartir la app** (o en Ajustes): un QR para bajar la app, el QR de vinculación y, desde un celular, una copia de los datos ya leídos. La copia va cifrada con una clave que sale de la del lector: la abre solo un celular vinculado a la misma casilla. Después cada celular sigue leyendo por su cuenta desde ese punto.
 
+## Control de los CPR
+
+**Más, Control** cruza partes, planillas diarias, operativos, licencias y cumplimientos, y lista lo que no cierra. Cada alerta muestra sus constancias y se puede marcar para informar o aclarada. Son diferencias en lo informado, no prueban una irregularidad.
+
+## Agenda y enviados
+
+**Más, Agenda** toma invitaciones, reuniones y actos del texto de los mails. También se registran los cumplimientos y radiogramas que envía la propia sub coordinación. Las dos cosas necesitan la versión 3 del lector de Google (Ajustes, Actualizar el lector). Lo que llega como imagen o PDF no se interpreta.
+
 ## Celular en segundo plano
 
 La app queda en memoria y lee la casilla cada 15 minutos (de 5 a 120, en Ajustes). La notificación fija muestra si está leyendo, en espera o sin conexión, con los botones Leer ahora y Salir. Atrás en el inicio minimiza; Salir la cierra y deja de leer hasta que se abra de nuevo. Sigue después de reiniciar el teléfono o cerrarla desde recientes. En teléfonos con ahorro de batería agresivo hay que dejarla sin restricciones: Ajustes, En segundo plano, Permitir.

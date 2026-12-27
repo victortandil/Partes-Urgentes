@@ -2,7 +2,7 @@
 // App del celular: lee la casilla por su cuenta, con el lector instalado en la cuenta de Google,
 // interpreta los partes en el teléfono y los guarda cifrados. No depende de la PC ni de otro servidor.
 const N = window.Nativo || null, NP = window.NativoPantalla || null, EN_PRUEBA = N ? N.prueba() : !!window.__prueba;
-const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 5, VERSION_LECTOR = 2; // VERSION: del lector de partes
+const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 5, VERSION_LECTOR = 3; // VERSION: del lector de partes
 const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), poner: (k, v) => N ? N.guardar(k, v) : v === null ? localStorage.removeItem('s-' + k) : localStorage.setItem('s-' + k, v) };
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla
@@ -61,7 +61,7 @@ function armar() {
       v.avisos = [...new Set([...av.filter(t => !(v.lat !== null && t.startsWith('Sin coordenadas'))), 'Llegó otra versión de este parte y se actualizaron los datos: verificar'])]; continue;
     }
     if (ig.length) av.push(`El CPR ya usó el número ${d.nro} para otro hecho (${ig[0].tipo}, ${(ig[0].fecha || '').split('-').reverse().join('/')})`);
-    const h = { ...d, id: numero(x.mid) * 8 + x.i, clave: k, personas: ps.map(p => ({ ...p })), avisos: av, archivos: [a] };
+    const h = { ...d, id: numero(x.mid) * 8 + x.i, clave: k, personas: ps.map(p => ({ ...p })), avisos: av, archivos: [a], recibido: x.hora || '' };
     l.push(h); if (clave) por.set(clave, [...ig, h]);
   }
   for (const [k, e] of BD.mem.edits) { // correcciones hechas en este dispositivo
@@ -80,7 +80,7 @@ let corriendo = null;
 class Corte extends Error { constructor(t, tipo) { super(t); this.tipo = tipo; } }
 // Gmail permite 6000 unidades por minuto: listar gasta 5, los datos de un mail 20 y bajarlo con adjuntos unas 100. Se usa algo menos.
 const RITMO = { tope: 4800, ventana: EN_PRUEBA ? 1200 : 62000, usos: [], turno: Promise.resolve() };
-const gasto = (t, d) => t === 'datos' ? 20 * d.ids.length : t === 'bajar' ? 100 * d.ids.length : 5;
+const gasto = (t, d) => t === 'datos' || t === 'textos' ? 20 * d.ids.length : t === 'bajar' ? 100 * d.ids.length : 5;
 function cupo(n) { // en fila, para que las descargas simultáneas no se pasen juntas
   return RITMO.turno = RITMO.turno.then(async () => {
     for (;;) { const h = Date.now(); RITMO.usos = RITMO.usos.filter(x => h - x[0] < RITMO.ventana); if (!RITMO.usos.length || RITMO.usos.reduce((a, x) => a + x[1], 0) + n <= RITMO.tope) break; await esperar(RITMO.usos[0][0] + RITMO.ventana - h + 50); }
@@ -132,10 +132,11 @@ async function interpretarRecurso(x, b) {
 }
 async function anotar(mid, m, adj) {
   const pdf = adj.filter(a => a.pdf), word = adj.filter(a => !a.pdf); let i = 0;
-  for (const a of word.length ? word : pdf) {
+  for (const a of word.length ? word : m.env ? [] : pdf) {
     const nom = a.nombre, rot = Lector.norm(m.asunto + ' ' + nom), x = { mid, i: Math.min(i, 7), archivo: nom, asunto: m.asunto, de: m.de, cprMail: m.cpr, url: '', recibido: +new Date(m.fecha) || 0, fecha: iso(new Date(m.fecha)), importa: /\bP\.?\s?U\b|PARTE\s+URG/.test(rot) && !RUIDO.test(rot) };
     if (a.pdf) x.error = 'Llegó en PDF: hay que cargarlo a mano'; else if (a.error) x.error = a.error;
-    else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
+    else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } if (m.env) { i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
+    if (m.env) { i++; continue; }
     if (!x.error || x.importa) BD.poner('docs', `${mid}#${i}`, x); i++;
   }
   BD.poner('mails', mid, { ...m, listo: true });
@@ -153,6 +154,17 @@ async function vaciarCola() {
   };
   await Promise.all([obrero(), obrero(), obrero()]);
 }
+// cumplimientos y radiogramas que mandó la propia sub coordinación
+async function leerEnviados() {
+  const u = BD.mem.meta.get('envUlt'), h = Date.now(), faltan = []; let pag; do { const p = await pedir('listar', { ...xls(), enviados: true, desde: seg(Math.max(h - 100 * 864e5, u ? u - 3 * 864e5 : 0)), pag }); faltan.push(...p.ids.filter(i => !BD.mem.mails.has(i))); pag = p.pag; } while (pag);
+  for (let i = 0; i < faltan.length; i += 50) for (const m of (await pedir('datos', { ids: faltan.slice(i, i + 50) })).mails) BD.poner('mails', m.id, { listo: false, env: true, cpr: PROPIA, asunto: m.asunto, de: '', fecha: new Date(m.fecha).toISOString() });
+  await vaciarCola(); BD.poner('meta', 'envUlt', h);
+}
+// invitaciones, reuniones y actos del último año
+async function leerAgenda() {
+  const l = BD.mem.meta.get('agenda') || [], ya = new Set(BD.mem.meta.get('agendaIds') || []), u = BD.mem.meta.get('agendaUlt'), h = Date.now(), faltan = []; let pag; do { const p = await pedir('listar', { agenda: true, desde: seg(u ? u - 5 * 864e5 : h - 365 * 864e5), pag }); faltan.push(...p.ids.filter(i => !ya.has(i))); pag = p.pag; } while (pag);
+  for (let i = 0; i < faltan.length; i += 20) { const g = faltan.slice(i, i + 20); l.push(...(await pedir('textos', { ids: g })).mails.filter(m => !VIN.c || !m.de.toLowerCase().includes(VIN.c.toLowerCase()))); g.forEach(x => ya.add(x)); BD.poner('meta', 'agenda', l); BD.poner('meta', 'agendaIds', [...ya]); } BD.poner('meta', 'agendaUlt', h);
+}
 function mostrar() { armar(); marca++; if (!$('#marco')) return; if (S.ubicar || $('dialog') || (document.activeElement && document.activeElement.closest('#filtros'))) return; S.marca = String(marca); refrescar(true).then(() => { if ($('#filtros')) filtros(); }); }
 const MESN = 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');
 const mesesLeer = () => { const h = new Date(); return Array.from({ length: 12 }, (_, i) => new Date(h.getFullYear(), h.getMonth() - i, 1)); }, claveMes = d => `mes-${d.getFullYear()}-${d.getMonth()}`;
@@ -164,7 +176,8 @@ function sincronizar() {
       if ((BD.mem.meta.get('version') || 1) < VERSION_LECTOR) BD.poner('meta', 'version', (await pedir('quien', {})).version || 1);
       const ver = BD.mem.meta.get('version'); if (!ult) BD.poner('meta', 'repaso', ver);
       await listar(ult ? ult - 3 * 864e5 : mesesLeer()[0]); await vaciarCola();
-      if ((BD.mem.meta.get('repaso') || 0) < ver) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', 'repaso', ver); }
+      if ((BD.mem.meta.get('repaso') || 0) < Math.min(ver, 2)) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', 'repaso', ver); }
+      if (ver >= 3) { await leerAgenda(); await leerEnviados(); }
       for (const d of mesesLeer()) { // de lo más nuevo a lo más viejo; cada mes completo se anota y no se vuelve a leer
         if (BD.mem.meta.has(claveMes(d))) continue; SIN.mes = d; barra(); await listar(d, new Date(d.getFullYear(), d.getMonth() + 1, 1)); await vaciarCola(); BD.poner('meta', claveMes(d), 1);
       }
@@ -204,7 +217,7 @@ function limpiarEntrada(d) {
 }
 window.API_PROPIA = async (ruta, metodo, d) => {
   const [a, id, sub] = ruta.split('/');
-  if (ruta === 'estado') { const u = BD.mem.meta.get('ultima'); return { instalado: true, local: true, demo: false, version: VERSION_APP, usuario: { id: 1, usuario: VIN.n, nombre: VIN.n, rol: 'coordinacion', cpr: null }, cprs: Lector.cprs, tipos: Lector.tipos, contravenciones: Lector.contravenciones, otras: Lector.otras, marca: String(marca), correo_listo: true, lector_viejo: !!u && (BD.mem.meta.get('version') || 1) < VERSION_LECTOR, pendientes: HECHOS.filter(h => h.estado === 'revisar').length + PENDIENTES.length, lectura: SIN.error ? { ok: false, error: SIN.error, cuando: '' } : u ? { ok: true, cuando: `${iso(new Date(u))} ${new Date(u).toTimeString().slice(0, 5)}` } : null }; }
+  if (ruta === 'estado') { const u = BD.mem.meta.get('ultima'); return { instalado: true, local: true, demo: false, version: VERSION_APP, usuario: { id: 1, usuario: VIN.n, nombre: VIN.n, rol: 'coordinacion', cpr: null }, cprs: Lector.cprs, tipos: Lector.tipos, contravenciones: Lector.contravenciones, otras: Lector.otras, marca: String(marca), correo_listo: true, lector_version: BD.mem.meta.get('version') || 1, lector_viejo: !!u && (BD.mem.meta.get('version') || 1) < VERSION_LECTOR, pendientes: HECHOS.filter(h => h.estado === 'revisar').length + PENDIENTES.length, lectura: SIN.error ? { ok: false, error: SIN.error, cuando: '' } : u ? { ok: true, cuando: `${iso(new Date(u))} ${new Date(u).toTimeString().slice(0, 5)}` } : null }; }
   if (a === 'hechos') {
     if (!id && metodo === 'GET') return HECHOS.map(h => ({ ...h, imputados: h.personas.filter(p => p.rol === 'Imputado').length, gente: h.personas.map(p => `${p.nombre || ''} ${p.dni || ''}`).join(' ') })).sort((x, y) => (y.fecha || '9').localeCompare(x.fecha || '9') || (y.hora || '').localeCompare(x.hora || ''));
     if (!id) { const o = limpiarEntrada(d); if (!o.cpr || !o.fecha || !o.tipo) falla('Completar al menos CPR, fecha y tipo de hecho.'); if (o.nro && !o.anio) o.anio = +o.fecha.slice(0, 4); const n = Date.now(); BD.poner('edits', 'manual-' + n, { nuevo: true, id: n, datos: o, personas: d.personas, visto: 0 }); armar(); marca++; return { id: n }; }
@@ -216,6 +229,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   }
   if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
   if (ruta === 'recursos') return RECURSOS;
+  if (ruta === 'agenda') return BD.mem.meta.get('agenda') || [];
   if (ruta === 'personas') return HECHOS.flatMap(h => h.personas.map(p => ({ ...p, hecho_id: h.id })));
   if (ruta === 'fichas') { if (metodo === 'GET') return Object.fromEntries([...BD.mem.edits].filter(([k, e]) => k.startsWith('F|') && !e.nulo).map(([k, e]) => [k.slice(2), e.datos])); BD.poner('edits', 'F|' + d.clave, { datos: d.datos }); return {}; }
   if (ruta === 'subir') {

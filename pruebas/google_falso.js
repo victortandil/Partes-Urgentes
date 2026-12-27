@@ -6,20 +6,20 @@ const Gmail = { Users: {
   getProfile: () => ({ emailAddress: 'casilla@ejemplo.test' }),
   Messages: {
     list(yo, o) {
-      const d = +/after:(\d+)/.exec(o.q)[1], h = /before:(\d+)/.exec(o.q); if (!/^has:attachment \{filename:doc /.test(o.q) || o.maxResults > 500) throw new Error('consulta rara ' + o.q);
-      const ex = [...o.q.matchAll(/filename:(\w+)/g)].map(m => '.' + m[1]), l = MAILS.filter(m => m.adj.some(a => ex.some(e => a.nombre.endsWith(e))) && m.fecha / 1000 >= d && (!h || m.fecha / 1000 < +h[1])).sort((a, b) => b.fecha - a.fecha), i = +(o.pageToken || 0), n = 15; // páginas chicas, para probar la paginación
+      const d = +/after:(\d+)/.exec(o.q)[1], h = /before:(\d+)/.exec(o.q); const env = /\} in:sent after:/.test(o.q), ag = /^-in:sent -subject:radiograma \{subject:invitacion /.test(o.q); if (!ag && !/^has:attachment \{filename:doc /.test(o.q) || o.maxResults > 500) throw new Error('consulta rara ' + o.q);
+      const ex = [...o.q.matchAll(/filename:(\w+)/g)].map(m => '.' + m[1]), l = MAILS.filter(m => !!m.env === env && (ag ? /invit|foro|reuni/i.test(m.asunto + (m.texto || '')) : m.adj.some(a => ex.some(e => a.nombre.endsWith(e)))) && m.fecha / 1000 >= d && (!h || m.fecha / 1000 < +h[1])).sort((a, b) => b.fecha - a.fecha), i = +(o.pageToken || 0), n = 15; // páginas chicas, para probar la paginación
       return { messages: l.length ? l.slice(i, i + n).map(m => ({ id: m.id })) : undefined, nextPageToken: i + n < l.length ? String(i + n) : undefined };
     },
     get(yo, id, o) {
       const m = MAILS.find(x => x.id === id); if (!m) throw new Error('Requested entity was not found.');
       const headers = [['From', m.de], ['Subject', m.asunto], ['Message-ID', `<${m.id}@ejemplo.test>`]].map(([name, value]) => ({ name, value }));
       if (o.format === 'metadata') return { id, internalDate: String(m.fecha), payload: { headers } };
-      return { id, payload: { mimeType: 'multipart/mixed', filename: '', headers, parts: [{ mimeType: 'text/plain', filename: '', body: { size: 3, data: firmados(Buffer.from('hola')) } }, ...m.adj.map((a, i) => ({ mimeType: a.nombre.endsWith('pdf') ? 'application/pdf' : 'application/octet-stream', filename: a.nombre, body: { attachmentId: String(i), size: a.b64.length } }))] } };
+      return { id, internalDate: String(m.fecha), payload: { mimeType: 'multipart/mixed', filename: '', headers, parts: [{ mimeType: 'text/plain', filename: '', body: { size: 3, data: firmados(Buffer.from(m.texto || 'hola')) } }, ...m.adj.map((a, i) => ({ mimeType: a.nombre.endsWith('pdf') ? 'application/pdf' : 'application/octet-stream', filename: a.nombre, body: { attachmentId: String(i), size: a.b64.length } }))] } };
     },
     Attachments: { get(yo, id, i) { return { data: firmados(Buffer.from(MAILS.find(x => x.id === id).adj[+i].b64, 'base64')) }; } } // Apps Script entrega bytes con signo
   }
 } };
-const Utilities = { DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, s) => firmados(crypto.createHash('sha256').update(s, 'utf8').digest()), base64Encode: d => Buffer.from(d.map(x => x & 255)).toString('base64') };
+const Utilities = { DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, s) => firmados(crypto.createHash('sha256').update(s, 'utf8').digest()), newBlob: d => ({ getDataAsString: () => Buffer.from(d.map(x => x & 255)).toString('utf8') }), base64Encode: d => Buffer.from(d.map(x => x & 255)).toString('base64') };
 const ContentService = { MimeType: { JSON: 'application/json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) };
 http.createServer((q, r) => {
   let c = []; q.on('data', x => c.push(x)); q.on('end', () => {

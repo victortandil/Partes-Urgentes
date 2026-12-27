@@ -1,10 +1,14 @@
 /**
  * Lector de SIPRE Gestión
  * Va dentro de la cuenta de Gmail de la sub coordinación. Solo lee: no puede enviar, mover ni borrar mails.
- * Entrega únicamente los mails con adjuntos Word, PDF o Excel, y solo a quien tenga la clave de la app.
+ * Entrega únicamente los mails con adjuntos Word, PDF o Excel, y el texto de invitaciones, reuniones y actos para la agenda.
+ * De los enviados, solo los que llevan esos mismos adjuntos: cumplimientos y radiogramas propios.
+ * Solo se los entrega a quien tenga la clave de la app.
  */
 const HUELLA = '__HUELLA__';
 const BUSCAR = x => 'has:attachment {filename:doc filename:docx filename:rtf filename:pdf' + (x ? ' filename:xls filename:xlsx' : '') + '} -in:sent after:';
+const EVENTOS = '-in:sent -subject:radiograma {subject:invitacion subject:invita subject:invitamos subject:foro subject:reunion subject:acto subject:ceremonia subject:aniversario subject:jornada subject:convocatoria subject:citacion subject:evento subject:desfile subject:agasajo subject:reprogramacion "lo invita" "los invita" "se invita" "adjunta invitacion" "agrado de invitar"} after:';
+const ES_EVENTO = /INVIT|FORO|REUNION|ACTO|CEREMONIA|ANIVERSARIO|JORNADA|CONVOCA|CITACION|EVENTO|DESFILE|AGASAJO|REPROGRAMA/;
 
 function doGet() {
   return ContentService.createTextOutput('Lector de SIPRE Gestión en marcha.');
@@ -16,10 +20,11 @@ function doPost(e) {
     const p = JSON.parse(e.postData.contents);
     const h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(p.k || '')).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
     if (h !== HUELLA) r = { error: 'clave' };
-    else if (p.t === 'quien') r = { casilla: Gmail.Users.getProfile('me').emailAddress, version: 2 };
+    else if (p.t === 'quien') r = { casilla: Gmail.Users.getProfile('me').emailAddress, version: 3 };
     else if (p.t === 'listar') r = listar(p);
     else if (p.t === 'datos') r = { mails: ids(p, 50).map(datos) };
     else if (p.t === 'bajar') r = bajar(p);
+    else if (p.t === 'textos') r = { mails: ids(p, 20).map(texto).filter(Boolean) };
     else r = { error: 'pedido' };
   } catch (x) {
     r = { error: 'gmail', detalle: String((x && x.message) || x).slice(0, 300) };
@@ -32,7 +37,7 @@ function ids(p, max) {
 }
 
 function listar(p) {
-  const o = { q: BUSCAR(p.xls) + Math.floor(p.desde) + (p.hasta ? ' before:' + Math.floor(p.hasta) : ''), maxResults: 100 };
+  const o = { q: (p.agenda ? EVENTOS : p.enviados ? BUSCAR(p.xls).replace('-in:sent', 'in:sent') : BUSCAR(p.xls)) + Math.floor(p.desde) + (p.hasta ? ' before:' + Math.floor(p.hasta) : ''), maxResults: 100 };
   if (p.pag) o.pageToken = String(p.pag);
   const l = Gmail.Users.Messages.list('me', o);
   return { ids: (l.messages || []).map(m => m.id), pag: l.nextPageToken || null };
@@ -42,6 +47,24 @@ function datos(id) {
   const m = Gmail.Users.Messages.get('me', id, { format: 'metadata', metadataHeaders: ['From', 'Subject', 'Message-ID'] }), c = {};
   ((m.payload && m.payload.headers) || []).forEach(h => { c[h.name.toLowerCase()] = h.value; });
   return { id: id, de: c.from || '', asunto: c.subject || '', mid: c['message-id'] || '', fecha: Number(m.internalDate) };
+}
+
+// Texto de una invitación, reunión o acto. De cualquier otro mail no entrega nada.
+function texto(id) {
+  const m = Gmail.Users.Messages.get('me', id, { format: 'full' }), c = {}, adj = [], t = {};
+  ((m.payload && m.payload.headers) || []).forEach(h => { c[h.name.toLowerCase()] = h.value; });
+  const ver = x => {
+    (x.parts || []).forEach(ver);
+    const ty = x.mimeType || '';
+    if (x.filename) { if (adj.indexOf(x.filename) < 0) adj.push(x.filename); return; }
+    if ((ty !== 'text/plain' && ty !== 'text/html') || t[ty] || !x.body || !x.body.data) return;
+    const d = x.body.data, b = Utilities.newBlob(typeof d === 'string' ? Utilities.base64DecodeWebSafe(d) : d);
+    t[ty] = b.getDataAsString('UTF-8');
+  };
+  ver(m.payload);
+  const s = t['text/plain'] || (t['text/html'] || '').replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<br[^>]*>|<\/(p|div|tr|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"');
+  if (!ES_EVENTO.test(((c.subject || '') + ' ' + s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase())) return null;
+  return { id: id, de: c.from || '', asunto: c.subject || '', fecha: Number(m.internalDate), texto: s.slice(0, 6000), adj: adj };
 }
 
 // Entrega hasta ocho mails por vez; si pesan mucho corta antes, y la app pide el resto en otra vuelta.

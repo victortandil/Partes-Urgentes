@@ -22,7 +22,7 @@ PRUEBA = os.environ.get("PARTES_PRUEBA_LECTOR", "")  # solo para las pruebas aut
 DIRECCION = re.compile(r"https://script\.google\.com/(?:a/macros/[\w.-]+/|macros/(?:u/\d+/)?)s/[\w-]{20,}/exec")
 RUIDO = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b")
 DIAS_PLANILLAS = 100  # planillas, cumplimientos y radiogramas: solo los recientes
-VERSION = 2  # la del código que se pega en Google; la 2 también entrega Excel
+VERSION = 3  # la del código que se pega en Google; la 2 también entrega Excel y la 3, el texto de las invitaciones
 SENAL = re.compile(r"\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA")
 ARGENTINA = timezone(timedelta(hours=-3))
 
@@ -79,7 +79,7 @@ class _MasDespacio(Exception):
 
 
 def _pedir(url, clave, tipo, **d):
-    _cupo({"datos": 20, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))))
+    _cupo({"datos": 20, "textos": 20, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))))
     cuerpo = json.dumps({"k": clave, "t": tipo, **d}).encode()
     ultimo = "Google no responde. Se vuelve a intentar en la próxima lectura."
     for i in range(3):
@@ -138,6 +138,58 @@ def interesa(de, asunto, conocido, fecha=0):
     return bool(conocido) and (not RUIDO.search(a) or fecha / 1000 > time.time() - DIAS_PLANILLAS * 86400)
 
 
+def leer_agenda(conf, ya):
+    """Invitaciones, reuniones y actos del último año. Hace falta el lector 3."""
+    if conf.get("version", 1) < 3:
+        return []
+    desde, faltan, pag, r = int(time.time()) - 365 * 86400, [], None, []
+    if conf.get("agenda"):
+        desde = max(desde, int(conf["agenda"]) - 5 * 86400)
+    empezo = int(time.time())
+    while True:
+        j = pedir(conf["url"], conf["clave"], "listar", desde=desde, pag=pag, agenda=True)
+        faltan += [i for i in j["ids"] if not ya(i)]
+        pag = j.get("pag")
+        if not pag:
+            break
+    casilla = conf.get("casilla", "").lower()
+    for k in range(0, len(faltan), 20):
+        r += [m for m in pedir(conf["url"], conf["clave"], "textos", ids=faltan[k:k + 20])["mails"] if email.utils.parseaddr(m["de"])[1].lower() != casilla]
+    conf["agenda"] = empezo
+    return r
+
+
+PROPIA = "Sub Coordinación"
+
+
+def leer_enviados(conf, ya, procesar, anotar):
+    """Cumplimientos y radiogramas que mandó la propia sub coordinación, de los últimos 100 días. Hace falta el lector 3."""
+    if conf.get("version", 1) < 3:
+        return
+    empezo, faltan, pag, xls = int(time.time()), [], None, {"xls": True, "omitir": OMITIR.pattern}
+    desde = max(empezo - DIAS_PLANILLAS * 86400, int(conf.get("enviados") or 0) - 3 * 86400)
+    while True:
+        j = pedir(conf["url"], conf["clave"], "listar", desde=desde, pag=pag, enviados=True, **xls)
+        faltan += [i for i in j["ids"] if not ya(i)]
+        pag = j.get("pag")
+        if not pag:
+            break
+    for k in range(0, len(faltan), 50):
+        cola = {m["id"]: m for m in pedir(conf["url"], conf["clave"], "datos", ids=faltan[k:k + 50])["mails"]}
+        while cola:
+            r = pedir(conf["url"], conf["clave"], "bajar", ids=list(cola)[:8], **xls)["mails"]
+            if not r:
+                raise ErrorCorreo("El lector no entregó los adjuntos enviados. Se reintenta en la próxima lectura.")
+            for m in r:
+                d = cola.pop(m["id"])
+                f = datetime.fromtimestamp(d["fecha"] / 1000, ARGENTINA).strftime("%Y-%m-%d %H:%M")
+                for a in m["adj"]:
+                    if a.get("b64") and not a["pdf"]:
+                        procesar(base64.b64decode(a["b64"] + "=="), a["nombre"], d["asunto"][:300], f)
+                anotar(m["id"])
+    conf["enviados"] = empezo
+
+
 def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
     """ya_leido(id), conocido(de) -> CPR o None, procesar(info, adjuntos), avanzar(ids, ultima). Devuelve cuántos mails nuevos leyó."""
     def hablar(tipo, **d):
@@ -159,7 +211,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
         pag = r.get("pag")
         if not pag:
             break
-    if conf.get("ultima") and conf.get("repaso", 0) < conf["version"]:
+    if conf.get("ultima") and conf.get("repaso", 0) < min(conf["version"], 2):
         # primera lectura con esta versión: vuelve por lo que antes se salteaba (radiogramas y, con el lector nuevo, Excel)
         viejos, pag = [], None
         while True:
