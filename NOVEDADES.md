@@ -1,6 +1,4 @@
-- Se pueden tocar las órdenes de servicio, C.O.P. y D.M.P.T. que se citan en partes y radiogramas: muestran qué ordenan, fechas, horarios, lugares y personal
-- Los artículos de ley citados van en cursiva y subrayados: al tocarlos muestran el artículo completo de la página oficial
-- Los códigos CIE-10 muestran su significado
-- Agenda, Operativos: los de hoy, los próximos días y los ya realizados
-- Localidades: por cada CPR, operativos vigentes, entidades y contactos del vademécum, y noticias policiales de la última semana
-- Los traslados del personal se completan con los D.M.P.T.
+- Resumen semanal en una página PDF, de todos los CPR o de uno: hechos, comparación con la semana anterior, operativos, órdenes sin responder y alertas
+- Delitos contra patrullaje: en qué día y horario pasan los hechos y en cuáles hay operativos, además de las zonas
+- Hechos posiblemente relacionados, también entre distintos partidos, con el motivo de cada coincidencia
+- Prensa: marca las noticias rurales que no tienen un parte parecido
