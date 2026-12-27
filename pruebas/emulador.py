@@ -82,12 +82,12 @@ def app():
     finally: G.kill()
 def actualizar():
     adb("uninstall", PKG); log(adb("install", APK, t=300)); sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); sh(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow"); ver = lambda: (re.search(r"versionName=(\S+)", sh(f"dumpsys package {PKG}")) or [0, ""])[1]; log("antes", ver()); w = abrir(); time.sleep(4)
-    ok("ve la versión nueva", hasta(lambda: w.js("try{const n=await buscarVersion();return n&&n.v}catch(e){window.__ultimo=e.message;return ''}") or time.sleep(12), 240), w.js("return NUEVA?NUEVA.url:window.__ultimo")); w.js("NP.instalar(NUEVA.url)")
+    ok("ve la versión nueva", hasta(lambda: w.js("try{const n=await buscarVersion();return n&&n.v}catch(e){window.__ultimo=e.message;return ''}") or time.sleep(12), 240), w.js("return NUEVA?NUEVA.url:window.__ultimo")); log("instalación", w.js("return NP.callada()")); ok("empieza sola", hasta(lambda: w.js("vigilarVersion();return !!BAJA") or ver() not in ("", "0.0.1"), 45), w.js("return [VIN&&1,!!NUEVA,NP.callada(),desocupada(),Date.now()-ABRIO]")) or w.js("NP.instalar(NUEVA.url)")
     for _ in range(60):
         time.sleep(3); x = sh("uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml"); m = re.search(r'text="(?:Update|Actualizar|Install|Instalar)"[^>]*package="[^"]*packageinstaller[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
         if m: foto("c1_confirmar"); a = list(map(int, m.groups())); sh(f"input tap {(a[0] + a[2]) // 2} {(a[1] + a[3]) // 2}")
         if ver() not in ("", "0.0.1"): break
-    ok("se actualizó", ver() not in ("", "0.0.1"), ver()); foto("c2_final")
+    ok("se actualizó", ver() not in ("", "0.0.1"), ver()); time.sleep(6); foto("c2_final"); log("al frente", sh("dumpsys activity activities | grep -m1 topResumedActivity").strip()); log("aviso", "se actualiz" in sh("dumpsys notification --noredact"))
 sh("echo '_ --disable-gpu-rasterization' > /data/local/tmp/webview-command-line")  # el dibujado por GPU del WebView voltea al emulador
 sh("wm size 540x1200; wm density 210; settings put global hide_error_dialogs 1; settings put global heads_up_notifications_enabled 0; pm disable-user --user 0 com.google.android.gms; locksettings set-pin 1234; svc power stayon true"); time.sleep(20); sh("input keyevent 224; input keyevent 82"); time.sleep(2); sh("input text 1234; input keyevent 66"); time.sleep(3)
 try: globals()[sys.argv[1]]()

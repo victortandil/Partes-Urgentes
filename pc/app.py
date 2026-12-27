@@ -1,5 +1,6 @@
 """SIPRE Gestión - servidor web. Uso: python app.py [--demo]"""
 import base64
+import calendar
 import csv
 import email.utils
 import hashlib
@@ -29,6 +30,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import actualizar
 import casilla
+import copia
 import correo
 import excel
 import lector
@@ -117,6 +119,7 @@ app = Flask(__name__, static_folder=None)
 app.secret_key = _SECRETO
 app.config.update(MAX_CONTENT_LENGTH=60_000_000, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_NAME="partes_demo" if DEMO else "partes", PERMANENT_SESSION_LIFETIME=timedelta(days=7))
+OCIO = int(os.environ.get("PARTES_PRUEBA_OCIO") or 300)
 candado = threading.Lock()  # una sola importación por vez
 LECTURA, PARAR, AVANCE = threading.Lock(), threading.Event(), {}  # una sola lectura de la casilla por vez
 
@@ -219,6 +222,12 @@ def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_ex
         ya = c.execute("SELECT 1 FROM planillas WHERE hash=?", (h,)).fetchone()
         c.execute("INSERT OR IGNORE INTO planillas VALUES(?,?,?,?,?,?)", (h, pl["cpr"], pl["fecha"], recibido or ahora(), nombre, json.dumps(pl, ensure_ascii=False)))
         return "repetido" if ya else "planilla", f"Móviles de CPR {pl['cpr']} del {'/'.join(reversed(pl['fecha'].split('-')))}", None
+    return guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto, cpr_remitente, avisos_extra, exigir_parte)
+
+
+def guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto="", cpr_remitente=None, avisos_extra=(), exigir_parte=True, previos=()):
+    """previos: hechos que ya estaban en la PC y que una copia del celular no tiene que cambiar."""
+    archivo = None if not ruta or ruta.startswith("mail:") else ruta
     r = lector.leer_parte(texto, encabezado, nombre, asunto, cpr_remitente)
     if exigir_parte and not r["es_parte"]:
         return "no_es_parte", f"Es de otro CPR ({r['otro_cpr']})" if r["otro_cpr"] else "El documento no parece un parte urgente", None
@@ -229,6 +238,9 @@ def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_ex
         viejo = next((x for x in iguales if mismo_hecho(c, x, d, r["personas"])), None)
         if iguales and not viejo:
             avisos.append(f"El CPR ya usó el número {d['nro']} para otro hecho ({iguales[0]['tipo']}, {'/'.join(reversed((iguales[0]['fecha'] or '').split('-')))})")
+    if viejo and viejo["id"] in previos:
+        c.execute("INSERT OR IGNORE INTO archivos VALUES(?,?,?,?,?)", (h, viejo["id"], nombre, "", ahora()))
+        return "repetido", "Ya estaba cargado en la PC", viejo["id"]
     if viejo and not viejo["editado"] and all((d[k] or None) == (viejo[k] or None) for k in CAMPOS):
         c.execute("INSERT OR REPLACE INTO archivos VALUES(?,?,?,?,?)", (h, viejo["id"], nombre, ruta, ahora()))
         return "repetido", "Mismo parte, sin cambios", viejo["id"]
@@ -248,14 +260,14 @@ def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_ex
             if r["personas"]:
                 poner_personas(c, hid, r["personas"])
         c.execute("UPDATE hechos SET avisos=?,estado='revisar',archivo=?,nombre_archivo=?,modificado=? WHERE id=?",
-                  (json.dumps(list(dict.fromkeys(avisos)), ensure_ascii=False), ruta, nombre, ahora(), hid))
+                  (json.dumps(list(dict.fromkeys(avisos)), ensure_ascii=False), archivo, nombre, ahora(), hid))
     else:
         resultado = "nuevo"
         cur = c.execute(
             f"INSERT INTO hechos({','.join(CAMPOS)},avisos,estado,origen,archivo,nombre_archivo,creado,modificado) "
             f"VALUES({','.join('?' * (len(CAMPOS) + 7))})",
             [d[k] for k in CAMPOS] + [json.dumps(avisos, ensure_ascii=False), "revisar" if avisos else "ok",
-                                      origen, ruta, nombre, ahora(), ahora()])
+                                      origen, archivo, nombre, ahora(), ahora()])
         hid = cur.lastrowid
         poner_personas(c, hid, r["personas"])
     c.execute("INSERT OR REPLACE INTO archivos VALUES(?,?,?,?,?)", (h, hid, nombre, ruta, ahora()))
@@ -473,8 +485,12 @@ def _cerrar(_):
         c.close()
 
 
+USO = {"t": time.time()}  # último pedido de una ventana abierta: la app no se reinicia mientras se usa
+
+
 @app.before_request
 def _anti_csrf():
+    USO["t"] = time.time()
     if request.method not in ("GET", "HEAD") and request.headers.get("X-Partes") != "1":
         abort(403)
 
@@ -574,7 +590,7 @@ def estado():
             r["lector_viejo"] = m.get("metodo") == "google" and bool(m.get("ultima")) and m.get("version", 1) < casilla.VERSION
             r["lector_version"] = m.get("version", 1)
             if es_local():
-                r["actualizacion"] = {**actualizar.estado, "puede": actualizar.INSTALADA}
+                r["actualizacion"] = {**actualizar.estado, "puede": actualizar.INSTALADA, "auto": cfg(bd(), "auto", True), "sola": cfg(bd(), "auto", True) and actualizar.toca(CASA / "actualizacion")}
             r["correo_listo"] = bool((cfg(bd(), "correo") or {}).get("clave"))
     return jsonify(r)
 
@@ -837,7 +853,7 @@ def hecho(hid):
     h = dict(buscar(hid))
     h["avisos"] = json.loads(h["avisos"])
     h["personas"] = [dict(p) for p in bd().execute("SELECT * FROM personas WHERE hecho_id=? ORDER BY id", (hid,))]
-    h["archivos"] = [dict(a) for a in bd().execute("SELECT hash,nombre,recibido FROM archivos WHERE hecho_id=? ORDER BY recibido DESC", (hid,))]
+    h["archivos"] = [dict(a) for a in bd().execute("SELECT hash,nombre,recibido FROM archivos WHERE hecho_id=? AND ruta<>'' ORDER BY recibido DESC", (hid,))]
     auditar(bd(), g.u["usuario"], "Consulta", etiqueta(h))
     bd().commit()
     return jsonify(h)
@@ -951,7 +967,23 @@ def original(hid, h):
     a = bd().execute("SELECT * FROM archivos WHERE hash=? AND hecho_id=?", (h, hid)).fetchone()
     if not a:
         abort(404)
-    return send_file(DATOS / "originales" / a["ruta"], as_attachment=True, download_name=a["nombre"], mimetype="application/octet-stream")
+    ruta = a["ruta"]
+    if ruta.startswith("mail:"):  # vino en la copia de un celular: el original se baja recién ahora
+        mid, _, i = ruta[5:].partition("#")
+        conf = cfg(bd(), "correo") or {}
+        try:
+            xls = {"xls": True, "omitir": excel.OMITIR.pattern} if conf.get("version", 1) >= 2 else {}
+            ms = casilla.pedir(conf["url"], secreto.descifrar(conf["clave"]), "bajar", ids=[mid], **xls)["mails"]
+        except (KeyError, correo.ErrorCorreo, secreto.NoSePuede) as e:
+            return falla(str(e) if not isinstance(e, KeyError) else "Primero hay que conectar la casilla.")
+        l = [x for x in (ms[0]["adj"] if ms else []) if x.get("b64")]
+        x = next((x for x in l if x["nombre"] == a["nombre"]), l[int(i)] if i.isdigit() and int(i) < len(l) else None)
+        if not x:
+            return falla("El original ya no está en la casilla.", 404)
+        ruta = guardar_archivo(base64.b64decode(x["b64"] + "=="), a["nombre"])[1]
+        bd().execute("UPDATE archivos SET ruta=? WHERE hash=?", (ruta, h))
+        bd().commit()
+    return send_file(DATOS / "originales" / ruta, as_attachment=True, download_name=a["nombre"], mimetype="application/octet-stream")
 
 
 @app.post("/api/subir")
@@ -1072,7 +1104,7 @@ def ver_config():
     return jsonify(correo={"usuario": x.get("usuario", ""), "carpeta": x.get("carpeta", "INBOX"), "minutos": x.get("minutos", 5),
                            "desde": x.get("desde", f"{date.today().year}-01-01"), "activo": bool(x.get("activo")),
                            "tiene_clave": bool(x.get("clave")) and x.get("metodo") != "google", "metodo": x.get("metodo") or ("clave" if x.get("clave") else ""),
-                           "url": x.get("url", ""), "casilla": x.get("casilla", "")},
+                           "url": x.get("url", ""), "casilla": x.get("casilla", ""), "meses": x.get("meses") or meses_hasta(x.get("desde")), "ultima": x.get("ultima")},
                    remitentes=cfg(bd(), "remitentes", REMITENTES), cifrado=secreto.CIFRA, red=bool(cfg(bd(), "red")), direcciones=[f"http://{d}:{PUERTO}" for d in direcciones()],
                    auditoria=[dict(a) for a in bd().execute("SELECT * FROM auditoria ORDER BY id DESC LIMIT 100")],
                    usuarios=[dict(u) for u in bd().execute("SELECT id,usuario,nombre,rol,cpr,activo FROM usuarios ORDER BY nombre")])
@@ -1160,7 +1192,12 @@ def poner_lector():
     j, c = cuerpo(), bd()
     viejo = cfg(c, "correo") or {}
     try:
-        n = {"metodo": "google", "minutos": min(120, max(1, int(j.get("minutos") or 5))), "desde": date.fromisoformat(j.get("desde", "")).isoformat(), "activo": bool(j.get("activo"))}
+        n = {"metodo": "google", "minutos": min(120, max(1, int(j.get("minutos") or 5))), "activo": bool(j.get("activo"))}
+        if j.get("meses"):
+            n["meses"] = int(j["meses"])
+            n["desde"] = hace_meses(n["meses"]) if n["meses"] != viejo.get("meses") else viejo["desde"]
+        else:
+            n["desde"] = date.fromisoformat(j.get("desde", "")).isoformat()
     except (ValueError, TypeError):
         return falla("Revisar la fecha y los minutos.")
     if not cfg(c, "lector_clave"):
@@ -1190,6 +1227,49 @@ def poner_lector():
     return jsonify(ok=True, casilla=n["casilla"])
 
 
+def hace_meses(n):
+    if n not in (1, 3, 6, 12):
+        raise ValueError
+    h = date.today()
+    a, q = h.year + (h.month - 1 - n) // 12, (h.month - 1 - n) % 12 + 1
+    return date(a, q, min(h.day, calendar.monthrange(a, q)[1])).isoformat()
+
+
+def meses_hasta(desde):
+    return next((n for n in (1, 3, 6) if desde and desde >= hace_meses(n)), 12)
+
+
+@app.put("/api/config/meses")
+@requiere("coordinacion")
+def poner_meses():
+    """Cuánto para atrás se lee la casilla. Si se alarga, se vuelve a listar y se baja solo lo que falta."""
+    c = bd()
+    try:
+        n = int(cuerpo().get("meses"))
+        desde = hace_meses(n)
+    except (ValueError, TypeError):
+        abort(400)
+    if not (cfg(c, "correo") or {}).get("clave"):
+        return falla("Primero hay que conectar la casilla.")
+    PARAR.set()
+    try:
+        with LECTURA:
+            conf = cfg(c, "correo")
+            mas = desde < conf.get("desde", "")
+            conf.update(meses=n, desde=desde)
+            if mas:
+                conf.pop("ultima", None)
+                conf.pop("ultimo_uid", None)
+            cfg_poner(c, "correo", conf)
+            auditar(c, g.u["usuario"], "Configuración de mail", f"lee desde {desde}")
+            c.commit()
+    finally:
+        PARAR.clear()
+    if mas:
+        threading.Thread(target=leer_correo, daemon=True).start()
+    return jsonify(desde=desde, lee=mas)
+
+
 @app.post("/api/celular")
 @requiere("coordinacion")
 def codigo_celular():
@@ -1208,7 +1288,65 @@ def codigo_celular():
     return jsonify(codigo="PU2." + base64.urlsafe_b64encode(json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode()).decode().rstrip("="))
 
 
+@app.post("/api/copia")
+@requiere("coordinacion")
+def cargar_copia():
+    """Datos que preparó un celular: la pantalla ya los descifró con el código de la persona."""
+    if not es_local():
+        return falla("La copia se abre desde la PC donde está instalada la app.", 403)
+    request.max_content_length = 200_000_000
+    f, c = request.files.get("datos"), bd()
+    if not f:
+        abort(400)
+    PARAR.set()
+    try:
+        j = copia.abrir(f.read())
+        if not LECTURA.acquire(timeout=60):
+            return falla("Se está leyendo la casilla. Probar de nuevo en unos minutos.")
+        try:
+            with candado:
+                nueva = copia.conectar(sys.modules[__name__], c, j)
+                n = copia.cargar(sys.modules[__name__], c, j)
+                auditar(c, g.u["usuario"], "Copia de un celular", f"{n['partes']} partes, {n['planillas']} planillas y radiogramas, {n['mano']} datos cargados a mano")
+                c.commit()
+        finally:
+            LECTURA.release()
+    except (correo.ErrorCorreo, secreto.NoSePuede) as e:
+        c.rollback()
+        return falla(str(e))
+    finally:
+        PARAR.clear()
+    threading.Thread(target=leer_correo, daemon=True).start()
+    return jsonify(**n, conectada=nueva)
+
+
+@app.post("/api/cerrar")
+@requiere(*GESTION)
+def salir_app():
+    """Cierra la app del todo: deja de leer la casilla hasta que se abra de nuevo."""
+    if not es_local():
+        return falla("La app se cierra desde la PC donde está instalada.", 403)
+    auditar(bd(), g.u["usuario"], "Salida de la app")
+    bd().commit()
+
+    def cerrar():
+        time.sleep(.7)
+        PARAR.set()
+        candado.acquire(timeout=5)  # que no quede un parte a medio guardar
+        os._exit(0)
+    threading.Thread(target=cerrar, daemon=True).start()
+    return jsonify(ok=True)
+
+
 # ---- versión
+@app.put("/api/config/auto")
+@requiere("coordinacion")
+def poner_auto():
+    cfg_poner(bd(), "auto", bool(cuerpo().get("auto")))
+    bd().commit()
+    return jsonify(ok=True)
+
+
 @app.get("/api/version")
 def ver_version():
     return jsonify({k: actualizar.estado[k] for k in ("version", "bajando", "error")})
@@ -1272,6 +1410,15 @@ def direcciones():
     except OSError:
         pass
     return sorted(x for x in r if not x.startswith("127."))
+
+
+def se_puede_actualizar():
+    """Nadie está usando la app y la persona no apagó la actualización automática."""
+    c = abrir()
+    try:
+        return time.time() - USO["t"] > OCIO and cfg(c, "auto", True)
+    finally:
+        c.close()
 
 
 def preparar():

@@ -40,7 +40,7 @@ def main():
     m.preparar()
     threading.Thread(target=m.servir, daemon=True).start()
     if not m.DEMO:
-        threading.Thread(target=actualizar.vigilar, daemon=True).start()
+        threading.Thread(target=actualizar.vigilar, args=(m.CASA / "actualizacion", m.se_puede_actualizar), daemon=True).start()
     for _ in range(60):
         if viva():
             break

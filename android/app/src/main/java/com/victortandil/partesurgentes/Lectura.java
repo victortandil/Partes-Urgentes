@@ -45,6 +45,19 @@ public class Lectura extends Service {
     static int minutos(Context c) { return prefs(c).getInt("minutos", 15); }
     static void minutos(Context c, int m) { prefs(c).edit().putInt("minutos", Math.max(BuildConfig.DEBUG ? 1 : 5, Math.min(240, m))).apply(); if (viva != null) { viva.programar(); viva.getSystemService(NotificationManager.class).notify(NOTA, viva.nota()); } }
 
+    /** Se estaba usando al actualizar: después hay que volver a abrirla. */
+    static void reabrir(Context c, boolean si) { prefs(c).edit().putBoolean("reabrir", si).commit(); }
+    private static void seActualizo(Context c) {
+        if (!prefs(c).getBoolean("reabrir", false)) return;
+        reabrir(c, false);
+        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        NotificationChannel k = new NotificationChannel("version", "Actualizaciones", NotificationManager.IMPORTANCE_HIGH);
+        m.createNotificationChannel(k);
+        m.notify(9, deAlerta(c, "SIPRE Gestión se actualizó", "Versión " + BuildConfig.VERSION_NAME + ". Tocar para abrirla", PendingIntent.getActivity(c, 5, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).setChannelId("version").build());
+        try { c.startActivity(i); } catch (RuntimeException e) { Log.w(MainActivity.TAG, "Android no dejó reabrir: " + e.getMessage()); } // desde Android 10 suele quedar solo la notificación
+    }
+
     static void iniciar(Context c) {
         prefs(c).edit().putBoolean("activa", true).apply();
         if (viva != null) return;
@@ -165,6 +178,7 @@ public class Lectura extends Service {
         @Override public void onReceive(Context c, Intent i) {
             String a = i.getAction();
             if ((Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) && activa(c)) iniciar(c);
+            if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) seActualizo(c);
         }
     }
 }

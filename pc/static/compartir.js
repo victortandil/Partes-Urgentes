@@ -27,3 +27,7 @@ function compartirApp() {
     mandarCopia ? paso(3, 'Pasarle los datos ya leídos', el('p', {}, 'Así no tiene que leer todo el año de nuevo: abre la copia y sigue desde ahí con los partes nuevos.'), el('button.btn.p', { onclick: () => mandarCopia(compartirApp) }, 'Enviar copia de los datos')) : null]);
 }
 EXTRA_MAS.push(['Compartir la app', 'Instalarla y vincularla en otro celular', 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6', () => compartirApp()]);
+
+// ---------------------------------------------------------------- actualización automática: al abrir la app o cuando no se está usando
+const ABRIO = Date.now(); let TOCO = Date.now(); for (const t of ['pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(t, () => { TOCO = Date.now(); }, { passive: true, capture: true });
+const desocupada = () => { const a = document.activeElement; if (!S.u || $('dialog') || S.ubicar || a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false; return document.hidden || Date.now() - ABRIO < 90000 || Date.now() - TOCO > 120000; };

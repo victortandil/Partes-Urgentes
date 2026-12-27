@@ -47,6 +47,19 @@ def buscar():
     return estado["nueva"]
 
 
+def _intentos(carpeta):
+    try:
+        j = json.loads((Path(carpeta) / "intentos.json").read_text())
+        return j["n"] if j["v"] == estado["nueva"] else 0
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+
+
+def toca(carpeta):
+    """Si corresponde actualizar sin que lo pidan. Después de dos intentos con la misma versión queda solo el botón."""
+    return bool(INSTALADA and estado["nueva"] and estado["bajando"] is None and _intentos(carpeta) < 2)
+
+
 def instalar(carpeta, al_salir):
     """Baja el instalador, comprueba que esté entero y lo corre. La app se cierra y vuelve a abrirse sola."""
     if not INSTALADA:
@@ -60,6 +73,7 @@ def instalar(carpeta, al_salir):
         try:
             estado.update(bajando=0, error="")
             Path(carpeta).mkdir(parents=True, exist_ok=True)
+            (Path(carpeta) / "intentos.json").write_text(json.dumps({"v": estado["nueva"], "n": _intentos(carpeta) + 1}))
             destino, h, n = Path(carpeta) / ARCHIVO, hashlib.sha256(), 0
             with _abrir(_hallada["url"]) as r, open(destino, "wb") as f:
                 while b := r.read(1 << 18):
@@ -82,10 +96,18 @@ def instalar(carpeta, al_salir):
     threading.Thread(target=tarea, daemon=True).start()
 
 
-def vigilar():
+def vigilar(carpeta, libre):
+    """Busca al arrancar y cada hora. Si nadie está usando la app, instala la versión nueva y se vuelve a abrir."""
     while True:
         try:
             buscar()
         except Exception as e:
             logging.info("No se pudo buscar una versión nueva: %s", e)
-        time.sleep(6 * 3600)
+        for _ in range(60):
+            time.sleep(60 if "PARTES_PRUEBA_OCIO" not in os.environ else 1)
+            try:
+                if toca(carpeta) and libre():
+                    logging.info("Se actualiza sola a la %s", estado["nueva"])
+                    instalar(carpeta, lambda: os._exit(0))
+            except Exception:
+                logging.exception("Actualización automática")

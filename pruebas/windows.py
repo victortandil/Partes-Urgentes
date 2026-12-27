@@ -14,7 +14,7 @@ class V(BaseHTTPRequestHandler):
         r = b if self.path == "/exe" else json.dumps({"tag_name": "v" + VER, "body": "prueba", "assets": [{"name": EXE.name, "size": len(b), "digest": "sha256:" + hashlib.sha256(b).hexdigest(), "browser_download_url": "http://127.0.0.1:9500/exe"}]}).encode()
         self.send_response(200); self.send_header("Content-Length", str(len(r))); self.end_headers(); self.wfile.write(r)
 threading.Thread(target=HTTPServer(("127.0.0.1", 9500), V).serve_forever, daemon=True).start(); G = subprocess.Popen(["node", str(R / "pruebas/google_falso.js"), "9400"])
-os.environ.update(PARTES_PRUEBA_VERSIONES="http://127.0.0.1:9500/v", PARTES_PRUEBA_LECTOR="http://127.0.0.1:9400/exec")
+os.environ.update(PARTES_PRUEBA_VERSIONES="http://127.0.0.1:9500/v", PARTES_PRUEBA_LECTOR="http://127.0.0.1:9400/exec", PARTES_PRUEBA_OCIO="25")
 def gf(ruta, b=""): return json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:9400" + ruta, b.encode())))
 op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 def api(ruta, metodo="GET", d=None):
@@ -41,9 +41,14 @@ try:
     api("/api/config/lector", "PUT", dict(url="http://127.0.0.1:9400/exec", desde="2024-01-01", minutos=5, activo=True)); ok("clave protegida por Windows", api("/api/celular", "POST", dict(nombre="x"))["codigo"].startswith("PU2."))
     ok("lee la casilla", hasta(lambda: len(api("/api/hechos")) == 13, 40), len(api("/api/hechos")))
     n = subprocess.run(["tasklist", "/FI", "IMAGENAME eq PartesUrgentes.exe"], capture_output=True, text=True).stdout.count("PartesUrgentes.exe"); ok("queda en marcha junto al reloj", n >= 1, n)
+    api("/api/config/auto", "PUT", dict(auto=False)); time.sleep(40); ok("con la automática apagada no se toca", api("/api/estado")["version"] == "0.0.1")
     api("/api/actualizar", "POST", dict(buscar=True)); e = api("/api/estado"); ok("ve la versión nueva", e["actualizacion"]["nueva"] == VER and e["actualizacion"]["puede"])
     api("/api/actualizar", "POST", {}); ok("se actualiza y se abre sola", hasta(lambda: api("/api/estado")["version"] == VER, 180))
     ok("conserva datos y sesión", api(f"/api/hechos/{i}")["nro"] == 1 and len(api("/api/hechos")) == 13 and api("/api/config")["correo"]["metodo"] == "google")
+    subprocess.run(["taskkill", "/F", "/IM", "PartesUrgentes.exe"], capture_output=True); time.sleep(2); (APP / "_internal/version.properties").write_text("name=0.0.1\ncode=1\n"); (L / "Partes Urgentes Datos/actualizacion/intentos.json").unlink(missing_ok=True)
+    subprocess.Popen([str(APP / "PartesUrgentes.exe"), "--fondo"]); ok("vieja otra vez", hasta(lambda: api("/api/estado")["version"] == "0.0.1")); api("/api/config/auto", "PUT", dict(auto=True)); v = APP / "_internal/version.properties"
+    ok("sin uso, se actualiza sola", hasta(lambda: VER in v.read_text(), 200)); ok("y vuelve a abrirse", hasta(lambda: api("/api/estado")["version"] == VER, 90))
+    api("/api/cerrar", "POST", {}); time.sleep(5); ok("Salir la cierra del todo", "PartesUrgentes.exe" not in subprocess.run(["tasklist", "/FI", "IMAGENAME eq PartesUrgentes.exe"], capture_output=True, text=True).stdout)
 finally:
     for f in (L / "Partes Urgentes Datos").rglob("*.log"): print("----", f.name); print(f.read_text(errors="replace")[-2500:])
     subprocess.run(["taskkill", "/F", "/IM", "PartesUrgentes.exe"], capture_output=True); G.kill()

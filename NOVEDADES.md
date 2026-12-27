@@ -1,4 +1,5 @@
-- Resumen semanal en una página PDF, de todos los CPR o de uno: hechos, comparación con la semana anterior, operativos, órdenes sin responder y alertas
-- Delitos contra patrullaje: en qué día y horario pasan los hechos y en cuáles hay operativos, además de las zonas
-- Hechos posiblemente relacionados, también entre distintos partidos, con el motivo de cada coincidencia
-- Prensa: marca las noticias rurales que no tienen un parte parecido
+- En Windows se pueden traer los datos de un celular: partes, planillas, correcciones y todo lo cargado a mano. En el celular, "Enviar copia de los datos", "Para una PC"
+- Busca actualizaciones al abrir y cada hora, y se actualiza sola cuando no se está usando. En Windows se vuelve a abrir sola; en Android puede pedir una confirmación. Se puede apagar en Ajustes
+- Botón Salir en la pantalla principal: cierra la app del todo y deja de leer la casilla
+- Se elige cuánto para atrás leer los mails: 1, 3, 6 o 12 meses, en Ajustes. Acortarlo no borra lo cargado
+- Animaciones suaves al cambiar de sección; se apagan en Ajustes, Apariencia

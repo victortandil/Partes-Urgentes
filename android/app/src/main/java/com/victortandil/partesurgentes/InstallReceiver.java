@@ -14,6 +14,7 @@ public class InstallReceiver extends BroadcastReceiver {
             Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
             if (ask != null && a != null) a.runOnUiThread(() -> a.startActivity(ask));
         } else if (st != PackageInstaller.STATUS_SUCCESS && a != null) {
+            a.terminoInstalar(); Lectura.reabrir(c, false);
             String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             if (st == PackageInstaller.STATUS_FAILURE_ABORTED) a.js("cancel", "");
             else a.js("error", "No se pudo instalar" + (m == null ? "" : ": " + m));

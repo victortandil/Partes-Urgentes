@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         current = this;
+        getSystemService(android.app.NotificationManager.class).cancel(9);
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.marca));
         setContentView(root);
@@ -367,6 +368,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void despierto(boolean si) { runOnUiThread(() -> { if (web != null) web.setKeepScreenOn(si); }); }
         @JavascriptInterface public void barras(String color, boolean noche) { runOnUiThread(() -> { oscuro = noche; if (abierta) MainActivity.this.barras(noche); }); }
+        /** 2: se actualiza sin preguntar. 1: Android pide confirmar. 0: falta el permiso para instalar. */
+        @JavascriptInterface public int callada() {
+            if (!getPackageManager().canRequestPackageInstalls()) return 0;
+            if (Build.VERSION.SDK_INT < 31) return 1;
+            try { return getPackageName().equals(getPackageManager().getInstallSourceInfo(getPackageName()).getInstallingPackageName()) ? 2 : 1; } catch (PackageManager.NameNotFoundException e) { return 1; }
+        }
         @JavascriptInterface public void instalar(String url) {
             if (!url.toLowerCase().startsWith(VERSIONES)) { js("error", "Dirección no válida"); return; }
             if (!getPackageManager().canRequestPackageInstalls()) { porInstalar = url; runOnUiThread(() -> startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), ORIGENES)); return; }
@@ -383,7 +390,10 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { if (q == CAMARA) camara(r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED); }
 
     // ---------- actualización: Android solo la acepta si está firmada con la misma clave ----------
+    private final java.util.concurrent.atomic.AtomicBoolean instalando = new java.util.concurrent.atomic.AtomicBoolean();
+    void terminoInstalar() { instalando.set(false); }
     private void actualizar(String url) {
+        if (!instalando.compareAndSet(false, true)) return;
         PackageInstaller pi = getPackageManager().getPackageInstaller(); int sid = -1;
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -401,12 +411,14 @@ public class MainActivity extends Activity {
                     s.fsync(o);
                 }
                 js("inst", "");
+                Lectura.reabrir(this, hasWindowFocus());
                 PendingIntent p = PendingIntent.getBroadcast(this, sid, new Intent(this, InstallReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
                 s.commit(p.getIntentSender());
             }
         } catch (Exception e) {
             Log.e(TAG, "actualizar", e);
             if (sid >= 0) try { pi.abandonSession(sid); } catch (Exception ignored) { }
+            instalando.set(false);
             js("error", "Falló la descarga. Revisá la conexión.");
         }
     }

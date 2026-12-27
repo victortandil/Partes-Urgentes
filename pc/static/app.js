@@ -56,7 +56,8 @@ const TEMAS = [['institucional', 'Institucional', '#12294a', '#1b4f8f', '#d3ae5c
 let leerPref = k => { try { return localStorage.getItem('partes-' + k); } catch { return null; } };
 let ponerPref = (k, v) => { try { v === null ? localStorage.removeItem('partes-' + k) : localStorage.setItem('partes-' + k, v); } catch { avisar('Este navegador no permite guardar la preferencia.'); } };
 function tema() { const t = leerPref('tema'), r = document.documentElement; if (TEMAS.some(x => x[0] === t)) return t; return r.dataset.theme === 'dark' || r.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches ? 'noche' : 'institucional'; }
-function aplicarTema() { const t = tema(); document.documentElement.dataset.tema = t; const m = $('meta[name=theme-color]'); if (m) m.content = TEMAS.find(x => x[0] === t)[2]; }
+const conMov = () => !leerPref('sinmov') && !matchMedia('(prefers-reduced-motion:reduce)').matches;
+function aplicarTema() { const t = tema(); document.documentElement.dataset.tema = t; document.documentElement.toggleAttribute('data-mov', conMov()); const m = $('meta[name=theme-color]'); if (m) m.content = TEMAS.find(x => x[0] === t)[2]; }
 const NS = 'http://www.w3.org/2000/svg', svg = (t, a, ...h) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a || {})) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v); e.append(...h); return e; };
 const TRAZOS = { buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', agenda: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4M9 14h2M13 14h2M9 17h2', control: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4', vencer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M5 3 2.5 5.5M19 3l2.5 2.5', recursos: 'M8 4h8v3H8zM8 5H5v15h14V5h-3M8 11h1M12 11h4M8 15h1M12 15h4', radios: 'M5 9h14v11H5zM8 9l8-6M9 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 13h2M14 16h2', moviles: 'M3 16v-4l2-5h9l4 5h3v4h-2M8 16h7M3 16h1M5 12h13M6 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', inicio: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6', mapa: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', hechos: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', datos: 'M4 20h16M7 20v-7M12 20V5M17 20v-10', revisar: 'M9 11l3 3 8-9M20 12v8H4V4h11', prevencion: 'M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6zM8.500 12l2.500 2.500 4.500-5', personas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500', mas: 'M4 7h16M4 12h16M4 17h16', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' };
 const ico = k => svg('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: TRAZOS[k] }));
@@ -77,7 +78,7 @@ function paisaje() {
     p('M0 352C110 326 190 338 270 322S430 288 520 306 700 354 820 342 1010 290 1120 304 1330 350 1440 332V420H0z', 'l2'),
     p(`M0 ${H}C240 ${H - 8} 480 ${H + 4} 760 ${H - 2}S1240 ${H + 6} 1440 ${H - 4}V520H0z`, 'l3'), p(surcos, 'su'),
     p([[70, 1.05], [104, .8], [136, 1.15], [172, .9], [204, .7], [1180, .8], [1214, 1.1], [1250, .85], [1286, 1]].map(([x, k]) => arbol(x, H + 4, k)).join(''), 'l4'),
-    p(`M${cx - 26} ${H + 6}L${cx - 4} ${cy}h8L${cx + 26} ${H + 6}M${cx - 20} 330h40M${cx - 14} 288h28M${cx - 9} 248h18M${cx - 20} 330L${cx + 14} 288M${cx + 20} 330L${cx - 14} 288M${cx - 14} 288L${cx + 9} 248M${cx + 14} 288L${cx - 9} 248`, 'mo'), p(aspas + `M${cx + 6} ${cy - 3}h34l16 -13v32l-16 -13h-34z`, 'l4'), p(`M${cx + 44} ${H + 6}v-24h74v24z`, 'l4'),
+    p(`M${cx - 26} ${H + 6}L${cx - 4} ${cy}h8L${cx + 26} ${H + 6}M${cx - 20} 330h40M${cx - 14} 288h28M${cx - 9} 248h18M${cx - 20} 330L${cx + 14} 288M${cx + 20} 330L${cx - 14} 288M${cx - 14} 288L${cx + 9} 248M${cx + 14} 288L${cx - 9} 248`, 'mo'), svg('path', { d: aspas, class: 'l4 aspas', style: `transform-origin:${cx}px ${cy}px` }), p(`M${cx + 6} ${cy - 3}h34l16 -13v32l-16 -13h-34z`, 'l4'), p(`M${cx + 44} ${H + 6}v-24h74v24z`, 'l4'),
     p(postes, 'po'), p(hilos, 'hi'));
 }
 function apariencia() {
@@ -91,12 +92,14 @@ function apariencia() {
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ponerPref('escudo', c.toDataURL('image/png')); marco(); avisar('Escudo guardado.');
   }) });
   return el('section.caja.seccion', {}, el('h2', {}, 'Apariencia'), el('div.temas', { role: 'group', 'aria-label': 'Tema' }, TEMAS.map(([k, n, a, b, c]) => el('button', { type: 'button', 'aria-pressed': String(tema() === k), onclick: e => { ponerPref('tema', k); aplicarTema(); e.currentTarget.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget))); } }, el('i', {}, el('b', { style: 'background:' + a }), el('b', { style: 'background:' + b }), el('b', { style: 'background:' + c })), el('span.t', {}, n)))),
-    el('label.c', { style: 'margin-top:16px' }, 'Usar otro escudo', inp), leerPref('escudo') ? el('button.btn', { type: 'button', style: 'margin-top:10px', onclick: () => { ponerPref('escudo', null); marco(); } }, 'Volver al escudo original') : null,
+    el('label.k', { style: 'margin-top:16px' }, el('input', { type: 'checkbox', checked: !leerPref('sinmov'), onchange: e => { ponerPref('sinmov', e.target.checked ? null : '1'); aplicarTema(); } }), 'Animaciones'), el('label.c', { style: 'margin-top:16px' }, 'Usar otro escudo', inp), leerPref('escudo') ? el('button.btn', { type: 'button', style: 'margin-top:10px', onclick: () => { ponerPref('escudo', null); marco(); } }, 'Volver al escudo original') : null,
     el('label.c', { style: 'margin-top:16px' }, 'Otra imagen de fondo para el inicio', fondo), el('div.linea', { style: 'margin-top:10px' }, el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', null); ir('inicio'); } }, 'Foto del campo'), el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', 'dibujo'); ir('inicio'); } }, 'Paisaje dibujado'), el('button.btn', { type: 'button', onclick: () => { ponerPref('fondo', 'liso'); ir('inicio'); } }, 'Sin fondo')));
 }
 
 // agregados propios de cada versión (PC, celular): se ejecutan al armar la pantalla y al refrescar
 let abrirOriginal = null; // en el celular el original se baja de la casilla
+const MESES_L = [['1', 'Último mes'], ['3', 'Últimos 3 meses'], ['6', 'Últimos 6 meses'], ['12', 'Últimos 12 meses']];
+let salirApp = () => null; // cada equipo pone cómo se cierra del todo
 const AL_ARMAR = [], AL_AJUSTAR = [], EXTRA_MAS = [];
 // lee la casilla y avisa qué llegó; el celular lo reemplaza por su propia lectura
 let actualizarPartes = async () => { avisar('Buscando partes nuevos...'); const r = await api('correo/leer', 'POST', {}); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla || r.cumplimiento || r.radiograma ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.cumplimiento, 'cumplimientos'], [r.radiograma, 'radiogramas'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
@@ -144,8 +147,16 @@ function marco() {
     el('main', {}, el('div', { id: 'filtros' }), el('div', { id: 'vista' }))));
   AL_ARMAR.forEach(f => f()); filtros(); ir(S.vista);
 }
+// ---------------------------------------------------------------- animaciones: al entrar a una sección, no cada vez que se refresca
+let ENTRO = 0;
+function animarEntrada(nodos) {
+  const v = $('#vista'); v.classList.add('entra'); setTimeout(() => v.classList.remove('entra'), 1100); const l = nodos.flatMap(n => n.matches('.pag') ? [...n.children] : [n]).flatMap(n => n.matches('.kpis,.dos') ? [...n.children] : [n]).filter(n => !n.querySelector('.leaflet-container') && !n.matches('.leaflet-container')).slice(0, 12);
+  l.forEach((n, i) => n.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 35, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }));
+  for (const s of v.querySelectorAll('.kpi strong')) { const n = +s.textContent; if (!(n > 3)) continue; const t0 = performance.now(), paso = t => { const k = Math.min(1, (t - t0) / 500); s.textContent = String(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(paso); }; requestAnimationFrame(paso); }
+}
+AL_ARMAR.push(() => { const v = $('#vista'); if (!v || v.mira) return; v.mira = new MutationObserver(l => { if (Date.now() - ENTRO > 6000 || !conMov()) return; const n = l.flatMap(x => [...x.addedNodes]).filter(x => x.nodeType === 1 && x.isConnected); if (!n.length || n.every(x => x.matches('.vacio'))) return; ENTRO = 0; animarEntrada(n); }); v.mira.observe(v, { childList: true }); });
 function ir(v) {
-  S.vista = v; S.ubicar = null; if (v !== 'hechos') S.soloSin = false;
+  S.vista = v; S.ubicar = null; ENTRO = Date.now(); if (v !== 'hechos') S.soloSin = false;
   document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('#filtros').hidden = ['inicio', 'buscar', 'agenda', 'localidades', 'control', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
   const bm = $('#bmas'); if (bm) ['buscar', 'agenda', 'localidades', 'control', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
@@ -185,7 +196,7 @@ function verInicio() {
       el('p.res', {}, !S.hechos.length ? 'Todavía no hay partes cargados' : `${d24.length ? nombrar(d24.length, 'D') : 'Sin hechos'} en las últimas 24 horas`),
       d24.length ? el('p.det', {}, frase(d24) + '.') : s7.length ? el('p.det', {}, `En los últimos 7 días: ${frase(s7)}.`) : null,
       S.hechos.length ? el('p.det', {}, el('b', {}, i24.length ? nombrar(i24.length, 'I') : 'Sin infracciones'), ' en las últimas 24 horas', i24.length ? `: ${frase(i24).replace(/Infracción (?:de )?/g, '')}.` : '.', o24 ? ` Además, ${nombrar(o24, 'O')}.` : '') : null,
-      el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), gestiona() && !S.est.demo ? el('button.bact', { onclick: async e => { const b = e.currentTarget; b.disabled = true; await intentar(S.est.correo_listo ? actualizarPartes : async () => ir('ajustes'))(e); b.disabled = false; } }, S.est.correo_listo ? 'Actualizar partes' : 'Conectar la casilla') : null)),
+      el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), gestiona() && !S.est.demo ? el('button.bact', { onclick: async e => { const b = e.currentTarget; b.disabled = true; await intentar(S.est.correo_listo ? actualizarPartes : async () => ir('ajustes'))(e); b.disabled = false; } }, S.est.correo_listo ? 'Actualizar partes' : 'Conectar la casilla') : null, botonSalir())),
     jurisdiccion(por, mx, c => irA('mapa', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }))),
   el('div.pag', {}, el('div.kpis', {},
     kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores, ${D(mes).length} en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, () => irA('hechos', { per: '7' })), kpi('Infracciones en 7 días', i7.length, `${I(t14).length} en los 7 días anteriores`, () => irA('hechos', { per: '7', clase: 'I' })),
@@ -194,6 +205,11 @@ function verInicio() {
   el('section', { id: 'agehoy' }), el('section', { id: 'movhoy' }), el('section', { id: 'venhoy' }), el('section', { id: 'ctlhoy' }), el('div.dos', {}, el('section', {}, el('h2.s', {}, 'Últimos hechos'), el('div.caja.lista', {}, ult.length ? ult.map(fila) : el('p.sub', { style: 'padding:16px;margin:0' }, 'Sin hechos cargados.'))),
     el('section', {}, el('h2.s', {}, 'Últimos 30 días por CPR'), el('div.caja', { style: 'padding:6px 16px' }, el('table.cprs', {}, el('tr', {}, el('th', {}, 'CPR'), el('th.nn', {}, 'Hechos'), el('th.nn', {}, 'Infrac.'), el('th.nn', {}, 'Último hecho')), cprs.map(c => { const u = S.hechos.find(h => h.cpr === c && esDelito(h) && h.fecha && h.fecha <= iso(hoy)); return el('tr', {}, el('td', {}, el('button', { onclick: () => irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }) }, c)), el('td.nn', {}, String(por[c])), el('td.nn', {}, String(I(t30).filter(h => h.cpr === c).length)), el('td.nn', {}, u ? hace(u.fecha) : 'Sin datos')); })))))));
   resumenMoviles(); resumenVencer(); resumenControl(); if (gestiona()) resumenAgenda();
+}
+let SALE = 0; // la pantalla se puede volver a dibujar entre un toque y el otro
+function botonSalir() {
+  const f = salirApp(); if (!f) return null; const t = () => Date.now() - SALE < 6000 ? 'Confirmar: deja de leer' : 'Salir', poner = () => document.querySelectorAll('.bsalir').forEach(b => { b.textContent = t(); });
+  return el('button.bsalir', { onclick: async e => { if (Date.now() - SALE > 6000) { SALE = Date.now(); poner(); setTimeout(poner, 6100); return; } await intentar(f)(e); } }, t());
 }
 // los partidos de la jurisdicción, más claros cuantos más hechos
 function jurisdiccion(por, mx, alTocar) {
@@ -441,7 +457,7 @@ async function ficha(id) {
     bloqueSecuestro(h),
     h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, T(h.sintesis))] : null,
     [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp && (ippK(h.ipp) ? vin('i', ippK(h.ipp), h.ipp) : h.ipp)], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal && T(h.personal)], ['Confeccionó', h.confeccion && T(h.confeccion)], ['Firma', h.firma && T(h.firma)]]),
-    h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${a.hash}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null,
+    h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${encodeURIComponent(a.hash)}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null,
     (v => v.length ? el('div.vtodo', {}, el('h2', {}, 'Información vinculada'), v) : null)(vinculadoCon(h, h.personas))
   ], !gestiona() ? pieInf() : [...pieInf(),
     h.estado === 'revisar' ? el('button.btn.p', { onclick: guardar({ confirmar: true }) }, 'Dar por revisado') : null,
