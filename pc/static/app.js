@@ -35,7 +35,7 @@ const intentar = f => async ev => {
   if (b && 'disabled' in b) b.disabled = true;
   try { await f(ev); } catch (e) { avisar(e.message); } finally { if (b && 'disabled' in b) b.disabled = false; }
 };
-const S = { u: null, est: {}, hechos: [], vista: 'inicio', capa: 'puntos', f: { per: '365', desde: '', hasta: '', cpr: '', tipo: '', q: '' }, ubicar: null };
+const S = { u: null, est: {}, hechos: [], vista: 'inicio', capa: 'puntos', f: { per: '365', desde: '', hasta: '', cpr: '', clase: 'D', tipo: '', q: '' }, ubicar: null };
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dia = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
@@ -43,7 +43,9 @@ const mas = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); retur
 const fch = s => s ? s.split('-').reverse().join('/') : 'Sin fecha';
 const pu = h => h.nro ? `PU ${h.nro}/${h.anio || ''}` : 'PU sin número';
 const plano = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const contrav = h => S.est.contravenciones.includes(h.tipo);
+// los hechos son delitos; las infracciones y las otras intervenciones (siniestros, paraderos, hallazgos) van aparte
+const contrav = h => S.est.contravenciones.includes(h.tipo), clase = h => contrav(h) ? 'I' : (S.est.otras || []).includes(h.tipo) ? 'O' : 'D', esDelito = h => clase(h) === 'D';
+const CLASES = [['D', 'Hechos (delitos)'], ['I', 'Infracciones'], ['O', 'Otras intervenciones'], ['', 'Todos los partes']], nombrar = (n, c = S.f.clase) => `${n} ${{ D: ['hecho', 'hechos'], I: ['infracción', 'infracciones'], O: ['otra intervención', 'otras intervenciones'], '': ['parte', 'partes'] }[c][n === 1 ? 0 : 1]}`;
 const gestiona = () => S.u && S.u.rol !== 'cpr';
 const jefe = () => S.u && S.u.rol === 'coordinacion';
 const opciones = (l, v) => l.map(x => { const [a, b] = Array.isArray(x) ? x : [x, x]; return el('option', { value: a, selected: a === (v || '') }, b); });
@@ -171,24 +173,25 @@ setInterval(() => { if (!document.hidden) refrescar(false); }, 60000);
 function verInicio() {
   const hoy = new Date(), dias = n => { const a = iso(mas(hoy, 1 - n)), b = iso(hoy); return S.hechos.filter(h => h.fecha && h.fecha >= a && h.fecha <= b); };
   const lim = new Date(+hoy - 864e5), d1 = S.hechos.filter(h => { if (!h.fecha) return false; const [H, M] = (h.hora || '12:00').split(':').map(Number), t = dia(h.fecha); t.setHours(H, M); return t >= lim && t <= hoy; });
-  const s7 = dias(7), a7 = S.hechos.filter(h => h.fecha && h.fecha >= iso(mas(hoy, -13)) && h.fecha <= iso(mas(hoy, -7))), m30 = dias(30), mes = S.hechos.filter(h => h.fecha && h.fecha.slice(0, 7) === iso(hoy).slice(0, 7)), del = mes.filter(h => !contrav(h));
-  const irA = (v, f) => { Object.assign(S.f, { q: '', tipo: '', cpr: '' }, f); filtros(); ir(v); }, frase = l => contar(l, h => h.tipo).slice(0, 4).map(([t, n]) => `${t} ${n}`).join(', ');
+  const D = l => l.filter(esDelito), I = l => l.filter(contrav), t7 = dias(7), s7 = D(t7), i7 = I(t7), t14 = S.hechos.filter(h => h.fecha && h.fecha >= iso(mas(hoy, -13)) && h.fecha <= iso(mas(hoy, -7))), a7 = D(t14), t30 = dias(30), m30 = D(t30), mes = S.hechos.filter(h => h.fecha && h.fecha.slice(0, 7) === iso(hoy).slice(0, 7)), d24 = D(d1), i24 = I(d1), o24 = d1.length - d24.length - i24.length;
+  const irA = (v, f) => { Object.assign(S.f, { q: '', clase: 'D', tipo: '', cpr: '' }, f); filtros(); ir(v); }, frase = l => contar(l, h => h.tipo).slice(0, 4).map(([t, n]) => `${t} ${n}`).join(', ');
   const cprs = S.u.rol === 'cpr' ? [S.u.cpr] : S.est.cprs, por = Object.fromEntries(cprs.map(c => [c, m30.filter(h => h.cpr === c).length])), mx = Math.max(1, ...Object.values(por));
-  const ult = S.hechos.filter(h => !contrav(h) && h.fecha && h.fecha <= iso(hoy)).slice(0, 5), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
+  const ult = S.hechos.filter(h => esDelito(h) && h.fecha && h.fecha <= iso(hoy)).slice(0, 5), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
   const kpi = (t, n, d, f) => el('button.caja.kpi', { style: 'text-align:left', onclick: f }, el('span.sub', {}, t), el('strong', {}, String(n)), el('span.sub', {}, d));
   $('#vista').replaceChildren(el('section.porta', {}, paisaje(),
     el('div', {}, el('div.enc', {}, escudo(), el('div', {}, el('p.org', {}, 'Coordinación de Zona de Seguridad Rural Olavarría'), el('h1', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil'))),
       el('p.dia', {}, hoy.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())),
-      el('p.res', {}, !S.hechos.length ? 'Todavía no hay partes cargados' : d1.length ? `${d1.length} ${d1.length === 1 ? 'hecho' : 'hechos'} en las últimas 24 horas` : 'Sin hechos en las últimas 24 horas'),
-      el('p.det', {}, d1.length ? frase(d1) + '.' : s7.length ? `En los últimos 7 días: ${frase(s7)}.` : ''),
+      el('p.res', {}, !S.hechos.length ? 'Todavía no hay partes cargados' : `${d24.length ? nombrar(d24.length, 'D') : 'Sin hechos'} en las últimas 24 horas`),
+      d24.length ? el('p.det', {}, frase(d24) + '.') : s7.length ? el('p.det', {}, `En los últimos 7 días: ${frase(s7)}.`) : null,
+      S.hechos.length ? el('p.det', {}, el('b', {}, i24.length ? nombrar(i24.length, 'I') : 'Sin infracciones'), ' en las últimas 24 horas', i24.length ? `: ${frase(i24).replace(/Infracción (?:de )?/g, '')}.` : '.', o24 ? ` Además, ${nombrar(o24, 'O')}.` : '') : null,
       el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), gestiona() && !S.est.demo ? el('button.bact', { onclick: async e => { const b = e.currentTarget; b.disabled = true; await intentar(S.est.correo_listo ? actualizarPartes : async () => ir('ajustes'))(e); b.disabled = false; } }, S.est.correo_listo ? 'Actualizar partes' : 'Conectar la casilla') : null)),
     jurisdiccion(por, mx, c => irA('mapa', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }))),
   el('div.pag', {}, el('div.kpis', {},
-    kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores`, () => irA('hechos', { per: '7' })), kpi(`Hechos en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, mes.length, `${del.length} delitos, ${mes.length - del.length} contravenciones`, () => irA('datos', { per: '30' })),
-    kpi('Delitos esclarecidos este año', S.hechos.filter(h => h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => irA('hechos', { per: 'anio', tipo: '*D' })),
-    gestiona() ? kpi('Para revisar', S.est.pendientes || 0, 'partes con datos dudosos', () => ir('revisar')) : kpi('Sin coordenadas', S.hechos.filter(h => h.lat === null).length, 'no aparecen en el mapa', () => irA('hechos', { per: 'todo' }))),
-  el('section', { id: 'movhoy' }), el('section', { id: 'venhoy' }), el('div.dos', {}, el('section', {}, el('h2.s', {}, 'Últimos delitos'), el('div.caja.lista', {}, ult.length ? ult.map(fila) : el('p.sub', { style: 'padding:16px;margin:0' }, 'Sin delitos cargados.'))),
-    el('section', {}, el('h2.s', {}, 'Actividad por CPR'), el('div.caja', { style: 'padding:6px 16px' }, el('table.cprs', {}, el('tr', {}, el('th', {}, 'CPR'), el('th.nn', {}, '7 días'), el('th.nn', {}, '30 días'), el('th.nn', {}, 'Último hecho')), cprs.map(c => { const u = S.hechos.find(h => h.cpr === c && h.fecha && h.fecha <= iso(hoy)); return el('tr', {}, el('td', {}, el('button', { onclick: () => irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }) }, c)), el('td.nn', {}, String(s7.filter(h => h.cpr === c).length)), el('td.nn', {}, String(por[c])), el('td.nn', {}, u ? hace(u.fecha) : 'Sin datos')); })))))));
+    kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores, ${D(mes).length} en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, () => irA('hechos', { per: '7' })), kpi('Infracciones en 7 días', i7.length, `${I(t14).length} en los 7 días anteriores`, () => irA('hechos', { per: '7', clase: 'I' })),
+    kpi('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => irA('hechos', { per: 'anio' })),
+    gestiona() ? kpi('Para revisar', S.est.pendientes || 0, 'partes con datos dudosos', () => ir('revisar')) : kpi('Sin coordenadas', S.hechos.filter(h => h.lat === null).length, 'no aparecen en el mapa', () => irA('hechos', { per: 'todo', clase: '' }))),
+  el('section', { id: 'movhoy' }), el('section', { id: 'venhoy' }), el('div.dos', {}, el('section', {}, el('h2.s', {}, 'Últimos hechos'), el('div.caja.lista', {}, ult.length ? ult.map(fila) : el('p.sub', { style: 'padding:16px;margin:0' }, 'Sin hechos cargados.'))),
+    el('section', {}, el('h2.s', {}, 'Últimos 30 días por CPR'), el('div.caja', { style: 'padding:6px 16px' }, el('table.cprs', {}, el('tr', {}, el('th', {}, 'CPR'), el('th.nn', {}, 'Hechos'), el('th.nn', {}, 'Infrac.'), el('th.nn', {}, 'Último hecho')), cprs.map(c => { const u = S.hechos.find(h => h.cpr === c && esDelito(h) && h.fecha && h.fecha <= iso(hoy)); return el('tr', {}, el('td', {}, el('button', { onclick: () => irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }) }, c)), el('td.nn', {}, String(por[c])), el('td.nn', {}, String(I(t30).filter(h => h.cpr === c).length)), el('td.nn', {}, u ? hace(u.fecha) : 'Sin datos')); })))))));
   resumenMoviles(); resumenVencer();
 }
 // los partidos de la jurisdicción, más claros cuantos más hechos
@@ -199,7 +202,7 @@ function jurisdiccion(por, mx, alTocar) {
     const cpr = n === 'Benito Juárez' ? 'Juárez' : n, v = por[cpr], r = v / mx, t = v === undefined ? .06 : r < .5 ? .1 + .44 * r : .62 + .6 * (r - .5), f = () => { if (v !== undefined) alTocar(cpr); };
     return svg('g', { class: t > .55 ? 'osc' : '', tabindex: 0, role: 'button', 'aria-label': `${n}: ${v || 0} hechos`, onclick: f, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } } },
       svg('path', { style: `fill:color-mix(in srgb,var(--jur) ${Math.round(t * 100)}%,var(--marca))`, d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'n', x: X(c[1]), y: +Y(c[0]) + 4 }, v === undefined ? '' : String(v)), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 25 }, n));
-  })), el('figcaption', {}, 'Hechos por CPR en los últimos 30 días'));
+  })), el('figcaption', {}, 'Hechos (delitos) por CPR en los últimos 30 días'));
 }
 
 // ---------------------------------------------------------------- filtros
@@ -215,7 +218,7 @@ function filtrar(ini, fin) {
   return S.hechos.filter(h => {
     if ((ini || fin) && !h.fecha) return false;
     if (ini && h.fecha < ini || fin && h.fecha > fin) return false;
-    if (S.f.cpr && h.cpr !== S.f.cpr || S.f.tipo && (S.f.tipo === '*D' ? contrav(h) : S.f.tipo === '*C' ? !contrav(h) : h.tipo !== S.f.tipo)) return false;
+    if (S.f.cpr && h.cpr !== S.f.cpr || S.f.clase && clase(h) !== S.f.clase || S.f.tipo && h.tipo !== S.f.tipo) return false;
     if (q.length) {
       h._t = h._t || plano([pu(h), h.cpr, h.tipo, h.extracto, h.lugar, h.localidad, h.partido, 'cuartel ' + h.cuartel, h.ipp, h.gente, h.sustraidos, h.secuestrados].join(' '));
       if (!q.every(x => h._t.includes(x))) return false;
@@ -225,13 +228,14 @@ function filtrar(ini, fin) {
 }
 const actuales = () => filtrar(...rango());
 function filtros() {
-  const f = S.f, z = $('#filtros'), pon = k => e => { f[k] = e.target.value; if (k === 'per') { if (f.per === 'elegir' && !f.desde) { f.hasta = iso(new Date()); f.desde = iso(mas(new Date(), -30)); } filtros(); } pintar(false); };
-  const usados = S.est.tipos.map(t => t[0]).filter(t => S.hechos.some(h => h.tipo === t));
+  const f = S.f, z = $('#filtros'), pon = k => e => { f[k] = e.target.value; if (k === 'clase') { f.tipo = ''; filtros(); } if (k === 'per') { if (f.per === 'elegir' && !f.desde) { f.hasta = iso(new Date()); f.desde = iso(mas(new Date(), -30)); } filtros(); } pintar(false); };
+  const usados = S.est.tipos.map(t => t[0]).filter(t => S.hechos.some(h => h.tipo === t && (!f.clase || clase(h) === f.clase)));
   z.replaceChildren(
     el('select', { 'aria-label': 'Período', onchange: pon('per') }, opciones([['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['365', '12 meses'], ['anio', 'Este año'], ['todo', 'Todo'], ['elegir', 'Elegir fechas']], f.per)),
     ...(f.per === 'elegir' ? [el('input', { type: 'date', 'aria-label': 'Desde', value: f.desde, onchange: pon('desde') }), el('input', { type: 'date', 'aria-label': 'Hasta', value: f.hasta, onchange: pon('hasta') })] : []),
     ...(S.u.rol === 'cpr' ? [] : [el('select', { 'aria-label': 'CPR', onchange: pon('cpr') }, opciones([['', 'CPR: todos'], ...S.est.cprs], f.cpr))]),
-    el('select', { 'aria-label': 'Tipo de hecho', onchange: pon('tipo') }, opciones([['', 'Tipo: todos'], ['*D', 'Solo delitos'], ['*C', 'Solo contravenciones'], ...usados], f.tipo)),
+    el('select', { 'aria-label': 'Hechos o infracciones', onchange: pon('clase') }, opciones(CLASES, f.clase)),
+    el('select', { 'aria-label': 'Tipo', onchange: pon('tipo') }, opciones([['', 'Tipo: todos'], ...usados], f.tipo)),
     el('input', { type: 'search', placeholder: 'Buscar lugar, persona, DNI, IPP', 'aria-label': 'Buscar', value: f.q, oninput: e => { f.q = e.target.value; clearTimeout(filtros.t); filtros.t = setTimeout(() => pintar(false), 200); } }));
 }
 
@@ -314,9 +318,9 @@ function verMapa(entrar) {
     MAPA.addLayer(CAPA);
   }
   $('#encima').replaceChildren(
-    el('div.capas', { role: 'group', 'aria-label': 'Forma de ver' }, [['puntos', 'Hechos'], ['calor', 'Calor'], ['campos', 'Campos']].map(([k, t]) => el('button', { 'aria-pressed': String(S.capa === k), onclick: () => { S.capa = k; verMapa(); } }, t))),
+    el('div.capas', { role: 'group', 'aria-label': 'Forma de ver' }, [['puntos', 'Puntos'], ['calor', 'Calor'], ['campos', 'Campos']].map(([k, t]) => el('button', { 'aria-pressed': String(S.capa === k), onclick: () => { S.capa = k; verMapa(); } }, t))),
     el('div.pie', {}, S.capa === 'calor' ? [el('div.rampa'), el('div.sub', {}, 'Menos hechos → más hechos')] : null,
-      nota || el('div', {}, `${con.length} ${con.length === 1 ? 'hecho' : 'hechos'} en el mapa`),
+      nota || el('div', {}, `${nombrar(con.length)} en el mapa`),
       sin && !nota ? el('div', {}, `${sin} sin coordenadas. `, el('button', { onclick: () => { S.soloSin = true; ir('hechos'); } }, 'Ver cuáles')) : null));
 }
 function modoUbicar() {
@@ -336,15 +340,15 @@ function fila(h) {
     h.estado === 'revisar' && gestiona() ? el('span.et.rev', {}, 'Revisar') : el('span'));
 }
 function verHechos() {
-  let hs = actuales(); const n = hs.length;
+  let hs = actuales(); const n = hs.length, cu = c => { const v = S.f.clase; S.f.clase = c; const x = filtrar(...rango()).length; S.f.clase = v; return x; };
   if (S.soloSin) hs = hs.filter(h => h.lat === null);
   const lim = S.lim || 200;
-  $('#vista').replaceChildren(el('div.linea', { style: 'padding:12px 18px;border-bottom:1px solid var(--linea)' },
-    el('b', { style: 'flex:1' }, S.soloSin ? `${hs.length} sin coordenadas` : `${n} ${n === 1 ? 'hecho' : 'hechos'}`),
+  $('#vista').replaceChildren(el('div.clases', { role: 'group', 'aria-label': 'Hechos o infracciones' }, CLASES.slice(0, 3).map(([c, t]) => el('button', { 'aria-pressed': String(S.f.clase === c), onclick: () => { S.f.clase = c; S.f.tipo = ''; S.soloSin = false; filtros(); pintar(); } }, t.replace(' (delitos)', '').replace('Otras intervenciones', 'Otras'), el('b', {}, String(cu(c)))))), el('div.linea', { style: 'padding:12px 18px;border-bottom:1px solid var(--linea)' },
+    el('b', { style: 'flex:1' }, S.soloSin ? `${hs.length} sin coordenadas` : nombrar(n)),
     S.soloSin ? el('button.btn', { onclick: () => { S.soloSin = false; pintar(); } }, 'Ver todos') : null,
     el('button.btn', { disabled: !hs.length, onclick: intentar(async () => { const b = await api('exportar', 'POST', { ids: hs.map(h => h.id) }); await guardarArchivo(b, `hechos-${iso(new Date())}.csv`); }) }, 'Bajar para Excel'),
     gestiona() ? el('button.btn', { onclick: () => editar(null) }, 'Alta manual') : null),
-  hs.length ? el('div', {}, hs.slice(0, lim).map(fila)) : el('div.vacio', {}, S.hechos.length ? 'No hay hechos con estos filtros.' : 'Todavía no hay partes cargados.'),
+  hs.length ? el('div', {}, hs.slice(0, lim).map(fila)) : el('div.vacio', {}, S.hechos.length ? 'No hay partes con estos filtros.' : 'Todavía no hay partes cargados.'),
   hs.length > lim ? el('div.vacio', {}, el('button.btn', { onclick: () => { S.lim = lim + 200; pintar(); } }, 'Ver más')) : null);
 }
 
@@ -367,14 +371,14 @@ function serie(hs, ini, fin) {
 }
 function verDatos() {
   const [ini, fin] = rango(), hs = actuales(), n = hs.length, v = $('#vista');
-  if (!n) { v.replaceChildren(el('div.vacio', {}, 'No hay hechos con estos filtros.')); return; }
+  if (!n) { v.replaceChildren(el('div.vacio', {}, 'No hay partes con estos filtros.')); return; }
   let dif = 'en todo el registro';
   if (ini && fin) {
     const d = Math.round((dia(fin) - dia(ini)) / 864e5) + 1, a0 = iso(mas(dia(ini), -d)), a1 = iso(mas(dia(ini), -1)), ant = filtrar(a0, a1).length;
     const cubre = S.hechos.some(h => h.fecha && h.fecha <= a0);
     dif = cubre ? `${ant} en el período anterior` : 'sin período anterior completo para comparar';
   }
-  const del = hs.filter(h => !contrav(h)), imp = del.filter(h => h.imputados).length, escl = del.filter(h => h.esclarecido).length, ds = serie(hs, ini, fin), mx = Math.max(1, ...ds.map(d => d[1])), salto = Math.ceil(ds.length / (innerWidth < 760 ? 7 : 14));
+  const Nom = { D: 'Hechos', I: 'Infracciones', O: 'Otras intervenciones', '': 'Partes' }[S.f.clase], cl = c => hs.filter(h => clase(h) === c).length, del = hs.filter(esDelito), imp = del.filter(h => h.imputados).length, escl = del.filter(h => h.esclarecido).length, ds = serie(hs, ini, fin), mx = Math.max(1, ...ds.map(d => d[1])), salto = Math.ceil(ds.length / (innerWidth < 760 ? 7 : 14));
   const mt = Array.from({ length: 7 }, () => Array(8).fill(0)); let ch = 0;
   hs.forEach(h => { if (h.fecha && h.hora) { ch++; mt[(dia(h.fecha).getDay() + 6) % 7][Math.floor(+h.hora.slice(0, 2) / 3)]++; } });
   const mm = Math.max(1, ...mt.flat()), tono = x => x ? 1 + Math.min(4, Math.floor(x / mm * 4.99)) : 0;
@@ -382,18 +386,18 @@ function verDatos() {
   const lista = l => (l.length > 12 ? [...l.slice(0, 11), ['Los demás', l.slice(11).reduce((a, b) => a + b[1], 0)]] : l);
   const tocar = k => x => { if (x === 'Los demás' || x === 'Sin identificar') return; S.f[k] = S.f[k] === x ? '' : x; filtros(); pintar(); };
   v.replaceChildren(el('div.pag', {},
-    el('div.kpis', {}, [['Hechos', n, dif], ['Delitos y averiguaciones', del.length, `${imp} con imputado, ${escl} esclarecidos`], ['Contravenciones', n - del.length, 'SENASA, tránsito, Ley 8031 y otras'], ['Sin coordenadas', hs.filter(h => h.lat === null).length, 'no aparecen en el mapa']]
+    el('div.kpis', {}, [[Nom, n, dif], ...(S.f.clase === '' ? [['Hechos', del.length, `${imp} con imputado, ${escl} esclarecidos`], ['Infracciones', cl('I'), 'SENASA, tránsito, guías, código rural y otras'], ['Otras intervenciones', cl('O'), 'siniestros, paraderos, hallazgos']] : S.f.clase === 'D' ? [['Con imputado', imp, 'según los partes'], ['Esclarecidos', escl, 'según los partes']] : []), ['Sin coordenadas', hs.filter(h => h.lat === null).length, 'no aparecen en el mapa']]
       .map(([a, b, c]) => el('div.caja.kpi', {}, el('span.sub', {}, a), el('strong', {}, String(b)), el('span.sub', {}, c)))),
-    el('section.caja', { style: 'margin-bottom:14px' }, el('h2', {}, `Hechos por ${ds.unidad}`),
+    el('section.caja', { style: 'margin-bottom:14px' }, el('h2', {}, `${Nom} por ${ds.unidad}`),
       el('div.cols', {}, ds.map(([t, c, i]) => el('div', { title: `${ds.unidad === 'mes' ? t + ' ' + i.slice(0, 4) : fch(i)}: ${c}` }, ds.length <= 16 && c ? String(c) : ds.length > 16 && c === mx ? String(c) : null, el('i', { style: `height:${c / mx * 85}%` })))),
       el('div.colx', {}, ds.map(([t], i) => el('span', {}, i % salto ? '' : t)))),
     el('div.dos', {},
-      barras('Tipo de hecho', lista(contar(hs, h => h.tipo)), n, tocar('tipo')),
+      barras('Tipo', lista(contar(hs, h => h.tipo)), n, tocar('tipo')),
       S.u.rol === 'cpr' ? null : barras('CPR', contar(hs, h => h.cpr || 'Sin identificar'), n, tocar('cpr')),
       el('section.caja', {}, el('h2', {}, 'Día y franja horaria'), el('div.matriz', {}, el('span'), [0, 3, 6, 9, 12, 15, 18, 21].map(x => el('span.t', {}, `${x}-${x + 3}`)),
         mt.map((f, i) => [el('span.t', {}, DIAS[i]), f.map((x, j) => { const t = tono(x); return el('span', { title: `${DIAS[i]} de ${j * 3} a ${j * 3 + 3} hs: ${x}`, style: `background:var(--m${t});color:${t > 3 ? 'var(--sup)' : 'var(--tinta)'}` }, x ? String(x) : ''); })])),
-        el('p.sub', { style: 'margin:10px 0 0' }, `Sobre ${ch} hechos con hora informada.`)),
-      barras('Cuarteles con más hechos', zonas, n, null))));
+        el('p.sub', { style: 'margin:10px 0 0' }, `Sobre ${ch} partes con hora informada.`)),
+      barras(`Cuarteles con más ${Nom.toLowerCase()}`, zonas, n, null))));
 }
 
 // ---------------------------------------------------------------- revisar

@@ -2,7 +2,7 @@
 // App del celular: lee la casilla por su cuenta, con el lector instalado en la cuenta de Google,
 // interpreta los partes en el teléfono y los guarda cifrados. No depende de la PC ni de otro servidor.
 const N = window.Nativo || null, NP = window.NativoPantalla || null, EN_PRUEBA = N ? N.prueba() : !!window.__prueba;
-const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 4, VERSION_LECTOR = 2; // VERSION: del lector de partes
+const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 5, VERSION_LECTOR = 2; // VERSION: del lector de partes
 const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), poner: (k, v) => N ? N.guardar(k, v) : v === null ? localStorage.removeItem('s-' + k) : localStorage.setItem('s-' + k, v) };
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla
@@ -203,7 +203,7 @@ function limpiarEntrada(d) {
 }
 window.API_PROPIA = async (ruta, metodo, d) => {
   const [a, id, sub] = ruta.split('/');
-  if (ruta === 'estado') { const u = BD.mem.meta.get('ultima'); return { instalado: true, local: true, demo: false, version: VERSION_APP, usuario: { id: 1, usuario: VIN.n, nombre: VIN.n, rol: 'coordinacion', cpr: null }, cprs: Lector.cprs, tipos: Lector.tipos, contravenciones: Lector.contravenciones, marca: String(marca), correo_listo: true, lector_viejo: !!u && (BD.mem.meta.get('version') || 1) < VERSION_LECTOR, pendientes: HECHOS.filter(h => h.estado === 'revisar').length + PENDIENTES.length, lectura: SIN.error ? { ok: false, error: SIN.error, cuando: '' } : u ? { ok: true, cuando: `${iso(new Date(u))} ${new Date(u).toTimeString().slice(0, 5)}` } : null }; }
+  if (ruta === 'estado') { const u = BD.mem.meta.get('ultima'); return { instalado: true, local: true, demo: false, version: VERSION_APP, usuario: { id: 1, usuario: VIN.n, nombre: VIN.n, rol: 'coordinacion', cpr: null }, cprs: Lector.cprs, tipos: Lector.tipos, contravenciones: Lector.contravenciones, otras: Lector.otras, marca: String(marca), correo_listo: true, lector_viejo: !!u && (BD.mem.meta.get('version') || 1) < VERSION_LECTOR, pendientes: HECHOS.filter(h => h.estado === 'revisar').length + PENDIENTES.length, lectura: SIN.error ? { ok: false, error: SIN.error, cuando: '' } : u ? { ok: true, cuando: `${iso(new Date(u))} ${new Date(u).toTimeString().slice(0, 5)}` } : null }; }
   if (a === 'hechos') {
     if (!id && metodo === 'GET') return HECHOS.map(h => ({ ...h, imputados: h.personas.filter(p => p.rol === 'Imputado').length, gente: h.personas.map(p => `${p.nombre || ''} ${p.dni || ''}`).join(' ') })).sort((x, y) => (y.fecha || '9').localeCompare(x.fecha || '9') || (y.hora || '').localeCompare(x.hora || ''));
     if (!id) { const o = limpiarEntrada(d); if (!o.cpr || !o.fecha || !o.tipo) falla('Completar al menos CPR, fecha y tipo de hecho.'); if (o.nro && !o.anio) o.anio = +o.fecha.slice(0, 4); const n = Date.now(); BD.poner('edits', 'manual-' + n, { nuevo: true, id: n, datos: o, personas: d.personas, visto: 0 }); armar(); marca++; return { id: n }; }

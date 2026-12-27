@@ -378,20 +378,21 @@ def completar_telefonos():
 
 
 def reclasificar():
-    """Una vez por versión del lector: los partes sin tipo y sin tocar se vuelven a interpretar."""
+    """Una vez por versión del lector: los partes sin tipo o con infracciones, y sin tocar, se vuelven a interpretar."""
     c = abrir()
     try:
-        if cfg(c, "tipos_v") == 2:
+        if cfg(c, "tipos_v") == 3:
             return
-        for h in c.execute("SELECT id,archivo,avisos,estado FROM hechos WHERE tipo='Otros' AND NOT COALESCE(editado,0) AND archivo IS NOT NULL").fetchall():
+        a_ver = ["Otros", *lector.OTRAS[:-1], *lector.CONTRAVENCIONES]
+        for h in c.execute(f"SELECT id,archivo,avisos,estado,tipo FROM hechos WHERE tipo IN ({','.join('?' * len(a_ver))}) AND NOT COALESCE(editado,0) AND archivo IS NOT NULL", a_ver).fetchall():
             try:
                 tipo = lector.leer_parte(*lector.texto_de_archivo((DATOS / "originales" / h["archivo"]).read_bytes()))["datos"]["tipo"]
             except (OSError, lector.NoLegible):
                 continue
-            if tipo != "Otros":
+            if tipo not in ("Otros", h["tipo"]):
                 av = [a for a in json.loads(h["avisos"] or "[]") if a != "No se pudo clasificar el tipo de hecho"]
                 c.execute("UPDATE hechos SET tipo=?,avisos=?,estado=?,modificado=? WHERE id=?", (tipo, json.dumps(av, ensure_ascii=False), "revisar" if av else "ok", ahora(), h["id"]))
-        cfg_poner(c, "tipos_v", 2)
+        cfg_poner(c, "tipos_v", 3)
         c.commit()
     finally:
         c.close()
@@ -519,7 +520,7 @@ def estado():
     hay = bd().execute("SELECT 1 FROM usuarios LIMIT 1").fetchone()
     u = usuario_actual()
     r = {"instalado": bool(hay), "local": es_local(), "demo": DEMO, "usuario": None, "version": actualizar.VERSION,
-         "cprs": lector.CPRS, "tipos": [[n, s] for n, s, _ in lector.TIPOS], "contravenciones": lector.CONTRAVENCIONES}
+         "cprs": lector.CPRS, "tipos": [[n, s] for n, s, _ in lector.TIPOS], "contravenciones": lector.CONTRAVENCIONES, "otras": lector.OTRAS}
     if u:
         r["usuario"] = {k: u[k] for k in ("id", "usuario", "nombre", "rol", "cpr")}
         q, p = "SELECT COUNT(*), MAX(modificado), COALESCE(SUM(estado='revisar'),0) FROM hechos", []

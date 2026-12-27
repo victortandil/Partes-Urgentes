@@ -119,7 +119,7 @@ window.REGLAS = {
   [
    "Caza o pesca ilegal",
    "CA",
-   "\\bCAZA|CAZADOR|FURTIV|PESCA\\b|10\\.?081|FAUNA",
+   "\\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\\b|FAUNA|ART[^\\n]{0,30}\\b2(?:6[4-9]|7[0-4])\\b[^\\n]{0,60}10\\.?081",
    true
   ],
   [
@@ -210,7 +210,7 @@ window.REGLAS = {
    "Suicidio o intento",
    "ST",
    "SUICID",
-   false
+   null
   ],
   [
    "Averiguación de ilícito",
@@ -222,19 +222,19 @@ window.REGLAS = {
    "Averiguación de paradero",
    "AP",
    "PARADERO|EXTRAVIO\\s+DE\\s+PERSONA",
-   false
+   null
   ],
   [
    "Averiguación de causales de muerte",
    "MU",
    "CAUSAL(?:ES)?\\s+DE\\s+MUERTE|OBITO|HALLAZGO\\s+DE\\s+CADAVER",
-   false
+   null
   ],
   [
    "Hallazgo",
    "HA",
    "HALLAZGO",
-   false
+   null
   ],
   [
    "Animales sueltos",
@@ -255,6 +255,30 @@ window.REGLAS = {
    true
   ],
   [
+   "Guías y marcas",
+   "GU",
+   "10\\.?891|GUIAS?\\s+(?:UNICA|DE\\s+(?:TRASLADO|CAMPANA|HACIENDA|TRANSITO))|(?:SIN|CARE\\w+|FALTA\\w*|NO\\s+POSEE\\w*)\\s[^.\\n]{0,30}\\bGUIAS?\\b|INF\\w*\\.?[^.\\n]{0,20}(?:MARCAS?\\s+Y\\s+SENAL|\\bGUIAS?\\b)",
+   true
+  ],
+  [
+   "Cereales y granos",
+   "CE",
+   "CEREAL|CARTA\\s+DE\\s+PORTE|\\bGRANOS?\\b",
+   true
+  ],
+  [
+   "Faltas agrarias",
+   "FA",
+   "8\\.?785|10\\.?699|FALTAS?\\s+AGRARIA|AGROQUIMIC|FITOSANIT",
+   true
+  ],
+  [
+   "Código Rural",
+   "CR",
+   "10\\.?081|CODIGO\\s+RURAL",
+   true
+  ],
+  [
    "Infracción SENASA",
    "SE",
    "SENASA|723\\s*/\\s*(?:20)?25|806\\s*[/\\-]\\s*(?:20)?25|503\\s*/\\s*(?:20)?22|134\\s*/\\s*(?:20)?[12]\\d|LAVADO|TRANSITO\\s+DE\\s+(?:HACIENDA|ANIMALES)",
@@ -264,19 +288,19 @@ window.REGLAS = {
    "Siniestro vial",
    "SV",
    "ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE",
-   true
+   null
   ],
   [
    "Infracción de tránsito",
    "TR",
-   "24\\.?449|TRANSITO",
+   "24\\.?449|TRANSITO|ART\\w*\\.?\\s*(?:40|48|77)\\s*INC",
    true
   ],
   [
    "Otros",
    "OT",
    "(?!)",
-   false
+   null
   ]
  ],
  "cpr": {

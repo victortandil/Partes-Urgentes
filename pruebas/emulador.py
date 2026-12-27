@@ -17,10 +17,11 @@ def hasta(f, s=40):
         time.sleep(1)
 class Web:
     def __init__(s):
-        for _ in range(40):
+        for i in range(60):
+            if i in (20, 40): log('no responde, se vuelve a abrir', sh('cat /proc/net/unix | grep webview_devtools')); foto(f'sinrespuesta{i}'); sh(f'am force-stop {PKG}; am start -n {PKG}/.MainActivity'); pin()
             m = re.findall(r"@(webview_devtools_remote_\d+)", sh("cat /proc/net/unix"))
-            if m:
-                adb("forward", "tcp:9222", "localabstract:" + m[-1])
+            for q in reversed(m):
+                adb("forward", "tcp:9222", "localabstract:" + q)
                 try:
                     t = [x for x in json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=5)) if x["type"] == "page"]
                     if t: s.w = websocket.create_connection(t[0]["webSocketDebuggerUrl"], timeout=120, suppress_origin=True); s.n = 0; return

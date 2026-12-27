@@ -356,13 +356,13 @@ def detectar_cpr(*textos):
     return None
 
 
-# (nombre, sigla del mapa, cómo se reconoce, True si es contravención o infracción)
-_D, _C = False, True
+# (nombre, sigla del mapa, cómo se reconoce, clase). Clase: False es delito, True es infracción, None es otra intervención
+_D, _C, _O = False, True, None
 _TIPOS = [
     ("Homicidio", "HO", r"HOMICIDIO|FEMICIDIO", _D),
     ("Estupefacientes", "ES", r"23\.?737|ESTUPEFAC|CANNABIS|MARIHUANA|COCAINA|NARCO", _D),
     ("Abigeato", "AB", r"ABIGEATO|CUATRER|167\s*(?:TER|QUATER)|FAENA", _D),
-    ("Caza o pesca ilegal", "CA", r"\bCAZA|CAZADOR|FURTIV|PESCA\b|10\.?081|FAUNA", _C),
+    ("Caza o pesca ilegal", "CA", r"\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\b|FAUNA|ART[^\n]{0,30}\b2(?:6[4-9]|7[0-4])\b[^\n]{0,60}10\.?081", _C),
     ("Abuso sexual", "AS", r"ABUSO\s+SEXUAL", _D),
     ("Violencia de género o familiar", "VG", r"VIOLENCIA|12\.?569|26\.?485", _D),
     ("Armas", "AR", r"189\s*BIS|ARMAS?\s+DE\s+FUEGO|(?:TENENCIA|PORTACION)[^.]{0,25}ARMA", _D),
@@ -377,21 +377,26 @@ _TIPOS = [
     ("Encubrimiento", "EN", r"ENCUBRIMIENTO", _D),
     ("Desobediencia o resistencia", "DE", r"DESOBEDIENCIA|RESISTENCIA|ATENTADO|COMPARENDO", _D),
     ("Maltrato animal", "MT", r"MALTRATO|MALOS\s+TRATOS|14\.?346", _D),
-    ("Suicidio o intento", "ST", r"SUICID", _D),
+    ("Suicidio o intento", "ST", r"SUICID", _O),
     ("Averiguación de ilícito", "AI", r"AV\w*\.?\s+(?:DE\s+)?ILI?CI?TO", _D),
-    ("Averiguación de paradero", "AP", r"PARADERO|EXTRAVIO\s+DE\s+PERSONA", _D),
-    ("Averiguación de causales de muerte", "MU", r"CAUSAL(?:ES)?\s+DE\s+MUERTE|OBITO|HALLAZGO\s+DE\s+CADAVER", _D),
-    ("Hallazgo", "HA", r"HALLAZGO", _D),
+    ("Averiguación de paradero", "AP", r"PARADERO|EXTRAVIO\s+DE\s+PERSONA", _O),
+    ("Averiguación de causales de muerte", "MU", r"CAUSAL(?:ES)?\s+DE\s+MUERTE|OBITO|HALLAZGO\s+DE\s+CADAVER", _O),
+    ("Hallazgo", "HA", r"HALLAZGO", _O),
     ("Animales sueltos", "SU", r"ANIMALES?\s+(?:SUELTO|EN\s+(?:LA\s+)?(?:PERMANENCIA|VIA))", _C),
     ("Ingreso a campo sin permiso", "IC", r"ARTI?C?U?L?O?\.?\s*(?:N\s*[.°º]*\s*)?61\b", _C),
     ("Contravención Ley 8031", "CO", r"8\.?031", _C),
+    ("Guías y marcas", "GU", r"10\.?891|GUIAS?\s+(?:UNICA|DE\s+(?:TRASLADO|CAMPANA|HACIENDA|TRANSITO))|(?:SIN|CARE\w+|FALTA\w*|NO\s+POSEE\w*)\s[^.\n]{0,30}\bGUIAS?\b|INF\w*\.?[^.\n]{0,20}(?:MARCAS?\s+Y\s+SENAL|\bGUIAS?\b)", _C),
+    ("Cereales y granos", "CE", r"CEREAL|CARTA\s+DE\s+PORTE|\bGRANOS?\b", _C),
+    ("Faltas agrarias", "FA", r"8\.?785|10\.?699|FALTAS?\s+AGRARIA|AGROQUIMIC|FITOSANIT", _C),
+    ("Código Rural", "CR", r"10\.?081|CODIGO\s+RURAL", _C),
     ("Infracción SENASA", "SE", r"SENASA|723\s*/\s*(?:20)?25|806\s*[/\-]\s*(?:20)?25|503\s*/\s*(?:20)?22|134\s*/\s*(?:20)?[12]\d|LAVADO|TRANSITO\s+DE\s+(?:HACIENDA|ANIMALES)", _C),
-    ("Siniestro vial", "SV", r"ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE", _C),
-    ("Infracción de tránsito", "TR", r"24\.?449|TRANSITO", _C),
-    ("Otros", "OT", r"(?!)", _D),
+    ("Siniestro vial", "SV", r"ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE", _O),
+    ("Infracción de tránsito", "TR", r"24\.?449|TRANSITO|ART\w*\.?\s*(?:40|48|77)\s*INC", _C),
+    ("Otros", "OT", r"(?!)", _O),
 ]
 TIPOS = [t[:3] for t in _TIPOS]
 CONTRAVENCIONES = [t[0] for t in _TIPOS if t[3]]
+OTRAS = [t[0] for t in _TIPOS if t[3] is None]
 
 
 def clasificar(*textos):

@@ -1,1 +1,3 @@
-- La lectura va al ritmo que permite Google. Si la frena, espera un minuto y sigue sola en lugar de cortarse
+- Los hechos (delitos) y las infracciones van separados en el inicio, la lista, el mapa y las estadísticas
+- Nuevas categorías de infracción: guías y marcas, cereales, código rural y faltas agrarias
+- Siniestros, paraderos y hallazgos figuran aparte, como otras intervenciones
