@@ -38,7 +38,7 @@ label.k{display:flex;gap:10px;align-items:center;min-height:42px}
 .ico{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav{grid-area:nav;border-right:1px solid var(--linea);background:var(--sup);padding:14px 0;display:flex;flex-direction:column;gap:2px}
 nav button{border:0;background:transparent;text-align:left;padding:0 16px;min-height:46px;font-weight:600;color:var(--tinta2);display:flex;align-items:center;gap:12px}
-nav button:hover{background:var(--sup2)}
+@media (hover:hover){nav button:hover{background:var(--sup2)}}
 nav button[aria-current=page]{background:var(--sup2);color:var(--acento)}
 .num{background:var(--calido);color:var(--sup);font-size:12px;border-radius:99px;padding:1px 7px;font-variant-numeric:tabular-nums}
 main{grid-area:cont;min-height:0;min-width:0;display:flex;flex-direction:column}
@@ -78,7 +78,7 @@ main{grid-area:cont;min-height:0;min-width:0;display:flex;flex-direction:column}
 .kpi strong{display:block;font-size:30px;line-height:1.1;margin:4px 0}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .caja h2{font-size:16px;margin-bottom:12px}
-.barra{display:grid;grid-template-columns:minmax(90px,38%) 1fr;gap:10px;align-items:center;min-height:28px;border:0;background:none;width:100%;text-align:left;padding:0;font-size:14px}
+.barra{display:grid;grid-template-columns:minmax(90px,38%) 1fr;gap:10px;align-items:center;min-height:34px;border:0;background:none;width:100%;text-align:left;padding:0;font-size:14px}
 .barra:hover{background:var(--sup2)}
 .barra .p{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 .barra i{display:block;height:14px;background:var(--serie);border-radius:0 4px 4px 0;min-width:2px}
@@ -268,3 +268,11 @@ button.barra{color:inherit;font-family:inherit;cursor:pointer}.barra i.claro,.le
 .parc .barra{grid-template-columns:96px 1fr}.barra i[style='width:0%']{min-width:0;box-shadow:none}
 .vitem{padding:12px 0;border-top:1px solid var(--linea);display:grid;gap:8px}.vitem .clases{margin:0}.vitem .clases button{min-height:42px;padding:0 6px;font-size:14px}.vfotos{display:flex;flex-wrap:wrap;gap:8px}.vfotos:empty{display:none}.vfotos button{padding:0;border:1px solid var(--linea);border-radius:8px;overflow:hidden;width:76px;height:76px;background:none}.vfotos img{width:100%;height:100%;object-fit:cover;display:block}.camfoto{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column}.camfoto video{flex:1;min-height:0;width:100%;object-fit:contain}.camfoto>div{display:flex;gap:12px;justify-content:center;padding:14px 14px calc(14px + var(--sb,0px))}
 .evo{padding:10px 0;border-top:1px solid var(--linea)}.evt{display:flex;justify-content:space-between;gap:8px;align-items:center}.et.mejor{background:color-mix(in srgb,#1b7f4b 16%,var(--sup));color:var(--tinta)}.et.peor{background:color-mix(in srgb,#b3410e 18%,var(--sup));color:var(--tinta)}.evb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;align-items:end;margin-top:8px;font-size:12px;color:var(--tinta2);text-align:center}.evb span{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;min-width:0}.evb em{font-style:normal;color:var(--tinta);white-space:nowrap;font-size:11.5px}.evb i{width:62%;max-width:44px;background:var(--serie);border-radius:4px 4px 0 0}.evb .act i{opacity:.45}
+.fila,.rfila,.dt,.db,.caja,.et{overflow-wrap:anywhere}.fila>*,.rfila>*{min-width:0}.et{overflow-wrap:normal}
+.caja>h2:first-child+.vsec,.caja>:first-child>.vsec:first-child,.vsec:first-child{margin-top:0}.rdato{display:flex;flex-direction:column;justify-content:flex-start}.nn{white-space:nowrap}
+.faltap{display:grid;margin-top:6px}.faltap>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--tinta) 14%,transparent)}.faltap .btn{flex:none}
+@media (max-width:760px){body[data-vista]:not([data-vista=inicio]):not([data-vista=ajustes]) #fversion.nueva{display:none}.mfil .btn{flex:none}}
+@media (max-width:520px){#filtros select{flex:1 1 calc(50% - 4px)}.mfil select{min-width:118px}}
+@media (min-width:761px){nav button{white-space:nowrap}}@media (min-width:761px) and (max-height:960px){nav{gap:0}nav button{min-height:36px;font-size:14px;gap:10px}}
+.caja .vsec:first-child>h3:first-child,.caja>h3:first-child{margin-top:0}@media (max-width:520px){.mfil select{padding-left:9px;font-size:15px}}
+.previos .rfila{border-color:color-mix(in srgb,var(--tinta) 14%,transparent)}.previos .rfila .sub{color:inherit;opacity:.85}

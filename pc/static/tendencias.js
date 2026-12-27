@@ -54,7 +54,7 @@ function vistaDonde(ver, R) {
 // ---- alertas
 const alertasBase4 = masAlertas;
 masAlertas = function (pon, fi) {
-  alertasBase4(pon, fi); const R = REC; if (!R) return; const lim = iso(mas(new Date(), -120)); for (const [ro, l] of serieKm(R)) { const x = kmRaros(l.filter(y => y.f >= lim), salioEntre(ro)).slice(-1)[0], c = x && (x.b.cpr && S.est.cprs.includes(x.b.cpr) ? x.b.cpr : x.a.cpr); if (x && S.est.cprs.includes(c)) pon('km', x.t === 'salto' ? 3 : 2, c, `${ro}|${x.b.f}|${x.t}`, `${roTxt(ro)}: el kilometraje ${x.t === 'atras' ? 'retrocede' : x.t === 'salto' ? 'sube demasiado' : 'no cambia'}`, textoKm(x) + '. Puede ser un error al copiarlo.', x.b.f, [['m', ro]]); }
+  regla(alertasBase4, pon, fi); const R = REC; if (!R) return; const lim = iso(mas(new Date(), -120)); for (const [ro, l] of serieKm(R)) { const x = kmRaros(l.filter(y => y.f >= lim), salioEntre(ro)).slice(-1)[0], c = x && (x.b.cpr && S.est.cprs.includes(x.b.cpr) ? x.b.cpr : x.a.cpr); if (x && S.est.cprs.includes(c)) pon('km', x.t === 'salto' ? 3 : 2, c, `${ro}|${x.b.f}|${x.t}`, `${roTxt(ro)}: el kilometraje ${x.t === 'atras' ? 'retrocede' : x.t === 'salto' ? 'sube demasiado' : 'no cambia'}`, textoKm(x) + '. Puede ser un error al copiarlo.', x.b.f, [['m', ro]]); }
 };
 // ---------------------------------------------------------------- resumen del día
 TRAZOS.resumen = 'M12 4v2M5.6 6.6 7 8M18.4 6.6 17 8M4 14h2M18 14h2M8 15a4 4 0 0 1 8 0M3 18.5h18';

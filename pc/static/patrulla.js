@@ -34,7 +34,7 @@ function armaGuardada(c, R, PL) {
 }
 const alertasBase = masAlertas;
 masAlertas = function (pon, fi) {
-  alertasBase(pon, fi); const R = REC, PL = PLAN || [], hoy = iso(new Date()), l30 = iso(mas(new Date(), -30)), l60 = iso(mas(new Date(), -60)); if (!R) return;
+  regla(alertasBase, pon, fi); const R = REC, PL = PLAN || [], hoy = iso(new Date()), l30 = iso(mas(new Date(), -30)), l60 = iso(mas(new Date(), -60)); if (!R) return;
   for (const c of S.est.cprs) {
     const d = declarado(c, l30, PL); if (d.mal.length) pon('patrulla', d.mal.length > 3 ? 1 : 2, c, `declarado|${c}|${d.mal[0].f}|${d.mal.length}`, `CPR ${c}: declara más móviles en recorrida de los que detalla`, `En ${d.mal.length} de ${d.n} planillas de los últimos 30 días. ${unirN(d.mal.map(x => `${fch(x.f).slice(0, 5)}: dice ${x.dice} y detalla ${x.detalla}`))}.`, d.mal[0].f, []);
     if (d.n > 4 && d.sinKm > d.n * .8) pon('patrulla', 3, c, `km|${c}|${hoy.slice(0, 7)}`, `CPR ${c}: no informa los kilómetros recorridos`, `Faltan en ${d.sinKm} de ${d.n} planillas de los últimos 30 días.`, hoy, []);

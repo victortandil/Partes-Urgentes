@@ -93,7 +93,7 @@ function verPrevencion(entrar) {
   const P = S.prev, cs = S.u.rol === 'cpr' ? [S.u.cpr] : PARTIDOS.map(p => p[0]);
   if (!cs.includes(P.c)) P.c = cs.map(c => [c, eventos(c, 'todos').filter(e => edadDias(e.h.fecha, new Date()) <= 90).length]).sort((a, b) => b[1] - a[1])[0][0];
   const nuevo = !MAPA || entrar;
-  if (nuevo) { if (MAPA) MAPA.stop().remove(); $('#vista').replaceChildren(el('div.prev', {}, el('div.pmapa', {}, el('div', { id: 'mapa' })), el('div.ppanel', { id: 'ppanel' }))); mapaBase(); }
+  if (nuevo) { quitarMapa(); $('#vista').replaceChildren(el('div.prev', {}, el('div.pmapa', {}, el('div', { id: 'mapa' })), el('div.ppanel', { id: 'ppanel' }))); mapaBase(); }
   const hoy = new Date(), ev = eventos(P.c, P.g), { z, celdas } = zonas(P.c, ev, hoy), ru = recorrido(P.c, z, P.v, P.t), nom = PARTIDOS.find(p => p[0] === P.c)[1];
   const encuadrar = () => MAPA.fitBounds(L.latLngBounds(z.length ? [BASES[P.c], ...z.flatMap(x => [[x.p[0] - .05, x.p[1] - .065], [x.p[0] + .05, x.p[1] + .065]])] : POLI[P.c].flat()), { padding: [14, 14], maxZoom: 12, animate: false }); if (nuevo || P.enc !== P.c + P.g + S.hechos.length) { P.enc = P.c + P.g + S.hechos.length; encuadrar(); }
   if (CAPA) MAPA.removeLayer(CAPA); const V = P.ver, l = [];
@@ -154,7 +154,7 @@ async function traerPersonas() {
   return PERS = { de: S.hechos, v: cerrar(v), i: cerrar(im), menores, todas };
 }
 async function verPersonas(entrar) {
-  const v = $('#vista'), E = S.per; if (!PERS || PERS.de !== S.hechos) { if (entrar) v.replaceChildren(el('div.vacio', {}, 'Armando el registro...')); try { await traerPersonas(); } catch (e) { return avisar(e.message); } if (S.vista !== 'personas') return; }
+  const v = $('#vista'), E = S.per; if (!PERS || PERS.de !== S.hechos) { if (entrar) v.replaceChildren(el('div.vacio', {}, 'Armando el registro...')); await traerPersonas(); if (S.vista !== 'personas') return; }
   const lista = el('div'), pinta = () => {
     const q = plano(E.q).split(/\s+/).filter(Boolean), base = E.t === 'v' ? PERS.v : PERS.i, l = base.filter(x => q.every(w => x.b.includes(w)) && (!E.mas || x.hs.length > 1) && (E.t === 'v' || !E.del || x.del)), lim = E.lim || 100;
     lista.replaceChildren(el('p.sub', { style: 'margin:0 0 8px' }, `${hs(l.length, 'persona')}${E.t === 'v' ? `, ${l.filter(x => x.tels.length).length} con teléfono` : ''}`), l.length ? el('div.caja.lista', {}, l.slice(0, lim).map(x => el('button.fila.pers', { onclick: () => informe('d', x.k) }, el('span', {}, el('b', {}, x.nombre || 'DNI ' + x.dni), el('span', {}, E.t === 'v' ? [x.tels[0] || 'Sin teléfono', x.campo].filter(Boolean).join(', ') : [...new Set(x.hs.map(h => h.tipo))].slice(0, 3).join(', ')), el('span.sub', { style: 'display:block' }, `${x.dni ? 'DNI ' + x.dni + ', ' : ''}${hs(x.hs.length, 'parte')}, último ${fch(x.hs[0].fecha)}`)), E.t === 'i' ? el('span.et', {}, x.del ? 'Imputado' : 'Infractor') : x.p ? el('span.et', {}, 'Ubicado') : el('span')))) : el('div.vacio', {}, 'No hay personas con esta búsqueda.'), l.length > lim ? el('p', { style: 'text-align:center' }, el('button.btn', { onclick: () => { E.lim = lim + 200; pinta(); } }, 'Ver más')) : null);

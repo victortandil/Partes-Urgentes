@@ -125,7 +125,7 @@ async function arrancar() {
   if ($('dialog')) $('dialog').remove();
   if (!S.est.instalado) return acceso(true);
   if (!S.u) return acceso(false);
-  S.hechos = await api('hechos'); S.marca = S.est.marca;
+  try { S.hechos = sanos(await api('hechos')); } catch (e) { $('#app').replaceChildren(el('div.vacio', {}, e.message, el('p', {}, el('button.btn', { onclick: arrancar }, 'Reintentar')))); return; } S.marca = S.est.marca;
   marco();
 }
 function acceso(nuevo) {
@@ -173,10 +173,25 @@ function ir(v) {
   const bm = $('#bmas'); if (bm) ['buscar', 'novedades', 'resumen', 'agenda', 'localidades', 'control', 'visita', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
   $('#vista').scrollTop = 0; pintar(true); darPaso();
 }
+// el mapa se saca aunque esté en medio de una animación: si no, Leaflet sigue moviendo uno que ya no está
+function quitarMapa() { if (!MAPA) return; const m = MAPA; MAPA = null; m.off(); m._animatingZoom = false; m.stop().remove(); }
+// un dato mal guardado en un parte no puede voltear una página entera
+const TXT_H = 'hora tipo lugar partido localidad cuartel naturaleza sintesis personal confeccion firma ipp fiscalia modalidad extracto secuestrados sustraidos esclarecido periodo recibido fecha_conocimiento cpr'.split(' ');
+const sanos = l => { for (const h of l) { for (const k in h) if (h[k] === undefined || h[k] !== h[k]) h[k] = null; for (const k of TXT_H) if (k in h && typeof h[k] !== 'string') h[k] = h[k] === null || typeof h[k] === 'object' ? '' : String(h[k]); if (!Array.isArray(h.avisos)) h.avisos = []; if (h.fecha && !/^\d{4}-\d\d-\d\d$/.test(h.fecha)) h.fecha = null; if (h.lat === undefined || h.lat === null || !(Math.abs(h.lat) <= 90 && Math.abs(h.lon) <= 180)) h.lat = h.lon = null; } return l; };
+// una regla de control que falla no apaga a las demás
+const regla = (f, ...a) => { try { return f(...a); } catch (e) { anotarFalla(e, 'reglas de control'); } };
+// lo que falla sin que nadie lo vea: se anota con la página y se puede mandar desde Ajustes
+const FALLAS = []; let FALLA_T = 0;
+function anotarFalla(e, donde) {
+  const m = String(e && e.message || e || ''), p = (String(e && e.stack || '').match(/[\w-]+\.js:\d+/g) || []).slice(0, 4).join(' < '); if (!m || /ResizeObserver|AbortError|conexi[oó]n|interrupted|play\(\)/i.test(m)) return false; console.warn('falla:', donde, m, p); const x = FALLAS.find(f => f.m === m && f.d === donde); if (x) { x.n++; x.t = Date.now(); } else { FALLAS.unshift({ t: Date.now(), n: 1, d: donde, m: m.slice(0, 200), p }); FALLAS.length = Math.min(FALLAS.length, 20); } return true;
+}
+addEventListener('unhandledrejection', e => { if (anotarFalla(e.reason, S.vista) && Date.now() - FALLA_T > 3e4 && S.u) { FALLA_T = Date.now(); avisar('Algo no se pudo mostrar. Quedó anotado en Ajustes.', 6000, 'mal'); } });
+addEventListener('error', e => { if (e.message) anotarFalla(e.error || e.message, S.vista); });
+const cajaFallas = sec => FALLAS.length ? sec('Fallas anotadas', el('p.sub', {}, 'Lo que no se pudo mostrar desde que se abrió la app. No lleva datos de los partes.'), FALLAS.slice(0, 6).map(f => el('p', { style: 'margin:0 0 6px;overflow-wrap:anywhere' }, `${f.d}: ${f.m}${f.n > 1 ? ` (${f.n} veces)` : ''}`)), el('button.btn', { type: 'button', onclick: intentar(async () => { await navigator.clipboard.writeText(FALLAS.map(f => `${new Date(f.t).toLocaleString('es-AR')} | ${f.d} | ${f.m} | ${f.p} | ${f.n}`).join('\n')); avisar('Copiado.'); }) }, 'Copiar')) : null;
+function noSePudo(v, e, entrar) { if (S.vista !== v) return anotarFalla(e, v); const red = !anotarFalla(e, v), x = $('#vista'); if (!entrar && x.querySelector('.pag,.mapa') && !x.querySelector('.vacio')) return; x.replaceChildren(el('div.vacio', {}, el('p', {}, red ? e.message : 'Esta página no se pudo armar.'), el('button.btn', { onclick: () => pintar(true) }, 'Reintentar'))); }
 function pintar(entrar) {
   document.querySelectorAll('.npend').forEach(n => { const c = porRevisar(); n.textContent = c || ''; n.hidden = !c; });
-  if (!['mapa', 'prevencion'].includes(S.vista) && MAPA) { MAPA.stop().remove(); MAPA = null; }
-  ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, recursos: verRecursos, vencer: verVencer, radios: verRadios, control: verControl, visita: verVisita, resumen: verResumen, novedades: verNovedades, agenda: verAgenda, localidades: verLocalidades, buscar: verBuscar, revisar: verRevisar, ajustes: verAjustes })[S.vista](entrar);
+  if (!['mapa', 'prevencion'].includes(S.vista)) quitarMapa(); const vv = S.vista; document.body.dataset.vista = vv; try { const r = ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, recursos: verRecursos, vencer: verVencer, radios: verRadios, control: verControl, visita: verVisita, resumen: verResumen, novedades: verNovedades, agenda: verAgenda, localidades: verLocalidades, buscar: verBuscar, revisar: verRevisar, ajustes: verAjustes })[vv](entrar); if (r && r.catch) r.catch(e => noSePudo(vv, e, entrar)); } catch (e) { noSePudo(vv, e, entrar); }
 }
 async function refrescar(forzar) {
   if (!S.u) return;
@@ -184,11 +199,11 @@ async function refrescar(forzar) {
     const e = await api('estado'); if (!e.usuario) return arrancar();
     const cambio = e.marca !== S.marca, antes = S.hechos.length, pend = S.est.pendientes !== e.pendientes; S.est = e; AL_ARMAR.forEach(f => f());
     if (cambio || forzar) {
-      S.hechos = await api('hechos'); S.marca = e.marca;
+      S.hechos = sanos(await api('hechos')); S.marca = e.marca;
       if (!forzar && S.hechos.length > antes) avisar(S.hechos.length - antes === 1 ? 'Ingresó un parte nuevo.' : `Ingresaron ${S.hechos.length - antes} partes nuevos.`);
     }
     if ((cambio || forzar || pend) && !S.ubicar && (S.vista !== 'ajustes')) pintar(false);
-  } catch (e) { if (forzar) avisar(e.message); }
+  } catch (e) { anotarFalla(e, 'actualizar'); if (forzar) avisar(e.message); }
 }
 setInterval(() => { if (!document.hidden) refrescar(false); }, 60000);
 
@@ -316,7 +331,7 @@ function ponerFondo() {
 function verMapa(entrar) {
   const hs = actuales(), con = hs.filter(h => h.lat !== null && h.lon !== null), sin = hs.length - con.length;
   if (!MAPA || entrar) {
-    if (MAPA) MAPA.stop().remove();
+    quitarMapa();
     $('#vista').replaceChildren(el('div', { id: 'mapa' }), el('div', { id: 'encima' }));
     MAPA = L.map('mapa', { zoomControl: false, maxZoom: 18, zoomSnap: window.SIN_TESELAS ? .25 : 1 });
     L.control.zoom({ position: 'topleft', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(MAPA);
@@ -367,9 +382,10 @@ function fila(h) {
   return el('button.fila', { onclick: () => ficha(h.id) },
     el('span.f', {}, fch(h.fecha), ' ', h.hora || ''),
     el('span', {}, el('b', {}, h.tipo), el('span', {}, [h.lugar, h.partido || h.localidad, h.cuartel && 'cuartel ' + h.cuartel].filter(Boolean).join(', ') || h.extracto), el('span.sub', { style: 'display:block' }, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`)),
-    h.estado === 'revisar' && gestiona() ? el('span.et.rev', {}, 'Revisar') : el('span'));
+    h.estado === 'revisar' && gestiona() ? el('span.et.rev', {}, 'Revisar') : gestiona() && ANTE && (regla(previosA, h) || []).length ? el('span.et', {}, 'Con antecedentes cerca') : el('span'));
 }
 function verHechos() {
+  if (!ANTE && gestiona() && S.hechos.length) traerAnte().then(() => { if (S.vista === 'hechos' && !$('dialog')) verHechos(); }).catch(e => anotarFalla(e, 'antecedentes'));
   let hs = actuales(); const n = hs.length, cu = c => { const v = S.f.clase; S.f.clase = c; const x = filtrar(...rango()).length; S.f.clase = v; return x; };
   if (S.soloSin) hs = hs.filter(h => h.lat === null);
   const lim = S.lim || 200;
@@ -456,13 +472,14 @@ function ventana(titulo, sub, cuerpo, pie) {
   return d;
 }
 async function ficha(id) {
-  let h; try { h = await api('hechos/' + id); } catch (e) { return avisar(e.message); } pila('h', id); await precargar(); const T = t => conVinculos(t, h.cpr, h.personas);
+  let h; try { h = await api('hechos/' + id); } catch (e) { return avisar(e.message); } pila('h', id); await precargar(); await traerAnte().catch(e => anotarFalla(e, 'antecedentes')); const T = t => conVinculos(t, h.cpr, h.personas);
   const dato = l => el('dl', {}, l.filter(x => x[1]).map(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]));
   const tiene = h.lat !== null, coord = tiene ? `${h.lat}, ${h.lon}` : '';
   const guardar = d => intentar(async () => { await api('hechos/' + id, 'PUT', d); await refrescar(true); ficha(id); });
   const ubicar = () => { $('dialog').close(); S.vista = 'mapa'; if (tiene) CENTRO = [[h.lat, h.lon], 13]; ir('mapa'); S.ubicar = { id, txt: [h.lugar, h.partido].filter(Boolean).join(', ') || pu(h) }; verMapa(); };
   ventana(h.tipo, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`, [
     h.avisos.length && gestiona() ? el('div.ojo', {}, el('b', {}, 'Para revisar'), el('ul', {}, h.avisos.map(a => el('li', {}, a)))) : null,
+    regla(bloquePrevios, S.hechos.find(x => x.id === h.id)),
     dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto && T(h.extracto)], ['Calificación', h.calificacion && h.calificacion !== h.extracto && T(h.calificacion)], ['Modalidad', h.modalidad], ['Lugar', h.lugar && enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr, h.lat, h.lon)], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
       ['Coordenadas', tiene && el('span', {}, coord, ' ', el('a', { href: `https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lon}`, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, 'Abrir en Google Maps'))], ['Jurisdicción', h.jurisdiccion]]),
     h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, vin('d', personaK(p), p.nombre || 'Sin nombre')), ' ', el('span.et', {}, p.rol), +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, unirV([p.dni && el('span', {}, 'DNI ', vin('d', personaK(p), p.dni)), p.edad && p.edad + ' años', p.nacionalidad, p.ocupacion].filter(Boolean))), p.telefono ? el('div', {}, telefonos(p.telefono, h.cpr)) : null, el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
@@ -511,8 +528,8 @@ async function verAjustes() {
   const v = $('#vista'), sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h);
   const cuenta = sec('Mi cuenta', el('p', {}, `${S.u.nombre} (${S.u.usuario})`), el('form', { onsubmit: intentar(async e => { const f = e.target; await api('clave', 'POST', Object.fromEntries(new FormData(f))); f.reset(); avisar('Contraseña cambiada.'); }) },
     el('label.c', {}, 'Contraseña actual', el('input', { type: 'password', name: 'actual', required: true, autocomplete: 'current-password' })), el('label.c', {}, 'Contraseña nueva', el('input', { type: 'password', name: 'nueva', required: true, minlength: 8, autocomplete: 'new-password' })),
-    el('div.linea', {}, el('button.btn.p', {}, 'Cambiar contraseña'), el('button.btn', { type: 'button', onclick: intentar(async () => { await api('salir', 'POST', {}); S.u = null; S.hechos = []; S.vista = 'inicio'; CENTRO = null; if (MAPA) { MAPA.remove(); MAPA = null; } arrancar(); }) }, 'Cerrar sesión'))));
-  if (!jefe()) { v.replaceChildren(el('div.pag', { style: 'max-width:640px' }, apariencia(), cuenta)); return; }
+    el('div.linea', {}, el('button.btn.p', {}, 'Cambiar contraseña'), el('button.btn', { type: 'button', onclick: intentar(async () => { await api('salir', 'POST', {}); S.u = null; S.hechos = []; S.vista = 'inicio'; CENTRO = null; quitarMapa(); arrancar(); }) }, 'Cerrar sesión'))));
+  if (!jefe()) { v.replaceChildren(el('div.pag', { style: 'max-width:640px' }, apariencia(), cuenta, cajaFallas(sec))); return; }
   let c; try { c = await api('config'); } catch (e) { return avisar(e.message); }
   if (S.vista !== 'ajustes') return;
   const m = c.correo, filas = el('div', { style: 'display:grid;gap:8px' }), rem = (d = '', p = S.est.cprs[0]) => { const l = el('div.linea', {}, el('input', { type: 'email', placeholder: 'direccion@mail', 'aria-label': 'Dirección', value: d }), el('select', { 'aria-label': 'CPR' }, opciones(S.est.cprs, p)), el('button.btn', { type: 'button', onclick: () => l.remove() }, 'Quitar')); filas.append(l); };
@@ -534,5 +551,5 @@ async function verAjustes() {
       el('label.k', {}, el('input', { type: 'checkbox', name: 'activo', checked: m.activo || !m.tiene_clave }), 'Leer automáticamente'), el('div', {}, el('button.btn.p', {}, 'Probar y guardar')))),
     sec('Direcciones de los CPR', el('p.sub', {}, 'Los partes de otras direcciones también se cargan, pero quedan marcados para revisar. Sin direcciones cargadas, el CPR se reconoce por el remitente y el texto del parte.'), filas, el('div.linea', { style: 'margin-top:12px' }, el('button.btn', { onclick: () => rem() }, 'Agregar dirección'), el('button.btn.p', { onclick: intentar(async () => { const r = {}; [...filas.children].forEach(l => { const a = l.children[0].value.trim(); if (a) r[a] = l.children[1].value; }); await api('config/remitentes', 'PUT', r); avisar('Direcciones guardadas.'); }) }, 'Guardar'))),
     sec('Usuarios', c.usuarios.map(u => el('button.fila', { style: 'padding:12px 4px;grid-template-columns:1fr auto', onclick: () => usuario(u) }, el('span', {}, el('b', {}, u.nombre), el('span.sub', {}, `${u.usuario}, ${u.rol === 'cpr' ? 'CPR ' + u.cpr : ROL.find(r => r[0] === u.rol)[1]}`)), u.activo ? el('span') : el('span.et', {}, 'Sin acceso'))), el('p', { style: 'margin:12px 0 0' }, el('button.btn', { onclick: () => usuario() }, 'Agregar usuario'))),
-    cuenta, sec('Registro de actividad', el('div.ancha', { style: 'max-height:320px;overflow:auto' }, el('table', {}, el('tr', {}, ['Cuándo', 'Usuario', 'Acción', 'Detalle'].map(t => el('th', {}, t))), c.auditoria.map(a => el('tr', {}, el('td', {}, a.cuando.slice(0, 16)), el('td', {}, a.usuario), el('td', {}, a.accion), el('td', {}, a.detalle))))))));
+    cuenta, cajaFallas(sec), sec('Registro de actividad', el('div.ancha', { style: 'max-height:320px;overflow:auto' }, el('table', {}, el('tr', {}, ['Cuándo', 'Usuario', 'Acción', 'Detalle'].map(t => el('th', {}, t))), c.auditoria.map(a => el('tr', {}, el('td', {}, a.cuando.slice(0, 16)), el('td', {}, a.usuario), el('td', {}, a.accion), el('td', {}, a.detalle))))))));
 }

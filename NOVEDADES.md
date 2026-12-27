@@ -1,3 +1,9 @@
+- En cada hecho, aviso si alguien con antecedentes (imputado en un delito, caza, ingreso a campos o cargado a mano) fue identificado, infraccionado o visto cerca en los 15 días previos. También en Control, Con antecedentes cerca de hechos
+- Un archivo o un parte con datos dañados ya no deja una página en blanco: se aparta y se dice cuál es
+- Si algo no se puede mostrar aparece Reintentar, y la falla queda anotada en Ajustes
+- Corregido: el mapa seguía moviéndose por dentro después de salir y daba error
+- Celular: filtros enteros en dos renglones, y el aviso de versión nueva solo en Inicio y Ajustes
+- PC: el menú entra completo en pantallas chicas
 - Resumen del día en el menú Más, y en el celular como notificación a la hora que se elija en Ajustes
 - Control, Evolución de cada CPR: seis meses de demoras, datos faltantes y planillas, con mejora o empeora
 - Control, Hechos sin novedades: robos, hurtos y abigeatos sin IPP ni ampliación, con el pedido por mail listo

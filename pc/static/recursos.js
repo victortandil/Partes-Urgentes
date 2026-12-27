@@ -176,7 +176,15 @@ const Recursos = (() => {
 // ---------------------------------------------------------------- pantallas
 S.rec = { c: '', q: '', v: 'resumen' }; S.rad = { c: '', t: '', q: '' };
 let REC = null;
-async function traerRecursos() { if (REC && REC.marca === S.marca) return REC; const [d, p] = await Promise.all([api('recursos'), traerPlanillas()]), r = Recursos.estado(d, p, iso(new Date())); r.marca = S.marca; REC = r; try { unificar(r, p); } catch (e) { console.error(e); } return REC; }
+// si un archivo rompe el cálculo se lo deja afuera y se dice cuál es, en vez de quedar sin ninguna planilla
+function estadoSeguro(d, p, hoy) {
+  const D = { ...d, libros: (d.libros || []).filter(l => l && l.recibido && Array.isArray(l.hojas)).map(l => ({ ...l, nombre: l.nombre || 'Sin nombre', asunto: l.asunto || '', hojas: l.hojas.filter(h => h && Array.isArray(h.f)).map(h => ({ ...h, h: String(h.h || ''), f: h.f.map(f => (f || []).map(c => c === null || c === undefined ? '' : c)) })) })), radios: (d.radios || []).filter(r => r && r.recibido && typeof r.texto === 'string') };
+  try { return Recursos.estado(D, p, hoy); } catch (e) {
+    anotarFalla(e, 'planillas'); const mal = [], va = (k, x) => { try { Recursos.estado({ ...D, libros: [], radios: [], [k]: [x] }, [], hoy); return true; } catch { mal.push(x); return false; } }, r = Recursos.estado({ ...D, libros: D.libros.filter(x => va('libros', x)), radios: D.radios.filter(x => va('radios', x)) }, p, hoy);
+    for (const x of mal) r.avisos.push({ cpr: x.cpr || PROPIA, tx: `No se pudo usar el archivo "${x.nombre || x.asunto || 'sin nombre'}": tiene un formato que la app no entiende` }); return r;
+  }
+}
+async function traerRecursos() { if (REC && REC.marca === S.marca) return REC; const [d, p] = await Promise.all([api('recursos'), traerPlanillas()]), r = estadoSeguro(d, p, iso(new Date())); r.marca = S.marca; REC = r; try { unificar(r, p); } catch (e) { anotarFalla(e, 'nombres'); } return REC; }
 const fr = f => !f ? '' : /^\d{4}$/.test(f) ? f : fch(f), faltanD = f => Math.round((dia(f) - dia(iso(new Date()))) / 864e5), legT = l => l ? 'Leg. ' + Recursos.sr3(l) : '';
 const plazo = n => n < 0 ? `hace ${-n} ${n === -1 ? 'día' : 'días'}` : n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
 const cprsVer = () => S.u.rol === 'cpr' ? [S.u.cpr] : [...S.est.cprs, PROPIA];
@@ -215,7 +223,7 @@ function editarMovil(id, m) {
   ventana(roTxt(id), 'Lo cargado acá se muestra antes que lo de las planillas', f, [el('button.btn.p', { form: 'fmo' }, 'Guardar'), el('button.btn', { onclick: () => informe('m', id) }, 'Volver')]);
 }
 async function informe(t, id) {
-  pila(t, id); let R; try { [R] = await Promise.all([traerRecursos(), traerPersonas(), traerDocs().catch(() => null)]); } catch (e) { return avisar(e.message); }
+  pila(t, id); let R; try { [R] = await Promise.all([traerRecursos(), traerPersonas(), traerDocs().catch(() => null)]); if (t === 'd') await traerAnte(); } catch (e) { return avisar(e.message); }
   if (['o', 'k', 't', 'l', 'x'].includes(t)) return verDocumento(t, id); if (t === 'd') return informePersona(id); if (t === 'v') return informePatente(id); if (t === 'i') return informeIpp(id);
   if (t === 'p') id = legC(id);
   if (t === 'm') try { const y = (await api('fichas'))['M|' + id]; MANO_M = { [id]: y ? JSON.parse(y.campo || '{}') : {} }; } catch { MANO_M = {}; }
@@ -282,7 +290,7 @@ async function verRecursos(entrar) {
     if (M.v === 'resumen') { cont.replaceChildren(...resumen().filter(Boolean)); return; }
     const r = L[M.v](), t = VISTAS_R.find(x => x[0] === M.v)[1]; cont.replaceChildren(...[r.length ? lista(t, r, 400) : el('div.vacio', {}, M.q ? 'Sin resultados.' : `No se recibieron planillas de ${t.toLowerCase()}${M.c ? ' de ' + M.c : ''}.`), ...(M.v === 'equipo' ? totales() : [])].filter(Boolean));
   }
-  v.replaceChildren(el('div.pag', {}, el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'CPR', onchange: e => pon('c', e.target.value) }, opciones([['', 'Todas las dependencias'], ...cs.map(c => [c, nomDep(c)])], M.c)) : null, el('select', { 'aria-label': 'Qué ver', onchange: e => pon('v', e.target.value) }, opciones(VISTAS_R, M.v))), el('div.rbus', {}, bus), viejo, cont)); pinta();
+  v.replaceChildren(el('div.pag', {}, el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'CPR', onchange: e => pon('c', e.target.value) }, opciones([['', 'Dependencias'], ...cs.map(c => [c, nomDep(c)])], M.c)) : null, el('select', { 'aria-label': 'Qué ver', onchange: e => pon('v', e.target.value) }, opciones(VISTAS_R, M.v))), el('div.rbus', {}, bus), viejo, cont)); pinta();
 }
 function verRadio(r) {
   pila('r', r);
@@ -294,7 +302,7 @@ async function verRadios(entrar) {
   const M = S.rad, cs = cprsVer(), cont = el('div', {}), tipos = [...new Set(R.radios.map(r => r.tipo))].sort(), pon = (k, x) => { M[k] = x; pinta(); };
   if (!R.radios.length) { v.replaceChildren(el('div.pag', {}, el('div.vacio', {}, 'Todavía no hay radiogramas cargados. Se leen solos de la casilla, los de los últimos 100 días. También se pueden cargar desde Hechos, Cargar parte.'))); return; }
   function pinta() { const q = plano(M.q).trim(), l = R.radios.filter(r => (!M.c || r.cpr === M.c) && (!M.t || r.tipo === M.t) && (!q || plano([r.cuerpo, r.persona, r.legajo, r.nro, r.firma, r.asunto, ...r.moviles].join(' ')).includes(q))); cont.replaceChildren(l.length ? el('section.caja.seccion', {}, el('h2', {}, `Radiogramas (${l.length})`), l.slice(0, 200).map(r => renglon([r.tipo, r.persona || r.moviles.map(m => m.length === 5 ? roTxt(m) : m).join(', ')].filter(Boolean).join(': '), `${fch(r.fecha)}${r.nro ? ', N° ' + r.nro : ''}${r.cpr ? ', ' + r.cpr : ''}. ${r.cuerpo.replace(/\s+/g, ' ').slice(0, 130)}`, r.sit && r.hasta ? etR('Hasta ' + fch(r.hasta)) : null, () => verRadio(r)))) : el('div.vacio', {}, 'Sin resultados.')); }
-  v.replaceChildren(el('div.pag', {}, el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'CPR', onchange: e => pon('c', e.target.value) }, opciones([['', 'Todas las dependencias'], ...cs.map(c => [c, nomDep(c)])], M.c)) : null, el('select', { 'aria-label': 'Tema', onchange: e => pon('t', e.target.value) }, opciones([['', 'Todos los temas'], ...tipos], M.t))), el('div.rbus', {}, el('input', { type: 'search', placeholder: 'Nombre, móvil, número o texto', 'aria-label': 'Buscar radiogramas', value: M.q, oninput: e => pon('q', e.target.value) })), cont)); pinta();
+  v.replaceChildren(el('div.pag', {}, el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'CPR', onchange: e => pon('c', e.target.value) }, opciones([['', 'Dependencias'], ...cs.map(c => [c, nomDep(c)])], M.c)) : null, el('select', { 'aria-label': 'Tema', onchange: e => pon('t', e.target.value) }, opciones([['', 'Todos los temas'], ...tipos], M.t))), el('div.rbus', {}, el('input', { type: 'search', placeholder: 'Nombre, móvil, número o texto', 'aria-label': 'Buscar radiogramas', value: M.q, oninput: e => pon('q', e.target.value) })), cont)); pinta();
 }
 
 // ---------------------------------------------------------------- vencimientos de lo que hay que renovar, con aviso por mail a la dependencia
@@ -332,7 +340,7 @@ async function verVencer(entrar) {
   const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando vencimientos...')); let R; try { R = await traerRecursos(); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'vencer') return;
   const M = S.ven, cs = cprsVer(), ver = cs.filter(c => !M.c || c === M.c), l = porRenovar(R, ver, +M.d), pon = (k, x) => { M[k] = x; verVencer(false); }, con = ver.filter(c => l.some(x => x.cpr === c)), sin = ver.filter(c => !R.conducir.some(x => x.cpr === c) && !R.chaleco.some(x => x.cpr === c));
   const fecha = x => x.g === 'sin' ? null : x.g === 'anio' ? etR(x.f) : etR(/^\d{4}$/.test(x.f) ? 'Venció en ' + x.f : `${fch(x.f)}, ${plazo(x.n)}`, x.g === 'vencido' || x.n <= 15);
-  v.replaceChildren(el('div.pag', {}, el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'CPR', onchange: e => pon('c', e.target.value) }, opciones([['', 'Todas las dependencias'], ...cs.map(c => [c, nomDep(c)])], M.c)) : null, el('select', { 'aria-label': 'Anticipación', onchange: e => pon('d', e.target.value) }, opciones([['30', 'Próximos 30 días'], ['60', 'Próximos 60 días'], ['90', 'Próximos 90 días'], ['180', 'Próximos 6 meses']], M.d))),
+  v.replaceChildren(el('div.pag', {}, el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'CPR', onchange: e => pon('c', e.target.value) }, opciones([['', 'Dependencias'], ...cs.map(c => [c, nomDep(c)])], M.c)) : null, el('select', { 'aria-label': 'Anticipación', onchange: e => pon('d', e.target.value) }, opciones([['30', 'Próximos 30 días'], ['60', 'Próximos 60 días'], ['90', 'Próximos 90 días'], ['180', 'Próximos 6 meses']], M.d))),
     con.map(c => { const x = l.filter(y => y.cpr === c); return el('section.caja.seccion', {}, el('div.linea', { style: 'justify-content:space-between;align-items:center;margin-bottom:6px' }, el('h2', { style: 'margin:0' }, nomDep(c)), el('div.linea', {}, el('button.btn', { onclick: intentar(() => sacarPdf('Vencimientos, ' + nomDep(c), '', bloquesTexto(textoAviso(c, x)))) }, 'PDF'), gestiona() && c !== PROPIA ? el('button.btn', { onclick: () => avisarPorMail(c, x, R) }, 'Avisar por mail') : null, gestiona() ? botonPedir(c, x.filter(z => z.g === 'vencido').map(z => ({ t: 'vencidos', tit: z.t === 'conducir' ? `Licencia de conducir de ${z.a}, ${legT(z.id[1])}` : z.t === 'licencia' ? `${z.a}, ${legT(z.id[1])}: licencia o carpeta sin alta ni prórroga` : z.a, tx: `${/^\d{4}$/.test(z.f) ? 'Venció en ' + z.f : 'Venció el ' + fch(z.f)} y no se informó la renovación.` })), `Vencimientos sin renovar, C.P.R. ${PARTIDO_G[c] || c}`, 'Exigir respuesta') : null)),
       GRUPOS_V.map(([g, t]) => { const y = x.filter(z => z.g === g); if (!y.length) return null; const f = y.map(z => renglon(z.a, `${VENCE_T[z.t]}${z.b ? ', ' + z.b : ''}`, fecha(z), () => informe(...z.id))); return g === 'vencido' || g === 'pronto' ? [el('h3', { style: 'margin:14px 0 0;font-size:15px' }, `${t} (${y.length})`), f] : el('details', { style: 'margin-top:10px' }, el('summary', { style: 'min-height:42px;font-weight:600' }, `${t} (${y.length})`), f); })); }),
     con.length ? null : el('div.vacio', {}, 'No hay vencimientos en ese plazo.'), sin.length ? el('p.sub', {}, `Sin planillas con vencimientos: ${sin.join(', ')}.`) : null));
