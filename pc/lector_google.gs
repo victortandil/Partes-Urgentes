@@ -4,6 +4,7 @@
  * Entrega únicamente los mails con adjuntos Word, PDF o Excel, y el texto de invitaciones, reuniones y actos para la agenda.
  * De los enviados, solo los que llevan esos mismos adjuntos: cumplimientos y radiogramas propios.
  * De las órdenes y radiogramas, quién contestó en el mismo mail.
+ * Cuando alguien busca desde la app, los mails que coinciden y el adjunto que elija abrir, de cualquier tipo.
  * Solo se los entrega a quien tenga la clave de la app.
  */
 const HUELLA = '__HUELLA__';
@@ -28,6 +29,8 @@ function doPost(e) {
     else if (p.t === 'bajar') r = bajar(p);
     else if (p.t === 'textos') r = { mails: ids(p, 20).map(texto).filter(Boolean) };
     else if (p.t === 'hilos') r = { hilos: ids(p, 20).map(hilo) };
+    else if (p.t === 'buscar') r = buscar(p);
+    else if (p.t === 'adjunto') r = adjunto(p);
     else r = { error: 'pedido' };
   } catch (x) {
     r = { error: 'gmail', detalle: String((x && x.message) || x).slice(0, 300) };
@@ -58,6 +61,27 @@ function hilo(id) {
   const cab = m => { const c = {}; ((m.payload && m.payload.headers) || []).forEach(h => { c[h.name.toLowerCase()] = h.value; }); return c; }, c = cab(x);
   const h = Gmail.Users.Threads.get('me', x.threadId, { format: 'metadata', metadataHeaders: ['From'] });
   return { id: id, hilo: x.threadId, asunto: c.subject || '', de: c.from || '', para: [c.to, c.cc].filter(Boolean).join(', ').slice(0, 4000), fecha: Number(x.internalDate), m: (h.messages || []).map(m => ({ id: m.id, de: cab(m).from || '', fecha: Number(m.internalDate), t: String(m.snippet || '').slice(0, 140) })) };
+}
+
+// Búsqueda pedida desde la app: asunto, remitente, fecha y nombres de los adjuntos.
+function buscar(p) {
+  const o = { q: String(p.q || '').slice(0, 300), maxResults: 20 };
+  if (o.q.trim().length < 3) return { mails: [], pag: null };
+  if (p.pag) o.pageToken = String(p.pag);
+  const l = Gmail.Users.Messages.list('me', o);
+  return { pag: l.nextPageToken || null, mails: (l.messages || []).map(x => {
+    const m = Gmail.Users.Messages.get('me', x.id, { format: 'full' }), c = {};
+    ((m.payload && m.payload.headers) || []).forEach(h => { c[h.name.toLowerCase()] = h.value; });
+    return { id: m.id, de: c.from || '', asunto: c.subject || '', fecha: Number(m.internalDate), t: String(m.snippet || '').slice(0, 160), adj: partes(m.payload).map(a => a.filename) };
+  }) };
+}
+function partes(x) { return (x.filename ? [x] : []).concat(...(x.parts || []).map(partes)); }
+function adjunto(p) {
+  const id = ids({ ids: [p.id] }, 1)[0], a = id && partes(Gmail.Users.Messages.get('me', id, { format: 'full' }).payload)[Number(p.n)];
+  if (!a) return { nombre: '', b64: '' };
+  if (a.body.size > 12e6) return { nombre: a.filename, b64: '', error: 'El archivo pesa demasiado.' };
+  const d = a.body.data && a.body.data.length ? a.body.data : Gmail.Users.Messages.Attachments.get('me', id, a.body.attachmentId).data;
+  return { nombre: a.filename, tipo: a.mimeType || '', b64: typeof d === 'string' ? d.replace(/-/g, '+').replace(/_/g, '/') : Utilities.base64Encode(d) };
 }
 
 // Texto de una invitación, reunión o acto. De cualquier otro mail no entrega nada.

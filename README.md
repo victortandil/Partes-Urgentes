@@ -47,6 +47,10 @@ En **Más, Compartir la app** (o en Ajustes): un QR para bajar la app, el QR de 
 
 **Más, Agenda** toma invitaciones, reuniones y actos del texto de los mails. También se registran los cumplimientos y radiogramas que envía la propia sub coordinación. Eso necesita la versión 3 del lector de Google, y saber quién contestó las órdenes, la 4 (Ajustes, Actualizar el lector). Lo que llega como imagen o PDF no se interpreta.
 
+## Datos personales del personal
+
+Domicilio, grupo sanguíneo, familia, vehículos particulares y fotos se cargan solo en el teléfono donde se activan, cifrados. No van en la copia para otro teléfono salvo que se tilde, y se pueden borrar desde Ajustes. Los diagnósticos y los DNI de familiares no se guardan.
+
 ## Celular en segundo plano
 
 La app queda en memoria y lee la casilla cada 15 minutos (de 5 a 120, en Ajustes). La notificación fija muestra si está leyendo, en espera o sin conexión, con los botones Leer ahora y Salir. Atrás en el inicio minimiza; Salir la cierra y deja de leer hasta que se abra de nuevo. Sigue después de reiniciar el teléfono o cerrarla desde recientes. En teléfonos con ahorro de batería agresivo hay que dejarla sin restricciones: Ajustes, En segundo plano, Permitir.

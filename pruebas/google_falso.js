@@ -7,6 +7,7 @@ const Gmail = { Users: {
   getProfile: () => ({ emailAddress: 'casilla@ejemplo.test' }),
   Messages: {
     list(yo, o) {
+      if (!/after:/.test(o.q)) { const w = [...o.q.matchAll(/"([^"]+)"/g)].map(m => m[1].toLowerCase()), pal = w.length ? w : [o.q.toLowerCase()]; return { messages: MAILS.filter(m => pal.some(p => (m.asunto + ' ' + (m.texto || '')).toLowerCase().includes(p))).slice(0, 20).map(m => ({ id: m.id })) }; }
       const d = +/after:(\d+)/.exec(o.q)[1], h = /before:(\d+)/.exec(o.q); const env = /\} in:sent after:/.test(o.q), ag = /^-in:sent -subject:radiograma \{subject:invitacion /.test(o.q); if (!ag && !/^(?:in:sent \{subject:rad |-in:sent from:\{czsro coord)/.test(o.q) && !/^has:attachment \{filename:doc /.test(o.q) || o.maxResults > 500) throw new Error('consulta rara ' + o.q);
       const ex = [...o.q.matchAll(/filename:(\w+)/g)].map(m => '.' + m[1]), oe = o.q.startsWith('in:sent {subject:rad '), or = o.q.startsWith('-in:sent from:{czsro coord'), l = MAILS.filter(m => oe ? m.env && /^rad/i.test(m.asunto) && m.fecha / 1000 >= d : or ? /coordinacion/.test(m.de) && /acuse/i.test(m.asunto) && m.fecha / 1000 >= d : !!m.env === env && (ag ? /invit|foro|reuni/i.test(m.asunto + (m.texto || '')) : m.adj.some(a => ex.some(e => a.nombre.endsWith(e)))) && m.fecha / 1000 >= d && (!h || m.fecha / 1000 < +h[1])).sort((a, b) => b.fecha - a.fecha), i = +(o.pageToken || 0), n = 15; // páginas chicas, para probar la paginación
       return { messages: l.length ? l.slice(i, i + n).map(m => ({ id: m.id })) : undefined, nextPageToken: i + n < l.length ? String(i + n) : undefined };
@@ -15,7 +16,7 @@ const Gmail = { Users: {
       const m = MAILS.find(x => x.id === id); if (!m) throw new Error('Requested entity was not found.');
       const headers = [['From', m.de], ['Subject', m.asunto], ['Message-ID', `<${m.id}@ejemplo.test>`]].map(([name, value]) => ({ name, value }));
       if (o.format === 'metadata') return { id, threadId: m.hilo || id, internalDate: String(m.fecha), payload: { headers: [...headers, { name: 'To', value: m.para || '' }] } };
-      return { id, internalDate: String(m.fecha), payload: { mimeType: 'multipart/mixed', filename: '', headers, parts: [{ mimeType: 'text/plain', filename: '', body: { size: 3, data: firmados(Buffer.from(m.texto || 'hola')) } }, ...m.adj.map((a, i) => ({ mimeType: a.nombre.endsWith('pdf') ? 'application/pdf' : 'application/octet-stream', filename: a.nombre, body: { attachmentId: String(i), size: a.b64.length } }))] } };
+      return { id, snippet: m.texto || '', internalDate: String(m.fecha), payload: { mimeType: 'multipart/mixed', filename: '', headers, parts: [{ mimeType: 'text/plain', filename: '', body: { size: 3, data: firmados(Buffer.from(m.texto || 'hola')) } }, ...m.adj.map((a, i) => ({ mimeType: a.nombre.endsWith('pdf') ? 'application/pdf' : 'application/octet-stream', filename: a.nombre, body: { attachmentId: String(i), size: a.b64.length } }))] } };
     },
     Attachments: { get(yo, id, i) { return { data: firmados(Buffer.from(MAILS.find(x => x.id === id).adj[+i].b64, 'base64')) }; } } // Apps Script entrega bytes con signo
   }

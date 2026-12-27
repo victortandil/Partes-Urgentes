@@ -79,7 +79,7 @@ class _MasDespacio(Exception):
 
 
 def _pedir(url, clave, tipo, **d):
-    _cupo({"datos": 20, "textos": 20, "hilos": 40, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))))
+    _cupo({"datos": 20, "textos": 20, "hilos": 40, "buscar": 405, "adjunto": 45, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))))
     cuerpo = json.dumps({"k": clave, "t": tipo, **d}).encode()
     ultimo = "Google no responde. Se vuelve a intentar en la próxima lectura."
     for i in range(3):

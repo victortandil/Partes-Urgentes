@@ -1,5 +1,7 @@
-- Control: ranking mensual de los CPR, con demora, datos faltantes, planillas, alertas y órdenes
-- Control: quién contestó y quién no los radiogramas y órdenes (hay que actualizar el lector de Google)
-- Control: infracciones por efectivo y zonas con delitos sin operativos informados
-- Seguimiento de IPP y de vehículos secuestrados, con fecha para volver a consultar
-- Aviso en el teléfono cuando aparece una alerta de prioridad alta
+- Buscador general en la pantalla principal: busca en todo lo registrado y también en los mails
+- Ficha del efectivo: vacaciones, licencias, grupo sanguíneo, domicilio, familia, vehículos particulares y foto (los datos personales se activan en cada teléfono)
+- Errores en las planillas: números de armas, chalecos, móviles, motor, chasis, cantidades y legajos que no coinciden
+- Cualquier informe se saca en PDF para compartir
+- Control: ranking mensual, órdenes sin respuesta, infracciones por efectivo, zonas sin operativos, seguimiento de IPP y secuestros
+- Aviso en el teléfono ante una alerta de prioridad alta
+- Hay que actualizar el lector de Google (Ajustes, Actualizar el lector)

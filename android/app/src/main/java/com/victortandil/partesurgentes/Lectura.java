@@ -66,10 +66,9 @@ public class Lectura extends Service {
         NotificationChannel k = new NotificationChannel("alertas", "Alertas de control", NotificationManager.IMPORTANCE_HIGH);
         k.setDescription("Avisa cuando algo informado por un CPR no cierra"); m.createNotificationChannel(k);
         PendingIntent abrir = PendingIntent.getActivity(c, 4, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("ir", "control"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b = new Notification.Builder(c, "alertas").setSmallIcon(R.drawable.ic_estado).setColor(c.getColor(R.color.marca)).setContentTitle(titulo).setAutoCancel(true).setContentIntent(abrir).setCategory(Notification.CATEGORY_STATUS);
-        Notification publica = b.setContentText("Desbloquear para ver el detalle").build();
-        m.notify(8, b.setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publica).build());
+        m.notify(8, deAlerta(c, titulo, t, abrir).setStyle(new Notification.BigTextStyle().bigText(t)).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(deAlerta(c, titulo, "Desbloquear para ver el detalle", abrir).build()).build());
     }
+    private static Notification.Builder deAlerta(Context c, String titulo, String t, PendingIntent abrir) { return new Notification.Builder(c, "alertas").setSmallIcon(R.drawable.ic_estado).setColor(c.getColor(R.color.marca)).setContentTitle(titulo).setContentText(t).setAutoCancel(true).setContentIntent(abrir).setCategory(Notification.CATEGORY_STATUS); }
     /** La app abre su propia pantalla: la oculta se cierra, porque las dos usan los mismos datos. */
     static void soltar() { if (viva != null) viva.cerrarOculta(); }
     static void seCerroLaPantalla(Context c) { if (viva != null && activa(c)) viva.leer(); }

@@ -684,6 +684,32 @@ def ver_agenda():
     return jsonify([json.loads(x[0]) for x in bd().execute("SELECT datos FROM agenda ORDER BY fecha")])
 
 
+def _al_lector(tipo, **d):
+    conf = cfg(bd(), "correo") or {}
+    if conf.get("metodo") != "google" or conf.get("version", 1) < 4:
+        return falla("Para buscar en los mails hay que actualizar el lector de Google, en Ajustes.")
+    try:
+        return jsonify(casilla.pedir(conf["url"], secreto.descifrar(conf["clave"]), tipo, **d))
+    except (correo.ErrorCorreo, secreto.NoSePuede) as e:
+        return falla(str(e))
+
+
+@app.post("/api/mails")
+@requiere(*GESTION)
+def buscar_mails():
+    j = cuerpo()
+    auditar(bd(), g.u["usuario"], "Búsqueda en la casilla")
+    bd().commit()
+    return _al_lector("buscar", q=str(j.get("q", ""))[:300], pag=j.get("pag"))
+
+
+@app.post("/api/adjunto")
+@requiere(*GESTION)
+def bajar_adjunto():
+    j = cuerpo()
+    return _al_lector("adjunto", id=str(j.get("id", ""))[:30], n=int(j.get("n") or 0))
+
+
 @app.get("/api/ordenes")
 @requiere(*GESTION)
 def ver_ordenes():

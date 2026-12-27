@@ -1,9 +1,10 @@
 'use strict';
 // Lee planillas de Excel (.xlsx y .xls) y radiogramas en el celular. Es el mismo lector que pc/excel.py: un cambio en uno va también en el otro.
-// Los datos de familia, salud y domicilio particular del personal se descartan acá, antes de guardar nada.
+// Los datos de salud se descartan siempre, antes de guardar nada. Los de familia y domicilio también, salvo que se activen los datos personales en ese teléfono.
 window.Excel = (() => {
   const { norm, zip, cfb, NoLegible } = Lector, MAX_FILAS = 4000, MAX_COLS = 90, MAX_LARGO = 400;
   const OMITIR = /VEHICULAR|COMPENDI|CARPETA|SANCION|DATOS GENERALES|T\.?M\.?I\b|TRASL|2492|\bSP ?13\b|NUMERICO|ESTIMULO/;
+  const OMITIR_P = new RegExp(OMITIR.source.replace('VEHICULAR|COMPENDI|', '')), PRIVADA_P = /DIAGNOS|CUIL|\bD\.? ?N\.? ?I\b.*(?:CONY|HIJO|FAMILIAR)/; let completa = false; // con los datos personales activados se guardan dos planillas más, sin los DNI de la familia
   const PRIVADA = /\bD\.? ?N\.? ?I\b|DIAGNOS|HIJO|CONYU|FAMILIAR|VINCULO|SANGUIN|DOMICILIO|ESTADO CIVIL|CUIL|NACIMIENTO|TITULAR DEL/, SALUD = /\bCIE\b|CIE-?10|DIAGN|ART\.? ?127|\b[A-Z]\d{2,3}(?:\.\d)?\b(?=.*(?:JUNTA|CITAD))/;
   const esIdFecha = n => n >= 14 && n < 23 || n >= 27 && n < 37 || n >= 45 && n < 48 || n >= 50 && n < 59, esFecha = f => { f = (f || '').replace(/"[^"]*"|\[[^\]]*\]|\\.|_.|\*./g, '').toLowerCase(); return !f.includes('general') && /[dmyhs]/.test(f); };
   function num(x, fecha) {
@@ -13,7 +14,7 @@ window.Excel = (() => {
   function hoja(nombre, celdas) {
     const filas = new Map(); for (const [f, c, v0] of celdas) { const v = String(v0).replace(/[\s\u200b\x00-\x1f]+/g, ' ').trim().slice(0, MAX_LARGO); if (v && c < MAX_COLS && !/^[.…\s]+$/.test(v)) { if (!filas.has(f)) filas.set(f, new Map()); filas.get(f).set(c, v); } }
     const orden = [...filas.keys()].sort((a, b) => a - b).slice(0, MAX_FILAS), fuera = new Set(), r = [];
-    for (const f of orden.slice(0, 14)) if (filas.get(f).size > 2) for (const [c, v] of filas.get(f)) if (v.length < 60 && PRIVADA.test(norm(v))) fuera.add(c);
+    for (const f of orden.slice(0, 14)) if (filas.get(f).size > 2) for (const [c, v] of filas.get(f)) if (v.length < 60 && (completa ? PRIVADA_P : PRIVADA).test(norm(v))) fuera.add(c);
     for (const f of orden) { const x = [...filas.get(f)].filter(([c, v]) => !fuera.has(c) && !SALUD.test(norm(v))); if (!x.length) continue; const l = Array(Math.max(...x.map(y => y[0])) + 1).fill(''); x.forEach(([c, v]) => { l[c] = v; }); r.push(l); }
     return { h: nombre, f: r };
   }
@@ -82,6 +83,7 @@ window.Excel = (() => {
     if (b[0] === 0xD0 && b[1] === 0xCF) try { const f = cfb(b); for (const n of ['Workbook', 'Book']) try { f(n); return true; } catch { /* no es */ } } catch { /* dañado */ }
     return false;
   }
+  async function leerCompleta(b) { completa = true; try { return await leer(b); } finally { completa = false; } }
   async function leer(b) {
     let r; try { r = b[0] === 0x50 ? await xlsx(b) : xls(b); } catch (e) { throw e instanceof NoLegible ? e : new NoLegible('La planilla está dañada o no se pudo abrir.'); }
     return r.filter(h => h.f.length && !/SANCION|BAQUEANO|DOMICILIO/.test(norm(h.h)));
@@ -90,5 +92,5 @@ window.Excel = (() => {
     const c = norm(texto.slice(0, 900)), i = c.slice(0, 260); if (!/RADIOGRAMA|\bRAD\b/.test(i) || i.includes('PARTE URGENTE') || !/PROCE\w*CIA|DESTIN\w+ ?:/.test(c)) return null;
     return texto.replace(/[ \t]+/g, ' ').slice(0, 6000).replace(/(?:art[íi]?c?u?l?o?\.? ?127[ .,\-–]*)?(?:diagn[oó]stico|cie ?-? ?10|\bcie\b)[ :.\-–]*(?:cie ?-?(?: ?10)?[ :.\-–]*)?[a-z] ?\d{2,3}(?:\.\d)?(?: ?\/ ?[a-z] ?\d{2,3})*/gi, '[diagnóstico: ver original]').replace(/\n\s*\n+/g, '\n').trim();
   }
-  return { OMITIR, es, leer, radiograma };
+  return { OMITIR, OMITIR_P, leerCompleta, es, leer, radiograma };
 })();
