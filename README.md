@@ -21,6 +21,18 @@ Lo hacen con un lector que se instala una sola vez dentro de la cuenta de Google
 
 También lee las planillas diarias de móviles y choferes (control A.V.L.) que manda cada CPR, de los últimos 100 días, y las muestra en Móviles: qué salió, quién manejó, por qué no salieron los demás, kilómetros y qué CPR no mandó la del día.
 
+## Cumplimientos y radiogramas
+
+Lee de la casilla los radiogramas en Word y los cumplimientos en Excel (.xlsx y .xls) de los últimos 100 días. En Cumplimientos se consulta personal, licencias, móviles, chalecos, armas, equipos y operativos por CPR, con las diferencias entre planillas. En Vencimientos están las licencias de conducir y los chalecos vencidos o por vencer; el aviso por mail abre un borrador para revisar y enviar, la app no envía nada. De cada tipo de planilla vale la última recibida.
+
+No guarda los Excel originales. Descarta antes de guardar los datos de familia, salud y domicilio particular, y no baja las planillas que son sobre todo eso (teléfonos, vehículos particulares, base compendiada, carpetas médicas, sanciones).
+
+Quien conectó la casilla con una versión anterior a la 1.3.0 tiene que pegar una vez el código nuevo del lector: Ajustes, Casilla de Gmail, Actualizar el lector.
+
+## Celular en segundo plano
+
+La app queda en memoria y lee la casilla cada 15 minutos (de 5 a 120, en Ajustes). La notificación fija muestra si está leyendo, en espera o sin conexión, con los botones Leer ahora y Salir. Atrás en el inicio minimiza; Salir la cierra y deja de leer hasta que se abra de nuevo. Sigue después de reiniciar el teléfono o cerrarla desde recientes. En teléfonos con ahorro de batería agresivo hay que dejarla sin restricciones: Ajustes, En segundo plano, Permitir.
+
 ## Primera vez
 
 1. Instalar y abrir en la PC. Si Windows muestra "editor desconocido": Más información, Ejecutar de todas formas.

@@ -24,6 +24,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import actualizar
 import casilla
 import correo
+import excel
 import lector
 import secreto
 
@@ -62,6 +63,7 @@ CREATE TABLE IF NOT EXISTS correos(id INTEGER PRIMARY KEY, mid TEXT, de TEXT, as
   ruta TEXT, resultado TEXT, detalle TEXT, pendiente INTEGER DEFAULT 0, hecho_id INTEGER);
 CREATE TABLE IF NOT EXISTS fichas(clave TEXT PRIMARY KEY, datos TEXT, quien TEXT, modificado TEXT);
 CREATE TABLE IF NOT EXISTS planillas(hash TEXT PRIMARY KEY, cpr TEXT, fecha TEXT, recibido TEXT, nombre TEXT, datos TEXT);
+CREATE TABLE IF NOT EXISTS recursos(hash TEXT PRIMARY KEY, clase TEXT, cpr TEXT, recibido TEXT, nombre TEXT, asunto TEXT, datos TEXT, de TEXT);
 CREATE TABLE IF NOT EXISTS mails_leidos(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
 CREATE TABLE IF NOT EXISTS auditoria(id INTEGER PRIMARY KEY, cuando TEXT, usuario TEXT, accion TEXT, detalle TEXT);
@@ -165,8 +167,39 @@ def importar(c, *a, **k):
         raise
 
 
-def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_extra=(), manual=False, exigir_parte=True, recibido=None):
+def recurso(c, datos, nombre, asunto="", cpr=None, recibido=None, de=""):
+    """Cumplimientos en Excel y radiogramas. Se guarda lo leído, no el archivo: el original trae datos privados del personal."""
+    h = hashlib.sha256(datos).hexdigest()
+    if excel.es_excel(datos):
+        if excel.OMITIR.search(lector.norm(nombre)):
+            return "omitida", "Trae sobre todo datos privados o totales repetidos: no se guarda", None
+        hojas = excel.leer(datos)
+        cpr = cpr or lector.detectar_cpr(*(" ".join(f) for x in hojas for f in x["f"][:40]))
+        if not hojas or not cpr:
+            return "no_es_parte", "La planilla no tiene datos de un CPR", None
+        clase, d = "libro", json.dumps(hojas, ensure_ascii=False)
+    else:
+        try:
+            d = excel.radiograma(lector.texto_de_archivo(datos)[0])
+        except lector.NoLegible:
+            return None
+        if not d:
+            return None
+        clase = "radio"
+        cpr = cpr or lector.detectar_cpr(*re.findall(r"(?i)proce\w*\.? ?:([^\n]*)", d[:400]))
+    ya = c.execute("SELECT 1 FROM recursos WHERE hash=?", (h,)).fetchone()
+    if ya and recibido:  # el mismo archivo mandado otra vez confirma que sigue vigente
+        c.execute("UPDATE recursos SET recibido=MAX(recibido,?) WHERE hash=?", (recibido, h))
+    elif not ya:
+        c.execute("INSERT INTO recursos VALUES(?,?,?,?,?,?,?,?)", (h, clase, cpr, recibido or ahora(), nombre, asunto, d, de if cpr else ""))
+    return "repetido" if ya else "cumplimiento" if clase == "libro" else "radiograma", (f"CPR {cpr}" if cpr else ""), None
+
+
+def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_extra=(), manual=False, exigir_parte=True, recibido=None, de=""):
     """Devuelve (resultado, detalle, hecho_id). Resultado: nuevo, actualizado, repetido, no_es_parte."""
+    rec = recurso(c, datos, nombre, asunto, cpr_remitente, recibido, de)
+    if rec:
+        return rec
     h, ruta = guardar_archivo(datos, nombre)
     previo = c.execute("SELECT a.hecho_id, h.id FROM archivos a LEFT JOIN hechos h ON h.id=a.hecho_id WHERE a.hash=?", (h,)).fetchone()
     if previo and (previo["id"] or not manual):
@@ -231,7 +264,7 @@ def leer_correo(quien="automático"):
             return {"error": "Falta configurar la casilla de Gmail."}
         conf = dict(conf, clave=secreto.descifrar(conf["clave"]))
         remitentes = {canon(k): v for k, v in cfg(c, "remitentes", REMITENTES).items()}
-        cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0, "planilla": 0}
+        cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0, "planilla": 0, "cumplimiento": 0, "radiograma": 0}
 
         def procesar(info, adj):
             with candado:
@@ -254,7 +287,7 @@ def leer_correo(quien="automático"):
                 else:
                     try:
                         extra = () if conocido or not remitentes else (f"El remitente {info['de']} no está registrado como CPR",)
-                        res, det, hid = importar(c, datos, nombre, "mail", info["asunto"], cpr, extra, recibido=info["fecha"])
+                        res, det, hid = importar(c, datos, nombre, "mail", info["asunto"], cpr, extra, recibido=info["fecha"], de=info["de"] if conocido else "")
                     except lector.NoLegible as e:
                         res, det = "sin_leer", str(e)
                     except Exception as e:
@@ -282,7 +315,7 @@ def leer_correo(quien="automático"):
         def anotar(ids, ultima):
             c.executemany("INSERT OR IGNORE INTO mails_leidos VALUES(?)", [(i,) for i in ids])
             if ultima:
-                cfg_poner(c, "correo", {**cfg(c, "correo"), "ultima": ultima, "planillas": True})
+                cfg_poner(c, "correo", {**cfg(c, "correo"), "ultima": ultima, **{k: conf[k] for k in ("repaso", "version") if k in conf}})
             c.commit()
 
         try:
@@ -493,11 +526,13 @@ def estado():
         if u["rol"] == "cpr":
             q, p = q + " WHERE cpr=?", [u["cpr"]]
         t = bd().execute(q, p).fetchone()
-        r["marca"] = f"{t[0]}|{t[1]}|" + str(bd().execute("SELECT COUNT(*) FROM planillas").fetchone()[0])
+        r["marca"] = f"{t[0]}|{t[1]}|" + str(bd().execute("SELECT COUNT(*) FROM planillas").fetchone()[0]) + "|" + "|".join(map(str, bd().execute("SELECT COUNT(*),MAX(recibido) FROM recursos").fetchone()))
         if u["rol"] != "cpr":
             r["pendientes"] = t[2] + bd().execute("SELECT COUNT(*) FROM correos WHERE pendiente=1").fetchone()[0]
             r["lectura"] = cfg(bd(), "ultima_lectura")
             r["leyendo"] = AVANCE.get("x")
+            m = cfg(bd(), "correo") or {}
+            r["lector_viejo"] = m.get("metodo") == "google" and bool(m.get("ultima")) and m.get("version", 1) < casilla.VERSION
             if es_local():
                 r["actualizacion"] = {**actualizar.estado, "puede": actualizar.INSTALADA}
             r["correo_listo"] = bool((cfg(bd(), "correo") or {}).get("clave"))
@@ -590,13 +625,16 @@ def hechos():
     filtro, p = alcance()
     filas = bd().execute(
         "SELECT h.id,h.cpr,h.nro,h.anio,h.tipo,h.extracto,h.fecha,h.hora,h.lugar,h.localidad,h.partido,h.cuartel,h.zona,"
-        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,"
+        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,h.personal,h.confeccion,h.firma,h.sintesis,"
         "(SELECT COUNT(*) FROM personas p WHERE p.hecho_id=h.id AND p.rol='Imputado') imputados,"
         "(SELECT GROUP_CONCAT(p.nombre||' '||COALESCE(p.dni,''),' ') FROM personas p WHERE p.hecho_id=h.id) gente "
         f"FROM hechos h WHERE 1=1{filtro} ORDER BY h.fecha IS NULL DESC, h.fecha DESC, h.hora DESC, h.id DESC", p).fetchall()
     r = [dict(f) for f in filas]
     for f in r:
         f["avisos"] = json.loads(f["avisos"])
+        # quiénes y qué móviles intervinieron, para los informes cruzados
+        s = f.pop("sintesis") or ""
+        f["actuantes"] = " ".join(filter(None, [f.pop("personal"), f.pop("confeccion"), f.pop("firma"), *re.findall(r"(?<![\d.])\d{2,3}\.?\d{3}(?![\d.])", s)]))
     return jsonify(r)
 
 
@@ -834,6 +872,22 @@ def ver_planillas():
     return jsonify([{**json.loads(x["datos"]), "recibido": x["recibido"], "nombre": x["nombre"]} for x in bd().execute(q + " ORDER BY recibido", p)])
 
 
+@app.get("/api/recursos")
+@requiere()
+def ver_recursos():
+    q, p = "SELECT * FROM recursos WHERE recibido>=?", [(date.today() - timedelta(days=130)).isoformat()]
+    if g.u["rol"] == "cpr":
+        q, p = q + " AND cpr=?", p + [g.u["cpr"]]
+    r = {"libros": [], "radios": []}
+    for x in bd().execute(q + " ORDER BY recibido", p):
+        b = {k: x[k] for k in ("cpr", "recibido", "nombre", "asunto", "de")}
+        if x["clase"] == "libro":
+            r["libros"].append({**b, "hojas": json.loads(x["datos"])})
+        else:
+            r["radios"].append({**b, "texto": x["datos"]})
+    return jsonify(r)
+
+
 # ---- mails
 @app.get("/api/correos")
 @requiere(*GESTION)
@@ -971,7 +1025,8 @@ def poner_lector():
     try:
         n["url"] = casilla.direccion(j.get("url"))
         n["clave"] = cfg(c, "lector_clave")
-        n["casilla"] = casilla.pedir(n["url"], secreto.descifrar(n["clave"]), "quien")["casilla"]
+        q = casilla.pedir(n["url"], secreto.descifrar(n["clave"]), "quien")
+        n["casilla"], n["version"] = q["casilla"], q.get("version", 1)
         casilla.pedir(n["url"], secreto.descifrar(n["clave"]), "listar", desde=int(datetime.now().timestamp()) - 86400)
     except (correo.ErrorCorreo, secreto.NoSePuede) as e:
         return falla(str(e))
@@ -979,7 +1034,7 @@ def poner_lector():
     try:
         with LECTURA:
             if viejo.get("casilla") == n["casilla"] and viejo.get("desde") == n["desde"]:
-                n["ultima"], n["planillas"] = viejo.get("ultima"), viejo.get("planillas")
+                n["ultima"], n["repaso"] = viejo.get("ultima"), viejo.get("repaso", 0)
             elif viejo.get("casilla") != n["casilla"]:
                 c.execute("DELETE FROM mails_leidos")
             cfg_poner(c, "correo", n)

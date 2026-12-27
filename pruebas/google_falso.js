@@ -7,7 +7,7 @@ const Gmail = { Users: {
   Messages: {
     list(yo, o) {
       const d = +/after:(\d+)/.exec(o.q)[1], h = /before:(\d+)/.exec(o.q); if (!/^has:attachment \{filename:doc /.test(o.q) || o.maxResults > 500) throw new Error('consulta rara ' + o.q);
-      const l = MAILS.filter(m => m.fecha / 1000 >= d && (!h || m.fecha / 1000 < +h[1])).sort((a, b) => b.fecha - a.fecha), i = +(o.pageToken || 0), n = 15; // páginas chicas, para probar la paginación
+      const ex = [...o.q.matchAll(/filename:(\w+)/g)].map(m => '.' + m[1]), l = MAILS.filter(m => m.adj.some(a => ex.some(e => a.nombre.endsWith(e))) && m.fecha / 1000 >= d && (!h || m.fecha / 1000 < +h[1])).sort((a, b) => b.fecha - a.fecha), i = +(o.pageToken || 0), n = 15; // páginas chicas, para probar la paginación
       return { messages: l.length ? l.slice(i, i + n).map(m => ({ id: m.id })) : undefined, nextPageToken: i + n < l.length ? String(i + n) : undefined };
     },
     get(yo, id, o) {

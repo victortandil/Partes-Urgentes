@@ -1,5 +1,10 @@
-- Nueva sección Móviles: lee las planillas diarias de choferes y A.V.L. de los cinco CPR
-- Muestra qué móviles recorren hoy, quién maneja, por qué no salieron los demás y qué CPR no mandó la planilla
-- Kilómetros, cobertura por CPR, historial por móvil y por chofer
-- Los partes por Resolución SENASA 723/2025 ya no quedan como "Otros"
-- Avisa si el DNI del relato no coincide con el de los datos, y completa altura del domicilio y ocupación
+- Nueva sección Vencimientos: licencias de conducir y chalecos vencidos o por vencer, con aviso por mail a la dependencia
+- Al tocar un efectivo, móvil, arma o chaleco se abre un informe cruzado con todo lo vinculado
+- Los lugares, QTH y coordenadas abren Google Maps
+- Celular: la app queda en memoria y lee la casilla cada 15 minutos (se puede cambiar), con el estado en la barra de notificaciones
+- Celular: botones Minimizar y Salir; atrás en el inicio minimiza
+- Nueva sección Cumplimientos: personal, licencias, móviles, chalecos, armas, equipos y operativos de cada CPR, con buscador
+- Avisos de diferencias entre planillas
+- Nueva sección Radiogramas, ordenados por tema, con buscador
+- Se pueden cargar a mano los Excel de los CPR
+- Para leer solos los Excel hay que actualizar una vez el lector de Google: Ajustes, Casilla de Gmail

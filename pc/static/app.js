@@ -56,7 +56,7 @@ let ponerPref = (k, v) => { try { v === null ? localStorage.removeItem('partes-'
 function tema() { const t = leerPref('tema'), r = document.documentElement; if (TEMAS.some(x => x[0] === t)) return t; return r.dataset.theme === 'dark' || r.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches ? 'noche' : 'institucional'; }
 function aplicarTema() { const t = tema(); document.documentElement.dataset.tema = t; const m = $('meta[name=theme-color]'); if (m) m.content = TEMAS.find(x => x[0] === t)[2]; }
 const NS = 'http://www.w3.org/2000/svg', svg = (t, a, ...h) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a || {})) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v); e.append(...h); return e; };
-const TRAZOS = { moviles: 'M3 16v-4l2-5h9l4 5h3v4h-2M8 16h7M3 16h1M5 12h13M6 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', inicio: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6', mapa: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', hechos: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', datos: 'M4 20h16M7 20v-7M12 20V5M17 20v-10', revisar: 'M9 11l3 3 8-9M20 12v8H4V4h11', prevencion: 'M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6zM8.500 12l2.500 2.500 4.500-5', personas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500', mas: 'M4 7h16M4 12h16M4 17h16', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' };
+const TRAZOS = { vencer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M5 3 2.5 5.5M19 3l2.5 2.5', recursos: 'M8 4h8v3H8zM8 5H5v15h14V5h-3M8 11h1M12 11h4M8 15h1M12 15h4', radios: 'M5 9h14v11H5zM8 9l8-6M9 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 13h2M14 16h2', moviles: 'M3 16v-4l2-5h9l4 5h3v4h-2M8 16h7M3 16h1M5 12h13M6 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', inicio: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6', mapa: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', hechos: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7', datos: 'M4 20h16M7 20v-7M12 20V5M17 20v-10', revisar: 'M9 11l3 3 8-9M20 12v8H4V4h11', prevencion: 'M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6zM8.500 12l2.500 2.500 4.500-5', personas: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500', mas: 'M4 7h16M4 12h16M4 17h16', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' };
 const ico = k => svg('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: TRAZOS[k] }));
 // escudo de la Superintendencia de Seguridad Rural; se puede cambiar por otro en Ajustes
 function escudo() { const u = leerPref('escudo'); return el('img.escudo', { src: u && /^data:image\/(png|webp|jpeg);base64,/.test(u) ? u : AQUI + 'escudo.png', alt: 'Escudo de la Superintendencia de Seguridad Rural' }); }
@@ -94,9 +94,9 @@ function apariencia() {
 }
 
 // agregados propios de cada versión (PC, celular): se ejecutan al armar la pantalla y al refrescar
-const AL_ARMAR = [], AL_AJUSTAR = [];
+const AL_ARMAR = [], AL_AJUSTAR = [], EXTRA_MAS = [];
 // lee la casilla y avisa qué llegó; el celular lo reemplaza por su propia lectura
-let actualizarPartes = async () => { avisar('Buscando partes nuevos...'); const r = await api('correo/leer', 'POST', {}); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
+let actualizarPartes = async () => { avisar('Buscando partes nuevos...'); const r = await api('correo/leer', 'POST', {}); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla || r.cumplimiento || r.radiograma ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.cumplimiento, 'cumplimientos'], [r.radiograma, 'radiogramas'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
 // aviso fijo arriba de la pantalla; sin texto, lo quita
 function franja(id, txt, ...h) { const v = document.getElementById(id); if (!txt) { v && v.remove(); return; } const n = el('div.franja', { id, role: 'status' }, el('span', {}, txt), h), m = $('#marco main'); if (v) v.replaceWith(n); else if (m) m.prepend(n); }
 
@@ -131,9 +131,9 @@ function acceso(nuevo) {
   $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'Partes Urgentes'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), f));
 }
 function marco() {
-  const v = [['inicio', 'Inicio'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas'], ['moviles', 'Móviles']];
-  if (gestiona()) v.push(['revisar', 'Revisar']); const SEC = ['personas', 'datos', 'moviles', 'revisar'];
-  const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'revisar' && S.est.pendientes ? el('span.num', {}, String(S.est.pendientes)) : null))));
+  const v = [['inicio', 'Inicio'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas'], ['moviles', 'Móviles'], ['recursos', 'Cumplimientos'], ['vencer', 'Vencimientos'], ['radios', 'Radiogramas']];
+  if (gestiona()) v.push(['revisar', 'Revisar']); const SEC = ['personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar'];
+  const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'revisar' && S.est.pendientes ? el('span.num', {}, String(S.est.pendientes)) : null)), EXTRA_MAS.map(([t, sub, d, f]) => el('button', { onclick: () => { $('dialog').close(); f(); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' })), el('span', {}, t, el('span.sub', { style: 'display:block' }, sub))))));
   $('#app').replaceChildren(el('div', { id: 'marco' },
     el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, 'Partes Urgentes' + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : 'Seguridad Rural Tandil')),
       el('div.esp'), gestiona() ? el('button', { onclick: cargar }, innerWidth < 760 ? 'Cargar' : 'Cargar parte') : null, el('button.aj', { 'data-v': 'ajustes', 'aria-label': gestiona() ? 'Ajustes' : 'Mi cuenta', onclick: () => ir('ajustes') }, ico('ajustes'), el('span', {}, gestiona() ? 'Ajustes' : 'Mi cuenta'))),
@@ -144,14 +144,14 @@ function marco() {
 function ir(v) {
   S.vista = v; S.ubicar = null; if (v !== 'hechos') S.soloSin = false;
   document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('#filtros').hidden = ['inicio', 'moviles', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
-  const bm = $('#bmas'); if (bm) ['personas', 'datos', 'moviles', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
+  $('#filtros').hidden = ['inicio', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes', 'prevencion', 'personas'].includes(v);
+  const bm = $('#bmas'); if (bm) ['personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar', 'ajustes'].includes(v) ? bm.setAttribute('aria-current', 'page') : bm.removeAttribute('aria-current'); if (v !== 'mapa') S.foco = null;
   $('#vista').scrollTop = 0; pintar(true);
 }
 function pintar(entrar) {
   document.querySelectorAll('.npend').forEach(n => { n.textContent = S.est.pendientes || ''; n.hidden = !S.est.pendientes; });
   if (!['mapa', 'prevencion'].includes(S.vista) && MAPA) { MAPA.stop().remove(); MAPA = null; }
-  ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, revisar: verRevisar, ajustes: verAjustes })[S.vista](entrar);
+  ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, recursos: verRecursos, vencer: verVencer, radios: verRadios, revisar: verRevisar, ajustes: verAjustes })[S.vista](entrar);
 }
 async function refrescar(forzar) {
   if (!S.u) return;
@@ -187,9 +187,9 @@ function verInicio() {
     kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores`, () => irA('hechos', { per: '7' })), kpi(`Hechos en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, mes.length, `${del.length} delitos, ${mes.length - del.length} contravenciones`, () => irA('datos', { per: '30' })),
     kpi('Delitos esclarecidos este año', S.hechos.filter(h => h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => irA('hechos', { per: 'anio', tipo: '*D' })),
     gestiona() ? kpi('Para revisar', S.est.pendientes || 0, 'partes con datos dudosos', () => ir('revisar')) : kpi('Sin coordenadas', S.hechos.filter(h => h.lat === null).length, 'no aparecen en el mapa', () => irA('hechos', { per: 'todo' }))),
-  el('section', { id: 'movhoy' }), el('div.dos', {}, el('section', {}, el('h2.s', {}, 'Últimos delitos'), el('div.caja.lista', {}, ult.length ? ult.map(fila) : el('p.sub', { style: 'padding:16px;margin:0' }, 'Sin delitos cargados.'))),
+  el('section', { id: 'movhoy' }), el('section', { id: 'venhoy' }), el('div.dos', {}, el('section', {}, el('h2.s', {}, 'Últimos delitos'), el('div.caja.lista', {}, ult.length ? ult.map(fila) : el('p.sub', { style: 'padding:16px;margin:0' }, 'Sin delitos cargados.'))),
     el('section', {}, el('h2.s', {}, 'Actividad por CPR'), el('div.caja', { style: 'padding:6px 16px' }, el('table.cprs', {}, el('tr', {}, el('th', {}, 'CPR'), el('th.nn', {}, '7 días'), el('th.nn', {}, '30 días'), el('th.nn', {}, 'Último hecho')), cprs.map(c => { const u = S.hechos.find(h => h.cpr === c && h.fecha && h.fecha <= iso(hoy)); return el('tr', {}, el('td', {}, el('button', { onclick: () => irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }) }, c)), el('td.nn', {}, String(s7.filter(h => h.cpr === c).length)), el('td.nn', {}, String(por[c])), el('td.nn', {}, u ? hace(u.fecha) : 'Sin datos')); })))))));
-  resumenMoviles();
+  resumenMoviles(); resumenVencer();
 }
 // los partidos de la jurisdicción, más claros cuantos más hechos
 function jurisdiccion(por, mx, alTocar) {
@@ -401,7 +401,7 @@ async function verRevisar() {
   const v = $('#vista'), rev = S.hechos.filter(h => h.estado === 'revisar');
   let ms; try { ms = await api('correos'); } catch (e) { return avisar(e.message); }
   if (S.vista !== 'revisar') return;
-  const pend = ms.filter(m => m.pendiente), l = S.est.lectura, RES = { nuevo: 'Cargado', actualizado: 'Actualizado', repetido: 'Repetido', planilla: 'Planilla', no_es_parte: 'No es un parte', sin_leer: 'No se pudo leer' };
+  const pend = ms.filter(m => m.pendiente), l = S.est.lectura, RES = { nuevo: 'Cargado', actualizado: 'Actualizado', repetido: 'Repetido', planilla: 'Planilla', cumplimiento: 'Cumplimiento', radiograma: 'Radiograma', omitida: 'No se guarda', no_es_parte: 'No es un parte', sin_leer: 'No se pudo leer' };
   v.replaceChildren(el('div.pag', {},
     el('section.caja.seccion', {}, el('div.linea', {}, el('div', { style: 'flex:1;min-width:200px' }, el('b', {}, 'Casilla de Gmail'), el('div.sub', {}, !S.est.correo_listo ? `Todavía no está configurada (Ajustes).` : !l ? 'Todavía no se leyó.' : l.ok ? `Última lectura: ${fch(l.cuando.slice(0, 10))} ${l.cuando.slice(11, 16)}` : null, l && !l.ok ? el('span.err', {}, l.error) : null)),
       el('button.btn.p', { disabled: !S.est.correo_listo, onclick: intentar(() => actualizarPartes()) }, 'Actualizar partes'))),
@@ -428,12 +428,12 @@ async function ficha(id) {
   const ubicar = () => { $('dialog').close(); S.vista = 'mapa'; if (tiene) CENTRO = [[h.lat, h.lon], 13]; ir('mapa'); S.ubicar = { id, txt: [h.lugar, h.partido].filter(Boolean).join(', ') || pu(h) }; verMapa(); };
   ventana(h.tipo, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`, [
     h.avisos.length && gestiona() ? el('div.ojo', {}, el('b', {}, 'Para revisar'), el('ul', {}, h.avisos.map(a => el('li', {}, a)))) : null,
-    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto], ['Calificación', h.calificacion !== h.extracto && h.calificacion], ['Modalidad', h.modalidad], ['Lugar', h.lugar], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
+    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto], ['Calificación', h.calificacion !== h.extracto && h.calificacion], ['Modalidad', h.modalidad], ['Lugar', h.lugar && !tiene ? enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr) : h.lugar], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
       ['Coordenadas', tiene && el('span', {}, coord, ' ', el('a', { href: `https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lon}`, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, 'Abrir en Google Maps'))], ['Jurisdicción', h.jurisdiccion]]),
     h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, p.nombre || 'Sin nombre'), ' ', el('span.et', {}, p.rol), +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, [p.dni && 'DNI ' + p.dni, p.edad && p.edad + ' años', p.telefono && 'Tel. ' + p.telefono, p.nacionalidad, p.ocupacion].filter(Boolean).join(', ')), el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
     h.sustraidos ? [el('h3', {}, 'Elementos sustraídos'), el('div.rel', {}, h.sustraidos)] : null,
     h.secuestrados ? [el('h3', {}, 'Elementos secuestrados'), el('div.rel', {}, h.secuestrados)] : null,
-    h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, h.sintesis)] : null,
+    h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, conLugares(h.sintesis, h.cpr))] : null,
     [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal], ['Confeccionó', h.confeccion], ['Firma', h.firma]]),
     h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${a.hash}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null
   ], gestiona() ? [
@@ -460,13 +460,13 @@ function editar(h) {
   ventana(n ? 'Alta manual' : 'Corregir parte', n ? 'Para partes que no llegaron en Word' : `CPR ${h.cpr || '?'}, ${pu(h)}`, f, [el('button.btn.p', { form: 'fe' }, n ? 'Guardar' : 'Guardar y dar por revisado'), n ? null : el('button.btn', { onclick: () => ficha(h.id) }, 'Volver')]);
 }
 function cargar() {
-  const sal = el('div', { style: 'margin-top:14px' }), RES = { nuevo: 'Cargado', actualizado: 'Actualizado', repetido: 'Ya estaba', planilla: 'Planilla cargada', no_es_parte: 'No es un parte ni una planilla', sin_leer: 'No se pudo leer' };
-  const inp = el('input', { type: 'file', multiple: true, accept: '.doc,.docx,.rtf', style: 'padding:10px', onchange: async () => {
+  const sal = el('div', { style: 'margin-top:14px' }), RES = { nuevo: 'Cargado', actualizado: 'Actualizado', repetido: 'Ya estaba', planilla: 'Planilla cargada', cumplimiento: 'Cumplimiento cargado', radiograma: 'Radiograma cargado', omitida: 'No se guarda', no_es_parte: 'No se reconoce', sin_leer: 'No se pudo leer' };
+  const inp = el('input', { type: 'file', multiple: true, accept: '.doc,.docx,.rtf,.xls,.xlsx', style: 'padding:10px', onchange: async () => {
     if (!inp.files.length) return; const d = new FormData(); [...inp.files].forEach(a => d.append('archivos', a)); sal.textContent = 'Leyendo...'; inp.disabled = true;
     try { const r = await api('subir', 'POST', d); sal.replaceChildren(...r.map(x => el('div.per', {}, el('b', {}, RES[x.resultado]), ' ', x.archivo, x.detalle ? el('div.sub', {}, x.detalle) : null, x.id ? el('p', { style: 'margin:8px 0 0' }, el('button.btn', { onclick: () => ficha(x.id) }, 'Ver parte')) : null))); await refrescar(true); } catch (e) { sal.textContent = e.message; }
     inp.disabled = false; inp.value = '';
   } });
-  ventana('Cargar parte o planilla', 'Se pueden elegir varios archivos de Word a la vez', [inp, sal]);
+  ventana('Cargar archivos', 'Partes, planillas de móviles y radiogramas en Word, y cumplimientos en Excel. Se pueden elegir varios a la vez', [inp, sal]);
 }
 
 // ---------------------------------------------------------------- ajustes

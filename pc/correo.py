@@ -6,6 +6,9 @@ import imaplib
 import re
 from datetime import date, datetime, timedelta, timezone
 
+from excel import OMITIR
+from lector import norm
+
 MESES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 SERVIDOR = "imap.gmail.com"
 MAX_MAIL = 40_000_000
@@ -66,7 +69,7 @@ def adjuntos(msg):
         nombre = p.get_filename() or ""
         tipo = p.get_content_type()
         ext = nombre.lower().rsplit(".", 1)[-1]
-        if ext in ("doc", "docx", "rtf") or "msword" in tipo or "wordprocessingml" in tipo:
+        if ext in ("doc", "docx", "rtf") or "msword" in tipo or "wordprocessingml" in tipo or ext in ("xls", "xlsx") and not OMITIR.search(norm(nombre)):
             clase = "word"
         elif ext == "pdf" or tipo == "application/pdf":
             clase = "pdf"
@@ -94,7 +97,7 @@ def leer_nuevos(cfg, procesar, avanzar):
             _, est = m.uid("FETCH", str(u), "(RFC822.SIZE BODYSTRUCTURE)")
             e = str(est).lower()
             tam = re.search(r"rfc822\.size (\d+)", e)
-            if re.search(r"\.docx?|msword|wordprocessingml|\.rtf|octet-stream|rfc822\"|\"pdf\"", e) \
+            if re.search(r"\.docx?|msword|wordprocessingml|\.rtf|\.xlsx?|octet-stream|rfc822\"|\"pdf\"", e) \
                     and int(tam[1] if tam else 0) < MAX_MAIL:
                 _, dat = m.uid("FETCH", str(u), "(BODY.PEEK[])")
                 crudo = next((x[1] for x in dat or [] if isinstance(x, tuple)), None)

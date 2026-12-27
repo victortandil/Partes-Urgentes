@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
@@ -18,6 +19,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
@@ -73,7 +75,7 @@ import javax.crypto.spec.GCMParameterSpec;
 public class MainActivity extends Activity {
     static final String TAG = "Partes", HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
     static final String VERSIONES = "https://github.com/victortandil/partes-urgentes/releases/download/";
-    static final int CAMARA = 1, ORIGENES = 2, ARCHIVO = 3;
+    static final int CAMARA = 1, ORIGENES = 2, ARCHIVO = 3, NOTIFICACIONES = 4;
     static final long GRACIA = 120_000; // al volver después de dos minutos pide el PIN o la huella otra vez
     static volatile MainActivity current;
 
@@ -120,7 +122,7 @@ public class MainActivity extends Activity {
 
     private void abrir() {
         abierta = true;
-        if (web == null) crearWeb();
+        if (web == null) { Lectura.soltar(); crearWeb(); }
         web.setVisibility(View.VISIBLE); candado.setVisibility(View.GONE); barras(oscuro);
     }
 
@@ -144,20 +146,30 @@ public class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); if (abierta && salio > 0 && SystemClock.elapsedRealtime() - salio > GRACIA) bloquear(); salio = 0; }
     @Override protected void onStop() { super.onStop(); salio = SystemClock.elapsedRealtime(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); if (!abierta && getSystemService(KeyguardManager.class).isDeviceSecure()) root.post(this::desbloquear); }
-    @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
-    @Override protected void onDestroy() { if (current == this) current = null; if (web != null) { root.removeAllViews(); web.destroy(); web = null; } io.shutdown(); super.onDestroy(); }
+    @Override protected void onPause() { super.onPause(); if (web != null && Lectura.viva == null) web.onPause(); }
+    @Override protected void onDestroy() { if (current == this) current = null; if (web != null) { root.removeAllViews(); web.destroy(); web = null; } io.shutdown(); super.onDestroy(); if (current == null) Lectura.seCerroLaPantalla(getApplicationContext()); }
+
+    /** La pide el servicio de lectura. Falso si la pantalla todavía no está cargada. */
+    boolean leer() { if (web == null) return false; if (lista) web.evaluateJavascript("window.__leer&&__leer()", null); return true; }
+
+    /** Lo común a la pantalla visible y a la oculta. */
+    static void configurar(WebView w, Context app) {
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
+        w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false); // sigue leyendo aunque no se vea
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setSupportZoom(false); s.setMediaPlaybackRequiresUserGesture(false); s.setGeolocationEnabled(false);
+        if (BuildConfig.DEBUG) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW); // solo la prueba automática, contra un lector simulado
+        w.addJavascriptInterface(new Puente(app), "Nativo");
+    }
 
     // ---------- pantalla ----------
     private void crearWeb() {
         lista = false;
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         web = new WebView(this);
+        configurar(web, getApplicationContext());
         web.setBackgroundColor(getColor(R.color.marca));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setSupportZoom(false); s.setMediaPlaybackRequiresUserGesture(false); s.setGeolocationEnabled(false);
-        if (BuildConfig.DEBUG) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW); // solo la prueba automática, contra un lector simulado
-        web.addJavascriptInterface(new Puente(), "Nativo");
+        web.addJavascriptInterface(new Pantalla(), "NativoPantalla");
         web.setWebViewClient(new Cliente());
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i(TAG, m.messageLevel() + " " + m.message() + " @" + m.sourceId() + ":" + m.lineNumber()); return true; }
@@ -201,17 +213,25 @@ public class MainActivity extends Activity {
     private void volver() { if (!abierta || web == null || !lista) { moveTaskToBack(true); return; } web.evaluateJavascript("window.__volver?__volver():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
     @Override public void onBackPressed() { volver(); }
 
-    private class Cliente extends WebViewClient {
+    private class Cliente extends Paginas {
+        Cliente() { super(MainActivity.this); }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             if (HOST.equals(u.getHost())) return false;
             String s = u.getScheme();
-            if (r.isForMainFrame() && ("https".equals(s) || "tel".equals(s) || "geo".equals(s))) // tel abre el marcador, no llama
-                try { startActivity(new Intent("tel".equals(s) ? Intent.ACTION_DIAL : Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { js("error", "No hay una app para abrir ese enlace"); }
+            if (r.isForMainFrame() && ("https".equals(s) || "tel".equals(s) || "geo".equals(s) || "mailto".equals(s))) // tel abre el marcador, no llama; mailto abre el borrador, no envía
+                try { startActivity(new Intent("tel".equals(s) ? Intent.ACTION_DIAL : "mailto".equals(s) ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { js("error", "No hay una app para abrir ese enlace"); }
             return true;
         }
         @Override public void onPageFinished(WebView v, String url) { lista = true; root.requestApplyInsets(); }
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { root.removeView(v); v.destroy(); web = null; if (abierta) crearWeb(); return true; }
+    }
+
+    /** Sirve los archivos de la app, para la pantalla visible y para la oculta. */
+    static class Paginas extends WebViewClient {
+        private final Context c;
+        Paginas(Context c) { this.c = c; }
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             if (!HOST.equals(u.getHost())) return null;
@@ -220,7 +240,7 @@ public class MainActivity extends Activity {
             h.put("Cache-Control", "no-store"); h.put("X-Content-Type-Options", "nosniff");
             try {
                 if (p.contains("..")) throw new IOException(p);
-                return new WebResourceResponse(mime(p), p.matches(".*\\.(html|js|css)") ? "utf-8" : null, 200, "OK", h, getAssets().open("www/" + p));
+                return new WebResourceResponse(mime(p), p.matches(".*\\.(html|js|css)") ? "utf-8" : null, 200, "OK", h, c.getAssets().open("www/" + p));
             } catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0])); }
         }
     }
@@ -240,22 +260,40 @@ public class MainActivity extends Activity {
         g.init(new KeyGenParameterSpec.Builder("partes", KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
         return g.generateKey();
     }
-    private SharedPreferences prefs() { return getSharedPreferences("guardado", MODE_PRIVATE); }
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("guardado", MODE_PRIVATE); }
 
-    private class Puente {
+
+    /** Lo que la página puede pedir siempre, también sin pantalla. */
+    static class Puente {
+        private final Context c;
+        Puente(Context c) { this.c = c; }
         @JavascriptInterface public boolean prueba() { return BuildConfig.DEBUG; }
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
         @JavascriptInterface public String equipo() { return Build.MANUFACTURER + " " + Build.MODEL; }
         @JavascriptInterface public String leer(String k) {
-            String s = prefs().getString(k, null); if (s == null) return null;
-            try { byte[] b = Base64.decode(s, Base64.NO_WRAP); Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE, llave(), new GCMParameterSpec(128, b, 0, 12)); return new String(c.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8); }
+            String s = prefs(c).getString(k, null); if (s == null) return null;
+            try { byte[] b = Base64.decode(s, Base64.NO_WRAP); Cipher q = Cipher.getInstance("AES/GCM/NoPadding"); q.init(Cipher.DECRYPT_MODE, llave(), new GCMParameterSpec(128, b, 0, 12)); return new String(q.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8); }
             catch (Exception e) { Log.e(TAG, "leer", e); return null; }
         }
         @JavascriptInterface public void guardar(String k, String v) {
-            if (v == null) { prefs().edit().remove(k).commit(); return; }
-            try { Cipher c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, llave()); byte[] z = c.doFinal(v.getBytes(StandardCharsets.UTF_8)), n = c.getIV(), r = new byte[12 + z.length]; System.arraycopy(n, 0, r, 0, 12); System.arraycopy(z, 0, r, 12, z.length); prefs().edit().putString(k, Base64.encodeToString(r, Base64.NO_WRAP)).commit(); }
+            if (v == null) { prefs(c).edit().remove(k).commit(); return; }
+            try { Cipher q = Cipher.getInstance("AES/GCM/NoPadding"); q.init(Cipher.ENCRYPT_MODE, llave()); byte[] z = q.doFinal(v.getBytes(StandardCharsets.UTF_8)), n = q.getIV(), r = new byte[12 + z.length]; System.arraycopy(n, 0, r, 0, 12); System.arraycopy(z, 0, r, 12, z.length); prefs(c).edit().putString(k, Base64.encodeToString(r, Base64.NO_WRAP)).commit(); }
             catch (Exception e) { Log.e(TAG, "guardar", e); }
         }
+        @JavascriptInterface public void servicio(boolean si) { c.getMainExecutor().execute(() -> { if (!si) { Lectura.terminar(c); return; } Lectura.iniciar(c); MainActivity a = current; if (a != null) a.permisoNotificaciones(); }); }
+        @JavascriptInterface public void estado(String tipo, String texto) { Lectura.estado(c, tipo, texto); }
+        @JavascriptInterface public int minutos() { return Lectura.minutos(c); }
+        @JavascriptInterface public void ponerMinutos(int m) { c.getMainExecutor().execute(() -> Lectura.minutos(c, m)); }
+        @JavascriptInterface public boolean bateriaLibre() { return c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName()); }
+        @JavascriptInterface public boolean notificaciones() { return c.getSystemService(android.app.NotificationManager.class).areNotificationsEnabled(); }
+    }
+
+    /** Lo que necesita la pantalla abierta. */
+    private class Pantalla {
+        @JavascriptInterface public void minimizar() { runOnUiThread(() -> moveTaskToBack(true)); }
+        @JavascriptInterface public void salir() { runOnUiThread(() -> Lectura.salir(getApplicationContext())); }
+        @JavascriptInterface public void pedirBateria() { runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } }); }
+        @JavascriptInterface public void ajustesNotificaciones() { runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))); }
         @JavascriptInterface public void pedirCamara() { runOnUiThread(() -> { if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) camara(true); else requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMARA); }); }
         @JavascriptInterface public void copiar(String t) { runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Partes Urgentes", t))); }
         @JavascriptInterface public boolean compartir(String nombre, String mime, String b64) {
@@ -277,6 +315,11 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void permisoNotificaciones() {
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED || getPreferences(MODE_PRIVATE).getBoolean("pidioNotas", false)) return;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("pidioNotas", true).apply();
+        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICACIONES);
+    }
     private void camara(boolean si) { if (web != null) web.evaluateJavascript("window.__camara&&__camara(" + si + ")", null); }
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { if (q == CAMARA) camara(r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED); }
 

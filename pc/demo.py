@@ -54,5 +54,17 @@ def cargar(m):
             n = sum(x["estado"] == "recorre" for x in mv)
             p = {"cpr": cpr, "fecha": f.isoformat(), "efectivos": r.randint(6, 14), "superficie": 400000, "recorren": n, "total": 6, "km": r.randint(300, 900) if d and k < 3 else None, "moviles": mv, "avisos": []}
             c.execute("INSERT OR IGNORE INTO planillas VALUES(?,?,?,?,?,?)", (f"demo{k}-{d}", cpr, p["fecha"], p["fecha"] + " 07:30", "planilla demo.docx", json.dumps(p, ensure_ascii=False)))
+    # cumplimientos y radiogramas inventados
+    d = lambda k: (date.today() + timedelta(days=k)).isoformat()
+    for k, cpr in enumerate(FLOTA[:4]):
+        D = "C.P.R. " + cpr.upper()
+        gente = [[D, "OFICIAL", f"9{k}0{i:03d}", f"EFECTIVO FICTICIO {chr(64 + i)}", "CHOFER" if i % 2 else "OFICIAL DE SERVICIO", "ACTIVO", "48 HS SEMANALES"] for i in range(1, 15)]
+        libro = [{"h": "PERSONAL", "f": [["DESTINO", "JERARQUIA", "LEG.", "APELLIDO Y NOMBRES", "FUNCION", "SIT REVISTA", "REG. SCIO."], *gente]},
+                 {"h": "1229", "f": [["DEPENDENCIA", "O.I", "MARCA", "MODELO", "DOMINIO", "SIT"], *[[D, f"9{k}{i:03d}", "TOYOTA", "HILUX", f"ZZ{k}{i:02d}ZZ", r.choice(["SERVICIO", "SERVICIO", "RADIADO"])] for i in range(1, 7)]]},
+                 {"h": "SITUACION DE REVISTA", "f": [["DESTINO", "JERARQUIA", "LEGAJO", "APELLIDO Y NOMBRE", "SITUACION DE REVISTA", "FECHA INICIO", "FECHA FINALIZACION"], [*gente[2][:4], "J.P.K", d(-9), d(5)], [*gente[5][:4], "R.A.T", d(-30), d(12)]]},
+                 {"h": "D.A.O", "f": [["DEPENDENCIA", "JERARQUIA", "LEGAJO", "APELLIDO Y NOMBRE", "CATEGORIAS", "FECHA VTO.", "DAO"], *[[*g_[:4], "B.1", d(r.randint(-10, 900)), "SI"] for g_ in gente]]},
+                 {"h": "CHALECOS", "f": [["DEPENDENCIA", "N° SERIE", "MARCA", "NIVEL", "AÑO FAB.", "VTO"], *[[D, f"{70000 + k * 100 + i}", "FICTICIA", "RB2", "2022", "2027"] for i in range(12)]]}]
+        c.execute("INSERT OR IGNORE INTO recursos VALUES(?,?,?,?,?,?,?,'')", (f"demo-l{k}", "libro", cpr, d(-3 - k) + " 09:00", "Cumplimiento demo.xlsx", "", json.dumps(libro, ensure_ascii=False)))
+        c.execute("INSERT OR IGNORE INTO recursos VALUES(?,?,?,?,?,?,?,'')", (f"demo-r{k}", "radio", cpr, d(-k) + " 10:00", "RADIOGRAMA demo.docx", "", f"RADIOGRAMA N° {40 + k}/26\nPROCEDENCIA: CPR {cpr.upper()}\nDESTINATARIO: SUB COORDINACION\nHORARIO: 10:00\nTEXTO: Se informa que el móvil R.O. 9{k}001 sale de jurisdicción a cargo de personal ficticio."))
     c.commit()
     c.close()

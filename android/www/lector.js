@@ -287,5 +287,5 @@ window.Lector = (() => {
     let fe = fs.find(cerca) || null; if (fe && fe !== fs[0]) av.push('La fecha de inicio es de otra planilla: se usó la de cierre'); else if (!fe) { fe = recibido ? recibido.slice(0, 10) : null; av.push(fs.length && fe ? 'La fecha de la planilla no es la del mail: se usó la del mail' : 'La planilla no tiene fecha: se usó la del mail'); }
     return fe ? { cpr, fecha: fe, efectivos, superficie: sup, recorren: rec, total: tot || mv.size, km, moviles: [...mv.values()], avisos: av } : null;
   }
-  return { texto, parte, planilla, norm, detectarCpr, NoLegible, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), cprs: Object.keys(R.cpr) };
+  return { texto, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), cprs: Object.keys(R.cpr) };
 })();

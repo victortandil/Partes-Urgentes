@@ -15,13 +15,14 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from correo import ErrorCorreo
+from excel import OMITIR
 from lector import norm
 
 PRUEBA = os.environ.get("PARTES_PRUEBA_LECTOR", "")  # solo para las pruebas automáticas
 DIRECCION = re.compile(r"https://script\.google\.com/(?:a/macros/[\w.-]+/|macros/(?:u/\d+/)?)s/[\w-]{20,}/exec")
 RUIDO = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b")
-PLANILLA = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|MOVILES")
-DIAS_PLANILLAS = 100
+DIAS_PLANILLAS = 100  # planillas, cumplimientos y radiogramas: solo los recientes
+VERSION = 2  # la del código que se pega en Google; la 2 también entrega Excel
 SENAL = re.compile(r"\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA")
 ARGENTINA = timezone(timedelta(hours=-3))
 
@@ -100,11 +101,11 @@ def cpr_de(de):
 
 
 def interesa(de, asunto, conocido, fecha=0):
-    """fecha: del mail, en milisegundos. Las planillas de móviles solo se leen si son recientes."""
+    """fecha: del mail, en milisegundos. Planillas, cumplimientos y radiogramas solo se leen si son recientes."""
     a = norm(asunto)
     if SENAL.search(a):
         return True
-    return bool(conocido) and (not RUIDO.search(a) or bool(PLANILLA.search(a)) and fecha / 1000 > time.time() - DIAS_PLANILLAS * 86400)
+    return bool(conocido) and (not RUIDO.search(a) or fecha / 1000 > time.time() - DIAS_PLANILLAS * 86400)
 
 
 def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
@@ -114,28 +115,32 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
             raise ErrorCorreo("La lectura se detuvo para cambiar la configuración.")
         return pedir(conf["url"], conf["clave"], tipo, **d)
     empezo = int(time.time())
+    if conf.get("version", 1) < VERSION:
+        conf["version"] = hablar("quien").get("version", 1)
+    xls = {"xls": True, "omitir": OMITIR.pattern} if conf["version"] >= 2 else {}
     desde = int(datetime.combine(date.fromisoformat(conf["desde"]), datetime.min.time(), ARGENTINA).timestamp())
     desde_conf = desde
     if conf.get("ultima"):
         desde = max(desde, int(conf["ultima"]) - 3 * 86400)  # margen por si un mail entró tarde
     faltan, pag = [], None
     while True:
-        r = hablar("listar", desde=desde, pag=pag)
+        r = hablar("listar", desde=desde, pag=pag, **xls)
         faltan += [i for i in r["ids"] if not ya_leido(i)]
         pag = r.get("pag")
         if not pag:
             break
-    if conf.get("ultima") and not conf.get("planillas"):
-        # primera lectura con esta versión: vuelve por las planillas de móviles que antes se salteaban
+    if conf.get("ultima") and conf.get("repaso", 0) < conf["version"]:
+        # primera lectura con esta versión: vuelve por lo que antes se salteaba (radiogramas y, con el lector nuevo, Excel)
         viejos, pag = [], None
         while True:
-            r = hablar("listar", desde=max(empezo - DIAS_PLANILLAS * 86400, desde_conf), pag=pag)
-            viejos += [i for i in r["ids"] if i not in faltan and ya_leido(i)]
+            r = hablar("listar", desde=max(empezo - DIAS_PLANILLAS * 86400, desde_conf), pag=pag, **xls)
+            viejos += [i for i in r["ids"] if i not in faltan]
             pag = r.get("pag")
             if not pag:
                 break
         for k in range(0, len(viejos), 50):
             faltan += [m["id"] for m in hablar("datos", ids=viejos[k:k + 50])["mails"] if conocido(m["de"]) and not SENAL.search(norm(m["asunto"]))]
+    conf["repaso"] = conf["version"]
     casilla, cola = conf.get("casilla", "").lower(), []
     for k in range(0, len(faltan), 50):
         ajenos = []
@@ -147,12 +152,12 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
             else:
                 ajenos.append(m["id"])
         avanzar(ajenos, None)
-    cola.sort(key=lambda x: x[:2])  # de lo más viejo a lo más nuevo: una versión corregida pisa a la anterior
+    cola = sorted({x[1]: x for x in cola}.values(), key=lambda x: x[:2])  # de lo más viejo a lo más nuevo: una versión corregida pisa a la anterior
     total = len(cola)
     avance(0, total)
     while cola:
         g = {x[1]: x for x in cola[:8]}
-        r = hablar("bajar", ids=list(g), pdf=True)["mails"]
+        r = hablar("bajar", ids=list(g), pdf=True, **xls)["mails"]
         if not r:
             raise ErrorCorreo("El lector no entregó los adjuntos. Se reintenta en la próxima lectura.")
         for m in r:

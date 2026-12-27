@@ -1,8 +1,8 @@
 'use strict';
 // App del celular: lee la casilla por su cuenta, con el lector instalado en la cuenta de Google,
 // interpreta los partes en el teléfono y los guarda cifrados. No depende de la PC ni de otro servidor.
-const N = window.Nativo || null, EN_PRUEBA = N ? N.prueba() : !!window.__prueba;
-const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 3; // VERSION: del lector de partes
+const N = window.Nativo || null, NP = window.NativoPantalla || null, EN_PRUEBA = N ? N.prueba() : !!window.__prueba;
+const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 4, VERSION_LECTOR = 2; // VERSION: del lector de partes
 const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), poner: (k, v) => N ? N.guardar(k, v) : v === null ? localStorage.removeItem('s-' + k) : localStorage.setItem('s-' + k, v) };
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla
@@ -31,7 +31,7 @@ const BD = {
 };
 
 // ------------------------------------------------------------ armar los hechos
-let HECHOS = [], PENDIENTES = [], PLANILLAS = [], marca = 1;
+let HECHOS = [], PENDIENTES = [], PLANILLAS = [], RECURSOS = { libros: [], radios: [] }, marca = 1;
 const numero = id => parseInt(id.slice(-12), 16);
 function mismoHecho(h, d, ps) {
   if (h.ipp && d.ipp) return h.ipp.slice(-15) === d.ipp.slice(-15);
@@ -42,13 +42,14 @@ function mismoHecho(h, d, ps) {
 // cuando mejora el lector de partes, vuelve a interpretar el texto ya guardado, sin bajar nada
 async function releer() {
   const l = [...BD.mem.docs].filter(([, x]) => x.r && x.v !== VERSION); if (!l.length) return; let t = performance.now();
-  for (const [k, x] of l) { if (x.r.es_parte || x.texto) try { x.plan = Lector.planilla(x.texto, x.cab, x.hora || x.fecha); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, x.archivo, x.asunto, x.cprMail); } catch (e) { console.error(e); } x.v = VERSION; BD.poner('docs', k, x); if (performance.now() - t > 40) { await esperar(0); t = performance.now(); } }
+  for (const [k, x] of l) { if (!x.libro && !x.radio && (x.r.es_parte || x.texto)) try { x.radio = Excel.radiograma(x.texto); x.plan = x.radio ? null : Lector.planilla(x.texto, x.cab, x.hora || x.fecha); x.r = x.radio || x.plan ? NADA : Lector.parte(x.texto, x.cab, x.archivo, x.asunto, x.cprMail); if (x.radio) x.texto = x.cab = ''; } catch (e) { console.error(e); } x.v = VERSION; BD.poner('docs', k, x); if (performance.now() - t > 40) { await esperar(0); t = performance.now(); } }
   mostrar();
 }
 function armar() {
-  const l = [], por = new Map(); PENDIENTES = []; PLANILLAS = [];
+  const l = [], por = new Map(); PENDIENTES = []; PLANILLAS = []; RECURSOS = { libros: [], radios: [] }; const viejo = Date.now() - 130 * 864e5;
   for (const [k, x] of [...BD.mem.docs].sort((a, b) => a[1].recibido - b[1].recibido || (a[0] < b[0] ? -1 : 1))) {
     const res = BD.mem.edits.has('R|' + k); if (x.error) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: x.error }); continue; }
+    if (x.libro || x.radio) { const b = { cpr: x.cprMail || x.cprDoc || null, recibido: x.hora || x.fecha, nombre: x.archivo, asunto: x.asunto || '', de: x.cprMail && x.de || '' }; if (x.recibido > viejo) x.libro ? RECURSOS.libros.push({ ...b, hojas: x.libro }) : RECURSOS.radios.push({ ...b, texto: x.radio }); continue; }
     if (x.plan) { PLANILLAS.push({ ...x.plan, recibido: x.hora || x.fecha, nombre: x.archivo }); continue; }
     if (!x.r.es_parte) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: 'El documento no parece un parte urgente' }); continue; }
     const d = x.r.datos, ps = x.r.personas, av = [...x.r.avisos], a = { hash: k, nombre: x.archivo, recibido: x.fecha, url: x.url };
@@ -91,29 +92,35 @@ async function pedir(t, d) {
   throw ult;
 }
 // por la casilla también pasan planillas, radiogramas y mails de otras dependencias
-const RUIDO = /PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b/, PLANILLA = /PLANIL|CHOFER|\bAVL\b|\bALV\b|MOVILES/, SENAL = /\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA/;
+const RUIDO = /PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b/, SENAL = /\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA/;
 function interesa(m) {
   const x = /^\s*"?([^"<]*)"?\s*<([^>]+)>/.exec(m.de) || [0, '', m.de], de = x[2].trim().toLowerCase(), q = Lector.norm(x[1] + ' ' + de).replaceAll('.', ''), a = Lector.norm(m.asunto);
   if (de === (VIN.c || '').toLowerCase()) return null; const cpr = !/CPR|PREVENCION RURAL/.test(q) ? null : /AZUL/.test(q) ? 'Azul' : /JUAREZ/.test(q) ? 'Juárez' : /RAUCH/.test(q) ? 'Rauch' : /FLORES/.test(q) ? 'Las Flores' : /TANDIL/.test(q) ? 'Tandil' : null;
-  return SENAL.test(a) || cpr && (!RUIDO.test(a) || PLANILLA.test(a) && m.fecha > Date.now() - 100 * 864e5) ? { de, cpr } : null;
+  return SENAL.test(a) || cpr && (!RUIDO.test(a) || m.fecha > Date.now() - 100 * 864e5) ? { de, cpr } : null;
 }
 const seg = d => Math.floor(+d / 1000);
-// repaso: mails ya vistos que la versión anterior salteaba y ahora pueden traer una planilla de móviles
+// repaso: mails ya vistos que la versión anterior salteaba y ahora se leen: planillas, radiogramas y cumplimientos
 const saltado = m => m.nada || m.listo && m.cpr && !SENAL.test(Lector.norm(m.asunto || ''));
+const xls = () => (BD.mem.meta.get('version') || 1) >= 2 ? { xls: true, omitir: Excel.OMITIR.source } : {};
 async function listar(desde, hasta, repaso) {
   let pag; do {
-    const p = await pedir('listar', { desde: seg(desde), hasta: hasta ? seg(hasta) : null, pag }), nuevos = p.ids.filter(i => !BD.mem.mails.has(i) || repaso && saltado(BD.mem.mails.get(i))), g = []; for (let i = 0; i < nuevos.length; i += 50) g.push(nuevos.slice(i, i + 50));
+    const p = await pedir('listar', { ...xls(), desde: seg(desde), hasta: hasta ? seg(hasta) : null, pag }), nuevos = p.ids.filter(i => !BD.mem.mails.has(i) || repaso && saltado(BD.mem.mails.get(i))), g = []; for (let i = 0; i < nuevos.length; i += 50) g.push(nuevos.slice(i, i + 50));
     for (const ids of g) for (const m of (await pedir('datos', { ids })).mails) { const x = interesa(m); BD.poner('mails', m.id, x ? { listo: false, cpr: x.cpr, asunto: m.asunto, de: x.de, fecha: new Date(m.fecha).toISOString() } : { listo: true, nada: true }); }
     pag = p.pag; barra();
   } while (pag);
 }
 const NADA = { es_parte: false, datos: {}, personas: [], avisos: [] }, horaMail = f => { const d = new Date(f); return `${iso(d)} ${d.toTimeString().slice(0, 5)}`; };
+// cumplimientos en Excel y radiogramas: devuelve verdadero si era uno de esos
+async function interpretarRecurso(x, b) {
+  if (await Excel.es(b)) { x.r = NADA; x.v = VERSION; if (Excel.OMITIR.test(Lector.norm(x.archivo))) { x.omitida = true; return true; } const h = await Excel.leer(b); x.cprDoc = x.cprMail || Lector.detectarCpr(...h.flatMap(y => y.f.slice(0, 40).map(f => f.join(' ')))); if (h.length && x.cprDoc) x.libro = h; return true; }
+  let t; try { [t] = await Lector.texto(b); } catch { return false; } const r = Excel.radiograma(t); if (!r) return false; x.r = NADA; x.v = VERSION; x.radio = r; x.cprDoc = x.cprMail || Lector.detectarCpr(...[...r.slice(0, 400).matchAll(/proce\w*\.? ?:([^\n]*)/gi)].map(m => m[1])); return true;
+}
 async function anotar(mid, m, adj) {
   const pdf = adj.filter(a => a.pdf), word = adj.filter(a => !a.pdf); let i = 0;
   for (const a of word.length ? word : pdf) {
     const nom = a.nombre, rot = Lector.norm(m.asunto + ' ' + nom), x = { mid, i: Math.min(i, 7), archivo: nom, asunto: m.asunto, de: m.de, cprMail: m.cpr, url: '', recibido: +new Date(m.fecha) || 0, fecha: iso(new Date(m.fecha)), importa: /\bP\.?\s?U\b|PARTE\s+URG/.test(rot) && !RUIDO.test(rot) };
     if (a.pdf) x.error = 'Llegó en PDF: hay que cargarlo a mano'; else if (a.error) x.error = a.error;
-    else try { [x.texto, x.cab] = await Lector.texto(deB64(a.b64)); x.hora = horaMail(m.fecha); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
+    else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
     if (!x.error || x.importa) BD.poner('docs', `${mid}#${i}`, x); i++;
   }
   BD.poner('mails', mid, { ...m, listo: true });
@@ -124,7 +131,7 @@ async function vaciarCola() {
   const obrero = async () => {
     for (let g; (g = [...libre.keys()].slice(0, 6)).length;) {
       const m = new Map(g.map(i => [i, libre.get(i)])); g.forEach(i => libre.delete(i));
-      const r = (await pedir('bajar', { ids: g })).mails; if (!r.length) throw new Corte('El lector no entregó los adjuntos. Se vuelve a intentar en la próxima lectura.');
+      const r = (await pedir('bajar', { ids: g, ...xls() })).mails; if (!r.length) throw new Corte('El lector no entregó los adjuntos. Se vuelve a intentar en la próxima lectura.');
       for (const x of r) { await anotar(x.id, m.get(x.id), x.adj); m.delete(x.id); n++; } m.forEach((v, k) => libre.set(k, v)); barra();
       if (n < 20 || Date.now() - t > 12000) { t = Date.now(); mostrar(); }
     }
@@ -137,11 +144,12 @@ const mesesLeer = () => { const h = new Date(); return Array.from({ length: 12 }
 function sincronizar() {
   if (corriendo) return corriendo; if (!VIN) return Promise.resolve(0);
   return corriendo = (async () => {
-    SIN.error = ''; SIN.mes = null; SIN.estado = 'leyendo'; barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (N) N.despierto(true);
+    SIN.error = ''; SIN.mes = null; SIN.estado = 'leyendo'; barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
     try {
-      if (!ult) BD.poner('meta', 'planillas', 1);
+      if ((BD.mem.meta.get('version') || 1) < VERSION_LECTOR) BD.poner('meta', 'version', (await pedir('quien', {})).version || 1);
+      const ver = BD.mem.meta.get('version'); if (!ult) BD.poner('meta', 'repaso', ver);
       await listar(ult ? ult - 3 * 864e5 : mesesLeer()[0]); await vaciarCola();
-      if (!BD.mem.meta.has('planillas')) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', 'planillas', 1); }
+      if ((BD.mem.meta.get('repaso') || 0) < ver) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', 'repaso', ver); }
       for (const d of mesesLeer()) { // de lo más nuevo a lo más viejo; cada mes completo se anota y no se vuelve a leer
         if (BD.mem.meta.has(claveMes(d))) continue; SIN.mes = d; barra(); await listar(d, new Date(d.getFullYear(), d.getMonth() + 1, 1)); await vaciarCola(); BD.poner('meta', claveMes(d), 1);
       }
@@ -149,13 +157,21 @@ function sincronizar() {
     } catch (e) {
       if (e.tipo === 'clave') { await bloquear(); return 0; }
       if (!(e instanceof Corte)) console.error(e); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = e instanceof Corte ? e.message : 'La lectura se cortó. Se vuelve a intentar en la próxima.';
-    } finally { corriendo = null; if (N) N.despierto(false); }
-    if (VIN) mostrar(); barra(); return HECHOS.filter(x => !antes.has(x.id)).length;
+    } finally { corriendo = null; if (NP) NP.despierto(false); }
+    if (VIN) mostrar(); const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); return nv;
   })();
 }
 const horaDe = t => t ? `${fch(iso(new Date(t)))} ${new Date(t).toTimeString().slice(0, 5)}` : '';
+// lo que muestra la notificación mientras la app queda en memoria
+let NUEVOS = 0, dicho = '';
+function contarEstado() {
+  if (!N || !N.estado || !VIN) return; const f = faltan().length, u = BD.mem.meta.get('ultima'), h = u ? new Date(u).toTimeString().slice(0, 5) : '', nv = NUEVOS ? `${NUEVOS} ${NUEVOS === 1 ? 'parte nuevo' : 'partes nuevos'} sin ver. ` : '';
+  const [t, x] = SIN.estado === 'leyendo' ? ['leyendo', f ? `Leyendo la casilla: ${f} ${f === 1 ? 'mail' : 'mails'} en cola` : 'Buscando partes nuevos'] : SIN.estado === 'sinred' ? ['error', `${nv}Sin conexión.${h ? ` Última lectura ${h}` : ''}`] : SIN.estado === 'error' ? ['error', `${nv}No se pudo leer. Se reintenta en la próxima`] : ['espera', `${nv}En espera.${h ? ` Última lectura ${h}` : ''}`];
+  if (dicho !== t + x) { dicho = t + x; N.estado(t, x); }
+}
+window.__leer = () => { if (VIN) { dicho = ''; sincronizar(); } else if (N && N.servicio) N.servicio(false); };
 function barra() {
-  if (!$('#marco')) return; const f = faltan().length, u = BD.mem.meta.get('ultima'), nm = mesesLeer().filter(d => !BD.mem.meta.has(claveMes(d))).length;
+  contarEstado(); if (!$('#marco')) return; const f = faltan().length, u = BD.mem.meta.get('ultima'), nm = mesesLeer().filter(d => !BD.mem.meta.has(claveMes(d))).length;
   if (SIN.estado === 'leyendo') return franja('fred', u && !nm && !f ? 'Buscando partes nuevos...' : `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}: ${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}.${nm ? ` Faltan ${nm} ${nm === 1 ? 'mes' : 'meses'}. No cerrar la app.` : ''}`);
   if (SIN.estado === 'sinred') return franja('fred', u ? `Sin conexión. Partes al ${horaDe(u)}.` : 'Sin conexión.', el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar'));
   franja('fred', SIN.estado === 'error' ? SIN.error : '', SIN.estado === 'error' ? el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar') : null);
@@ -172,7 +188,7 @@ function limpiarEntrada(d) {
 }
 window.API_PROPIA = async (ruta, metodo, d) => {
   const [a, id, sub] = ruta.split('/');
-  if (ruta === 'estado') { const u = BD.mem.meta.get('ultima'); return { instalado: true, local: true, demo: false, version: VERSION_APP, usuario: { id: 1, usuario: VIN.n, nombre: VIN.n, rol: 'coordinacion', cpr: null }, cprs: Lector.cprs, tipos: Lector.tipos, contravenciones: Lector.contravenciones, marca: String(marca), correo_listo: true, pendientes: HECHOS.filter(h => h.estado === 'revisar').length + PENDIENTES.length, lectura: SIN.error ? { ok: false, error: SIN.error, cuando: '' } : u ? { ok: true, cuando: `${iso(new Date(u))} ${new Date(u).toTimeString().slice(0, 5)}` } : null }; }
+  if (ruta === 'estado') { const u = BD.mem.meta.get('ultima'); return { instalado: true, local: true, demo: false, version: VERSION_APP, usuario: { id: 1, usuario: VIN.n, nombre: VIN.n, rol: 'coordinacion', cpr: null }, cprs: Lector.cprs, tipos: Lector.tipos, contravenciones: Lector.contravenciones, marca: String(marca), correo_listo: true, lector_viejo: !!u && (BD.mem.meta.get('version') || 1) < VERSION_LECTOR, pendientes: HECHOS.filter(h => h.estado === 'revisar').length + PENDIENTES.length, lectura: SIN.error ? { ok: false, error: SIN.error, cuando: '' } : u ? { ok: true, cuando: `${iso(new Date(u))} ${new Date(u).toTimeString().slice(0, 5)}` } : null }; }
   if (a === 'hechos') {
     if (!id && metodo === 'GET') return HECHOS.map(h => ({ ...h, imputados: h.personas.filter(p => p.rol === 'Imputado').length, gente: h.personas.map(p => `${p.nombre || ''} ${p.dni || ''}`).join(' ') })).sort((x, y) => (y.fecha || '9').localeCompare(x.fecha || '9') || (y.hora || '').localeCompare(x.hora || ''));
     if (!id) { const o = limpiarEntrada(d); if (!o.cpr || !o.fecha || !o.tipo) falla('Completar al menos CPR, fecha y tipo de hecho.'); if (o.nro && !o.anio) o.anio = +o.fecha.slice(0, 4); const n = Date.now(); BD.poner('edits', 'manual-' + n, { nuevo: true, id: n, datos: o, personas: d.personas, visto: 0 }); armar(); marca++; return { id: n }; }
@@ -183,12 +199,13 @@ window.API_PROPIA = async (ruta, metodo, d) => {
     armar(); marca++; return {};
   }
   if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
+  if (ruta === 'recursos') return RECURSOS;
   if (ruta === 'personas') return HECHOS.flatMap(h => h.personas.map(p => ({ ...p, hecho_id: h.id })));
   if (ruta === 'fichas') { if (metodo === 'GET') return Object.fromEntries([...BD.mem.edits].filter(([k, e]) => k.startsWith('F|') && !e.nulo).map(([k, e]) => [k.slice(2), e.datos])); BD.poner('edits', 'F|' + d.clave, { datos: d.datos }); return {}; }
   if (ruta === 'subir') {
     const r = []; for (const f of d.getAll('archivos')) {
       const b = new Uint8Array(await f.arrayBuffer()), hx = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16), k = hx + '#0', ya = BD.mem.docs.has(k), hoy = new Date();
-      try { const [texto, cab] = await Lector.texto(b), plan = Lector.planilla(texto, cab); if (plan) { BD.poner('docs', k, { mid: hx, i: 0, archivo: f.name, asunto: '', cprMail: null, url: '', recibido: +hoy, fecha: iso(hoy), hora: horaMail(+hoy), importa: false, texto, cab, plan, r: NADA, v: VERSION }); armar(); r.push({ archivo: f.name, resultado: ya ? 'repetido' : 'planilla', detalle: `Móviles de CPR ${plan.cpr} del ${fch(plan.fecha)}` }); continue; } const p = Lector.parte(texto, cab, f.name); if (!p.es_parte) { r.push({ archivo: f.name, resultado: 'no_es_parte', detalle: 'No tiene los datos de un parte urgente' }); continue; } BD.poner('docs', k, { mid: hx, i: 0, archivo: f.name, asunto: '', cprMail: null, url: '', recibido: +hoy, fecha: iso(hoy), importa: false, texto, cab, r: p, v: VERSION }); BD.poner('mails', hx, { listo: true, manual: true, fecha: iso(hoy) }); armar(); const h = HECHOS.find(x => x.clave === k) || HECHOS.find(x => x.nro === p.datos.nro && x.cpr === p.datos.cpr && mismoHecho(x, p.datos, p.personas)); r.push({ archivo: f.name, resultado: ya ? 'repetido' : h && h.clave !== k ? 'actualizado' : 'nuevo', detalle: p.avisos.join('; '), id: h && h.id }); }
+      try { const rec = { mid: hx, i: 0, archivo: f.name, asunto: '', cprMail: null, url: '', recibido: +hoy, fecha: iso(hoy), hora: horaMail(+hoy), importa: false }; if (await interpretarRecurso(rec, b)) { const cp = rec.cprDoc ? 'CPR ' + rec.cprDoc : ''; if (rec.libro || rec.radio) { BD.poner('docs', k, rec); armar(); } r.push({ archivo: f.name, resultado: rec.omitida ? 'omitida' : !rec.libro && !rec.radio ? 'no_es_parte' : ya ? 'repetido' : rec.libro ? 'cumplimiento' : 'radiograma', detalle: rec.omitida ? 'Trae sobre todo datos privados o totales repetidos: no se guarda' : cp || 'La planilla no tiene datos de un CPR' }); continue; } const [texto, cab] = await Lector.texto(b), plan = Lector.planilla(texto, cab); if (plan) { BD.poner('docs', k, { mid: hx, i: 0, archivo: f.name, asunto: '', cprMail: null, url: '', recibido: +hoy, fecha: iso(hoy), hora: horaMail(+hoy), importa: false, texto, cab, plan, r: NADA, v: VERSION }); armar(); r.push({ archivo: f.name, resultado: ya ? 'repetido' : 'planilla', detalle: `Móviles de CPR ${plan.cpr} del ${fch(plan.fecha)}` }); continue; } const p = Lector.parte(texto, cab, f.name); if (!p.es_parte) { r.push({ archivo: f.name, resultado: 'no_es_parte', detalle: 'No tiene los datos de un parte urgente' }); continue; } BD.poner('docs', k, { mid: hx, i: 0, archivo: f.name, asunto: '', cprMail: null, url: '', recibido: +hoy, fecha: iso(hoy), importa: false, texto, cab, r: p, v: VERSION }); BD.poner('mails', hx, { listo: true, manual: true, fecha: iso(hoy) }); armar(); const h = HECHOS.find(x => x.clave === k) || HECHOS.find(x => x.nro === p.datos.nro && x.cpr === p.datos.cpr && mismoHecho(x, p.datos, p.personas)); r.push({ archivo: f.name, resultado: ya ? 'repetido' : h && h.clave !== k ? 'actualizado' : 'nuevo', detalle: p.avisos.join('; '), id: h && h.id }); }
       catch (e) { r.push({ archivo: f.name, resultado: 'sin_leer', detalle: e.message }); }
     } marca++; return r;
   }
@@ -199,7 +216,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   }
   if (a === 'correos') {
     if (sub) { BD.poner('edits', 'R|' + decodeURIComponent(id), { resuelto: true }); armar(); marca++; return {}; }
-    return [...PENDIENTES.map(x => ({ id: encodeURIComponent(x.id), de: x.de, asunto: x.asunto, fecha: x.fecha, archivo: x.archivo, tiene: false, resultado: 'sin_leer', detalle: x.detalle, pendiente: 1 })), ...[...BD.mem.docs.values()].sort((x, y) => y.recibido - x.recibido).slice(0, 100).map(x => ({ fecha: x.fecha, de: x.de || 'Cargado a mano', archivo: x.archivo, resultado: x.error ? 'sin_leer' : x.r.es_parte ? 'nuevo' : 'no_es_parte' }))];
+    return [...PENDIENTES.map(x => ({ id: encodeURIComponent(x.id), de: x.de, asunto: x.asunto, fecha: x.fecha, archivo: x.archivo, tiene: false, resultado: 'sin_leer', detalle: x.detalle, pendiente: 1 })), ...[...BD.mem.docs.values()].sort((x, y) => y.recibido - x.recibido).slice(0, 100).map(x => ({ fecha: x.fecha, de: x.de || 'Cargado a mano', archivo: x.archivo, resultado: x.error ? 'sin_leer' : x.libro ? 'cumplimiento' : x.radio ? 'radiograma' : x.r.es_parte ? 'nuevo' : 'no_es_parte' }))];
   }
   falla('No disponible en el celular.');
 };
@@ -215,7 +232,7 @@ function bienvenida(txt) {
 let CAM = null;
 const cortarCamara = () => { if (CAM) { CAM.getTracks().forEach(t => t.stop()); CAM = null; } };
 async function escanear(listo) {
-  if (N && !await new Promise(ok => { window.__camara = ok; N.pedirCamara(); })) throw new Error('Falta el permiso de la cámara. También se puede pegar el código.');
+  if (NP && !await new Promise(ok => { window.__camara = ok; NP.pedirCamara(); })) throw new Error('Falta el permiso de la cámara. También se puede pegar el código.');
   let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } } }); } catch { throw new Error('No se pudo abrir la cámara. También se puede pegar el código.'); }
   CAM = s; const v = el('video', { playsinline: true, muted: true }); v.muted = true; v.srcObject = s;
   const d = ventana('Escanear el código', 'Apuntar al cuadro que muestra la PC', el('div.camara', {}, v)); d.addEventListener('close', cortarCamara, { once: true }); await v.play();
@@ -231,33 +248,43 @@ async function vincularCon(t) {
   let j; try { if (!t.startsWith('PU2.')) throw 0; j = JSON.parse(dec.decode(deB64(t.slice(4).replace(/-/g, '+').replace(/_/g, '/')))); } catch { throw new Error('Ese código no es de Partes Urgentes o está incompleto.'); }
   if (!(EN_PRUEBA || /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+\/|macros\/(u\/\d+\/)?)s\/[\w-]{20,}\/exec$/.test(j.u)) || !/^[\w-]{40,60}$/.test(j.k)) throw new Error('El código no es válido.');
   const cas = String(j.c || ''); if (BD.mem.meta.has('casilla') && BD.mem.meta.get('casilla') !== cas) await BD.vaciar('docs', 'mails', 'edits', 'meta'); BD.poner('meta', 'casilla', cas);
-  VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); sincronizar();
+  VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); if (N && N.servicio) N.servicio(true); sincronizar();
 }
-function salir() { VIN = null; guardado.poner('vinculo', null); S.u = null; S.hechos = []; HECHOS = []; PENDIENTES = []; PLANILLAS = []; PLAN = null; if (MAPA) { MAPA.remove(); MAPA = null; } if ($('dialog')) $('dialog').remove(); }
+function salir() { if (N && N.servicio) N.servicio(false); VIN = null; guardado.poner('vinculo', null); S.u = null; S.hechos = []; HECHOS = []; PENDIENTES = []; PLANILLAS = []; RECURSOS = { libros: [], radios: [] }; PLAN = null; REC = null; if (MAPA) { MAPA.remove(); MAPA = null; } if ($('dialog')) $('dialog').remove(); }
 // se cambió la clave desde la PC: no se muestra nada hasta volver a vincular; las correcciones quedan guardadas, cifradas
 async function bloquear() { salir(); await BD.cola; bienvenida('Este celular fue desvinculado desde la PC.'); }
 
 // ---------------------------------------------------------------- propio del teléfono
-guardarArchivo = async (b, nombre) => { if (!N) { const a = el('a', { href: URL.createObjectURL(b), download: nombre }); a.click(); return; } if (!N.compartir(nombre, b.type || 'application/octet-stream', aB64(new Uint8Array(await b.arrayBuffer())))) throw new Error('No se pudo guardar el archivo.'); };
-if (N) try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => N.copiar(t) } }); } catch { /* usa el del sistema */ }
-const temaBase = aplicarTema; aplicarTema = () => { temaBase(); if (N) { const c = getComputedStyle(document.documentElement); N.barras(c.getPropertyValue('--sup').trim(), tema() === 'noche'); } };
+guardarArchivo = async (b, nombre) => { if (!N) { const a = el('a', { href: URL.createObjectURL(b), download: nombre }); a.click(); return; } if (!NP.compartir(nombre, b.type || 'application/octet-stream', aB64(new Uint8Array(await b.arrayBuffer())))) throw new Error('No se pudo guardar el archivo.'); };
+if (N) try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => NP.copiar(t) } }); } catch { /* usa el del sistema */ }
+const temaBase = aplicarTema; aplicarTema = () => { temaBase(); if (NP) { const c = getComputedStyle(document.documentElement); NP.barras(c.getPropertyValue('--sup').trim(), tema() === 'noche'); } };
+if (NP && NP.salir) EXTRA_MAS.push(['Minimizar', 'La app sigue leyendo', 'M6 18h12', () => NP.minimizar()], ['Salir', 'Deja de leer hasta que se abra de nuevo', 'M7 7l10 10M17 7 7 17', () => NP.salir()]);
 window.__volver = () => { const d = $('dialog'); if (d) { d.close(); return true; } if (!S.u) return false; if (S.ubicar) { S.ubicar = null; pintar(true); return true; } if (S.vista !== 'inicio') { ir('inicio'); return true; } return false; };
 verAjustes = () => {
   const sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h), dos = (t, t2, f) => { const b = el('button.btn.peligro', { onclick: intentar(async () => { if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = t2; return; } await f(); }) }, t); return b; };
   const u = BD.mem.meta.get('ultima'), cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length;
-  $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la sub coordinación', el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. Se actualiza cada vez que se abre la app.` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'))),
+  $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la sub coordinación', el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. ${N && N.minutos ? `Se lee cada ${N.minutos()} minutos, aunque la app esté minimizada.` : 'Se actualiza cada vez que se abre la app.'}` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'))),
+    NP && N.minutos ? sec('En segundo plano', el('p', {}, 'La app queda en memoria y sigue leyendo la casilla. En la barra de notificaciones se ve qué está haciendo.'),
+      el('label.c', {}, 'Leer cada', el('select', { onchange: e => { N.ponerMinutos(+e.target.value); avisar('Guardado.'); setTimeout(verAjustes, 300); } }, opciones([['5', '5 minutos'], ['15', '15 minutos'], ['30', '30 minutos'], ['60', '1 hora'], ['120', '2 horas']], String(N.minutos())))),
+      N.notificaciones() ? null : el('div.ojo', { style: 'margin-top:14px' }, el('p', { style: 'margin:0 0 10px' }, 'Las notificaciones están apagadas: no se ve el estado de la lectura.'), el('button.btn', { onclick: () => NP.ajustesNotificaciones() }, 'Activarlas')),
+      N.bateriaLibre() ? null : el('div.ojo', { style: 'margin-top:14px' }, el('p', { style: 'margin:0 0 10px' }, 'El ahorro de batería del teléfono puede cortar la lectura. Para evitarlo hay que dejar la app sin restricciones.'), el('button.btn', { onclick: () => NP.pedirBateria() }, 'Permitir')),
+      el('div.linea', { style: 'margin-top:14px' }, el('button.btn', { onclick: () => NP.minimizar() }, 'Minimizar'), dos('Salir', 'Tocar otra vez: deja de leer', () => NP.salir()))) : null,
     sec('Este celular', el('p', {}, `Vinculado como ${VIN.n}.`), el('p.sub', {}, 'Los partes se guardan cifrados en este teléfono y se ven sin internet. Lo que se corrige acá queda solo en este celular.'), dos('Desvincular y borrar', cor ? `Tocar otra vez: se pierden ${cor} correcciones` : 'Tocar otra vez: se borran los datos de acá', async () => { salir(); if (corriendo) await corriendo; await BD.vaciar('docs', 'mails', 'edits', 'meta'); bienvenida('Celular desvinculado. Se borraron los datos.'); })),
     sec('Versión', el('p', {}, 'Versión ' + VERSION_APP), el('button.btn', { onclick: intentar(async () => { avisar(await buscarVersion() ? `Hay una versión nueva: ${NUEVA.v}.` : 'Es la última versión.'); }) }, 'Buscar actualización')), apariencia()));
 };
 let NUEVA = null, BAJA = '';
 const nums = v => v.replace(/^v/, '').split('.').map(Number), mayor = (a, b) => { const x = nums(a), y = nums(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 async function buscarVersion() {
-  let j; try { const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw 0; j = await r.json(); } catch { throw new Error('No se pudo consultar GitHub. Probar más tarde.'); }
+  let j = null; try { const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' }); if (r.status === 404) return null; if (r.ok) j = await r.json(); } catch { /* prueba por la otra vía */ }
+  if (!j) { // GitHub limita esa consulta por dirección de internet, que en datos móviles es compartida
+    let v; try { const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/version.properties`, { cache: 'no-store' }); v = /^name=(\d+\.\d+\.\d+)$/m.exec(await r.text())[1]; } catch { throw new Error('No se pudo consultar GitHub. Probar más tarde.'); }
+    j = { tag_name: 'v' + v, body: '', assets: [{ name: 'Partes-Urgentes.apk', browser_download_url: `https://github.com/${REPO}/releases/download/v${v}/Partes-Urgentes.apk` }] };
+  }
   const a = j.assets.find(x => x.name === 'Partes-Urgentes.apk'); NUEVA = a && mayor(j.tag_name, VERSION_APP) ? { v: j.tag_name.replace(/^v/, ''), url: a.browser_download_url, notas: j.body || '' } : null; avisoVersion(); return NUEVA;
 }
 function avisoVersion() {
   if (!NUEVA) return; if (BAJA) return franja('fversion', BAJA);
-  franja('fversion', `Hay una versión nueva: ${NUEVA.v}.`, NUEVA.notas ? el('button.btn', { onclick: () => ventana('Novedades', 'Versión ' + NUEVA.v, el('div.rel', {}, NUEVA.notas.replace(/[*#]/g, ''))) }, 'Qué cambia') : null, el('button.btn.p', { id: 'bactualizar', onclick: () => { if (N) { BAJA = 'Bajando la versión nueva...'; avisoVersion(); N.instalar(NUEVA.url); } } }, 'Actualizar'));
+  franja('fversion', `Hay una versión nueva: ${NUEVA.v}.`, NUEVA.notas ? el('button.btn', { onclick: () => ventana('Novedades', 'Versión ' + NUEVA.v, el('div.rel', {}, NUEVA.notas.replace(/[*#]/g, ''))) }, 'Qué cambia') : null, el('button.btn.p', { id: 'bactualizar', onclick: () => { if (NP) { BAJA = 'Bajando la versión nueva...'; avisoVersion(); NP.instalar(NUEVA.url); } } }, 'Actualizar'));
 }
 AL_ARMAR.push(avisoVersion);
 window.__aviso = (t, a) => { if (t === 'pct') BAJA = `Bajando la versión nueva: ${a} %`; else if (t === 'inst') BAJA = 'Instalando...'; else { BAJA = ''; if (t === 'error') avisar(a, 9000); } if ($('#marco')) avisoVersion(); };
@@ -268,10 +295,10 @@ const marcoBase = marco; marco = () => { marcoBase(); $('.cab .esp').after(el('b
 (async () => {
   aplicarTema(); S.f.per = 'anio';
   try { await BD.abrir(); } catch (e) { console.warn(e); portada(el('p', {}, 'No se pudo abrir el espacio de guardado del teléfono. Puede que no quede lugar libre.')); return; }
-  setInterval(() => { if (!document.hidden) sincronizar(); }, EN_PRUEBA ? 15000 : 300000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (BD.mem.meta.get('ultima') || 0) > 20000) sincronizar(); });
+  setInterval(() => { if (!document.hidden && !(N && !NP)) sincronizar(); }, EN_PRUEBA ? 15000 : 300000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && NUEVOS) { NUEVOS = 0; contarEstado(); } if (!document.hidden && Date.now() - (BD.mem.meta.get('ultima') || 0) > 20000) sincronizar(); });
   buscarVersion().catch(() => { });
   let v = null; try { v = JSON.parse(guardado.leer('vinculo')); } catch { /* sin vincular */ }
   if (!v || !v.n || !v.k || !/^[\w-]{40,60}$/.test(v.k)) { bienvenida(v ? 'La app cambió: ahora cada celular lee la casilla por su cuenta. Hay que vincularlo de nuevo.' : ''); return; }
-  VIN = v; armar(); await arrancar(); releer(); sincronizar();
+  VIN = v; if (NP && N.servicio) N.servicio(true); armar(); await arrancar(); releer(); sincronizar();
 })();
