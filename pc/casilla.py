@@ -51,7 +51,35 @@ def direccion(t):
     raise ErrorCorreo("Pegar la URL de la aplicación web. Empieza con https://script.google.com y termina en /exec.")
 
 
+# Gmail permite 6000 unidades por minuto: listar gasta 5, los datos de un mail 20 y bajarlo con adjuntos unas 100. Se usa algo menos.
+TOPE, VENTANA, _usos = 4800, 1.2 if PRUEBA else 62, []
+
+
+def _cupo(n):
+    while True:
+        h = time.monotonic()
+        _usos[:] = [x for x in _usos if h - x[0] < VENTANA]
+        if not _usos or sum(x[1] for x in _usos) + n <= TOPE:
+            _usos.append((h, n))
+            return
+        time.sleep(max(0.05, _usos[0][0] + VENTANA - h + 0.05))
+
+
 def pedir(url, clave, tipo, **d):
+    for _ in range(7):
+        try:
+            return _pedir(url, clave, tipo, **d)
+        except _MasDespacio:
+            time.sleep(VENTANA)
+    raise ErrorCorreo("Google pide ir más despacio. La lectura sigue sola en la próxima.")
+
+
+class _MasDespacio(Exception):
+    pass
+
+
+def _pedir(url, clave, tipo, **d):
+    _cupo({"datos": 20, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))))
     cuerpo = json.dumps({"k": clave, "t": tipo, **d}).encode()
     ultimo = "Google no responde. Se vuelve a intentar en la próxima lectura."
     for i in range(3):
@@ -84,8 +112,10 @@ def pedir(url, clave, tipo, **d):
                 raise ErrorCorreo("Falta pegar el archivo appsscript.json en el lector, o no se creó una versión nueva después de pegarlo.")
             if re.search(r"permission|authoriz|scope", x, re.I):
                 raise ErrorCorreo("Falta autorizar el lector. Volver a implementarlo y aceptar el permiso con la cuenta de la casilla.")
-            if re.search(r"too many times|quota|limit", x, re.I):
-                raise ErrorCorreo("Google limitó las lecturas por hoy. Sigue sola más tarde.")
+            if re.search(r"one day|per day|daily", x, re.I):
+                raise ErrorCorreo("Se llegó al máximo de lecturas que Google permite en 24 horas. Lo cargado queda guardado y sigue sola desde ahí.")
+            if re.search(r"too many|quota|limit|simultaneous", x, re.I):
+                raise _MasDespacio()
             ultimo = f"Gmail respondió con un error: {x[:150]}"
             continue
         return j

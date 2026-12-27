@@ -1,1 +1,1 @@
-- La app pasa a llamarse SIPRE Gestión, parte del ecosistema SIPRE. Se actualiza encima, sin perder datos
+- La lectura va al ritmo que permite Google. Si la frena, espera un minuto y sigue sola en lugar de cortarse

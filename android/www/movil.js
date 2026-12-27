@@ -78,15 +78,30 @@ function armar() {
 const SIN = { estado: 'inicio', error: '', sinred: false };
 let corriendo = null;
 class Corte extends Error { constructor(t, tipo) { super(t); this.tipo = tipo; } }
+// Gmail permite 6000 unidades por minuto: listar gasta 5, los datos de un mail 20 y bajarlo con adjuntos unas 100. Se usa algo menos.
+const RITMO = { tope: 4800, ventana: EN_PRUEBA ? 1200 : 62000, usos: [], turno: Promise.resolve() };
+const gasto = (t, d) => t === 'datos' ? 20 * d.ids.length : t === 'bajar' ? 100 * d.ids.length : 5;
+function cupo(n) { // en fila, para que las descargas simultáneas no se pasen juntas
+  return RITMO.turno = RITMO.turno.then(async () => {
+    for (;;) { const h = Date.now(); RITMO.usos = RITMO.usos.filter(x => h - x[0] < RITMO.ventana); if (!RITMO.usos.length || RITMO.usos.reduce((a, x) => a + x[1], 0) + n <= RITMO.tope) break; await esperar(RITMO.usos[0][0] + RITMO.ventana - h + 50); }
+    RITMO.usos.push([Date.now(), n]);
+  });
+}
 async function pedir(t, d) {
+  let frenos = 0;
   let ult = new Corte('Google no responde en este momento. La lectura sigue desde donde quedó.');
   for (let i = 0; i < 3; i++) {
-    if (i) await esperar(EN_PRUEBA ? 400 : 2500 * i); if (!VIN) throw new Corte('Lectura detenida.');
+    if (i) await esperar(EN_PRUEBA ? 400 : 2500 * i); if (!VIN) throw new Corte('Lectura detenida.'); await cupo(gasto(t, d));
     const c = new AbortController(), r = setTimeout(() => c.abort(), 330000); let j;
     try { const x = await fetch(VIN.u, { method: 'POST', body: JSON.stringify({ k: VIN.k, t, ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: c.signal, cache: 'no-store', credentials: 'omit' }); j = await x.json(); }
     catch (e) { ult = navigator.onLine === false || e instanceof TypeError ? new Corte('Sin conexión con Google.', 'red') : new Corte('El lector de la casilla respondió algo inesperado. Revisarlo desde la PC, Ajustes, Casilla de Gmail.'); continue; } finally { clearTimeout(r); }
     if (j.error === 'clave') throw new Corte('clave', 'clave');
-    if (j.error) { const m = String(j.detalle || ''); if (/too many times|quota|limit/i.test(m)) throw new Corte('Google limitó las lecturas por hoy. Sigue sola más tarde.'); console.warn('lector: ' + m); ult = new Corte('Gmail respondió con un error. Se vuelve a intentar en la próxima lectura.'); continue; }
+    if (j.error) { const m = String(j.detalle || ''); if (/one day|per day|daily/i.test(m)) throw new Corte('Se llegó al máximo de lecturas que Google permite en 24 horas. Lo cargado queda guardado y sigue sola desde ahí.');
+      if (/too many|quota|limit|simultaneous/i.test(m)) { // límite por minuto: se espera y se sigue
+        console.warn('lector, pausa: ' + m); if (++frenos > 6) throw new Corte('Google pide ir más despacio. La lectura sigue sola en la próxima.');
+        SIN.pausa = true; barra(); await esperar(RITMO.ventana); SIN.pausa = false; barra(); i = -1; continue;
+      }
+      console.warn('lector: ' + m); ult = new Corte('Gmail respondió con un error. Se vuelve a intentar en la próxima lectura.'); continue; }
     return j;
   }
   throw ult;
@@ -144,7 +159,7 @@ const mesesLeer = () => { const h = new Date(); return Array.from({ length: 12 }
 function sincronizar() {
   if (corriendo) return corriendo; if (!VIN) return Promise.resolve(0);
   return corriendo = (async () => {
-    SIN.error = ''; SIN.mes = null; SIN.estado = 'leyendo'; barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
+    SIN.error = ''; SIN.pausa = false; SIN.mes = null; SIN.estado = 'leyendo'; barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
     try {
       if ((BD.mem.meta.get('version') || 1) < VERSION_LECTOR) BD.poner('meta', 'version', (await pedir('quien', {})).version || 1);
       const ver = BD.mem.meta.get('version'); if (!ult) BD.poner('meta', 'repaso', ver);
@@ -172,7 +187,7 @@ function contarEstado() {
 window.__leer = () => { if (VIN) { dicho = ''; sincronizar(); } else if (N && N.servicio) N.servicio(false); };
 function barra() {
   contarEstado(); if (!$('#marco')) return; const f = faltan().length, u = BD.mem.meta.get('ultima'), nm = mesesLeer().filter(d => !BD.mem.meta.has(claveMes(d))).length;
-  if (SIN.estado === 'leyendo') return franja('fred', u && !nm && !f ? 'Buscando partes nuevos...' : `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}: ${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}.${nm ? ` Faltan ${nm} ${nm === 1 ? 'mes' : 'meses'}. No cerrar la app.` : ''}`);
+  if (SIN.estado === 'leyendo') return franja('fred', SIN.pausa ? `Google pide ir más despacio: sigue sola en un minuto. ${HECHOS.length} hechos cargados.` : u && !nm && !f ? 'Buscando partes nuevos...' : `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}: ${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}.${nm ? ` Faltan ${nm} ${nm === 1 ? 'mes' : 'meses'}. Puede llevar más de una hora; se puede minimizar.` : ''}`);
   if (SIN.estado === 'sinred') return franja('fred', u ? `Sin conexión. Partes al ${horaDe(u)}.` : 'Sin conexión.', el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar'));
   franja('fred', SIN.estado === 'error' ? SIN.error : '', SIN.estado === 'error' ? el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar') : null);
 }
