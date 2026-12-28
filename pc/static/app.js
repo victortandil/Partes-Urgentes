@@ -265,7 +265,7 @@ function filtrar(ini, fin) {
     if (ini && h.fecha < ini || fin && h.fecha > fin) return false;
     if (S.f.cpr && h.cpr !== S.f.cpr || S.f.clase && clase(h) !== S.f.clase || S.f.tipo && h.tipo !== S.f.tipo) return false;
     if (q.length) {
-      h._t = h._t || plano([pu(h), h.cpr, h.tipo, h.extracto, h.lugar, h.localidad, h.partido, 'cuartel ' + h.cuartel, h.ipp, h.gente, h.sustraidos, h.secuestrados].join(' '));
+      h._t = h._t || plano([contrav(h) ? vehT(h) : '', pu(h), h.cpr, h.tipo, h.extracto, h.lugar, h.localidad, h.partido, 'cuartel ' + h.cuartel, h.ipp, h.gente, h.sustraidos, h.secuestrados].join(' '));
       if (!q.every(x => h._t.includes(x))) return false;
     }
     return true;
@@ -443,6 +443,7 @@ function verDatos() {
       el('section.caja', {}, el('h2', {}, 'Día y franja horaria'), el('div.matriz', {}, el('span'), [0, 3, 6, 9, 12, 15, 18, 21].map(x => el('span.t', {}, `${x}-${x + 3}`)),
         mt.map((f, i) => [el('span.t', {}, DIAS[i]), f.map((x, j) => { const t = tono(x); return el('span', { title: `${DIAS[i]} de ${j * 3} a ${j * 3 + 3} hs: ${x}`, style: `background:var(--m${t});color:${t > 3 ? 'var(--sup)' : 'var(--tinta)'}` }, x ? String(x) : ''); })])),
         el('p.sub', { style: 'margin:10px 0 0' }, `Sobre ${ch} partes con hora informada.`)),
+      S.f.clase === 'I' ? barras('Vehículo', contar(hs, vehT), n, k => verLista(k, '', hs.filter(h => vehT(h) === k).map(h => parteV(h)))) : null,
       barras(`Cuarteles con más ${Nom.toLowerCase()}`, zonas, n, null))));
 }
 
@@ -480,7 +481,7 @@ async function ficha(id) {
   ventana(h.tipo, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`, [
     h.avisos.length && gestiona() ? el('div.ojo', {}, el('b', {}, 'Para revisar'), el('ul', {}, h.avisos.map(a => el('li', {}, a)))) : null,
     regla(bloquePrevios, S.hechos.find(x => x.id === h.id)),
-    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto && T(h.extracto)], ['Calificación', h.calificacion && h.calificacion !== h.extracto && T(h.calificacion)], ['Modalidad', h.modalidad], ['Lugar', h.lugar && enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr, h.lat, h.lon)], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
+    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto && T(h.extracto)], ['Calificación', h.calificacion && h.calificacion !== h.extracto && T(h.calificacion)], ['Modalidad', h.modalidad], ['Vehículo', contrav(h) && vehH(h) !== 'ND' && vehT(h)], ['Lugar', h.lugar && enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr, h.lat, h.lon)], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
       ['Coordenadas', tiene && el('span', {}, coord, ' ', el('a', { href: `https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lon}`, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, 'Abrir en Google Maps'))], ['Jurisdicción', h.jurisdiccion]]),
     h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, vin('d', personaK(p), p.nombre || 'Sin nombre')), ' ', el('span.et', {}, p.rol), +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, unirV([p.dni && el('span', {}, 'DNI ', vin('d', personaK(p), p.dni)), p.edad && p.edad + ' años', p.nacionalidad, p.ocupacion].filter(Boolean))), p.telefono ? el('div', {}, telefonos(p.telefono, h.cpr)) : null, el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
     h.sustraidos ? [el('h3', {}, 'Elementos sustraídos'), el('div.rel', {}, T(h.sustraidos))] : null,

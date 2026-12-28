@@ -1,3 +1,5 @@
+- Comparar CPR tiene cinco vistas: Resumen con tortas de infracciones y delitos, En el tiempo con líneas y proyección, Horarios, Vehículos y Trabajo
+- Las infracciones distinguen camión de hacienda con animales, de cereales o semillas, otros camiones, autos y camionetas, y otros. Se ve en cada parte y se puede buscar
 - Al tocar un partido en el mapa de Inicio se abren sus hechos de los últimos 30 días
 - El apartado Localidades ahora se llama CPR
 - El aviso de efectivos sin constancia de servicio dice qué licencia o comisión se descontó y qué días quedan sin constancia
