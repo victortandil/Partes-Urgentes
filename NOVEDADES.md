@@ -1,3 +1,9 @@
+- Aspecto nuevo: cada hecho con su ícono y color, agrupados por día; cada CPR con su color y la silueta de su partido
+- Cada sección tiene un encabezado con el número principal y su tendencia
+- Las ventanas suben desde abajo y se cierran arrastrándolas; las pestañas se cambian deslizando
+- Mapa, Ver en el tiempo: muestra cómo aparecieron los hechos mes a mes
+- Inicio según la hora del día, con los hechos de la última semana marcados en su lugar
+- Estadísticas: cada columna y cada casillero abren sus hechos, con anillos y línea de promedio
 - Corregido: en algunas listas del celular la cantidad salía partida en letras
 - Cada hecho tiene un apartado Para investigar: forma de actuar, vehículos controlados cerca en los días previos, otros hechos con la misma forma y secuestros para cotejar
 - Control, Investigar: vehículos cerca de hechos, forma de actuar, quién anda con quién, robado contra secuestrado
