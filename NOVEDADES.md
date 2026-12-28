@@ -1,3 +1,4 @@
+- Insignias de Teniente Primero, Teniente, Subteniente y Sargento en plateado, como indica la resolución
 - Chips con ícono en cada efectivo: vacaciones, RAT, RMH, TNO, carpeta médica, lactancia, suspendido o sancionado, en otro destino, y su función (chofer, oficina, guardia, correo, mantenimiento, disponible). En Cumplimientos, Personal, sirven para filtrar
 - Insignias de jerarquía: aparecen junto al nombre de cada efectivo en los listados y en su ficha, con sus colores. Al tocar la de la ficha se ven todas
 - Operativos especiales (Sol a Sol, fines de semana largos y otros), en Control y en Agenda: días, horarios, turnos, puestos, cantidad pedida, efectivos designados con su destino, licencias que se superponen y partes que hicieron
