@@ -190,7 +190,7 @@ async function traerRecursos() { if (REC && REC.marca === S.marca) return REC; c
 const fr = f => !f ? '' : /^\d{4}$/.test(f) ? f : fch(f), faltanD = f => Math.round((dia(f) - dia(iso(new Date()))) / 864e5), legT = l => l ? 'Leg. ' + Recursos.sr3(l) : '';
 const plazo = n => n < 0 ? `hace ${-n} ${n === -1 ? 'día' : 'días'}` : n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
 const cprsVer = () => S.u.rol === 'cpr' ? [S.u.cpr] : [...S.est.cprs, PROPIA];
-const renglon = (a, b, c, clic) => el(clic ? 'button.rfila' : 'div.rfila', clic ? { onclick: clic } : {}, el('span', {}, el('b', {}, a), b ? el('span.sub', {}, b) : null), c ? typeof c === 'string' ? el('span.rder', {}, c) : c : null);
+const renglon = (a, b, c, clic) => el(clic ? 'button.rfila' : 'div.rfila', clic ? { onclick: clic } : {}, el('span', {}, el('b', {}, conIns(a, b)), b ? el('span.sub', {}, b) : null, conChips(a, b, c)), c ? typeof c === 'string' ? el('span.rder', {}, c) : c : null);
 const etR = (t, mal) => el('span.et' + (mal ? '.rev' : ''), {}, t);
 const VISTAS_R = [['resumen', 'Resumen'], ['personal', 'Personal'], ['licencia', 'Licencias'], ['movil', 'Móviles'], ['chaleco', 'Chalecos'], ['arma', 'Armas'], ['equipo', 'Equipos'], ['operativo', 'Operativos']];
 // licencias y carpetas que terminan pronto
@@ -211,7 +211,7 @@ function conLugares(t, cpr) {
   r.push((t || '').slice(p)); return r;
 }
 // ---------------------------------------------------------------- informe cruzado de un efectivo, móvil, arma o chaleco
-const vin = (t, id, txt) => id ? el('button.vin', { type: 'button', onclick: e => { e.stopPropagation(); informe(t, id); } }, txt) : el('span', {}, txt);
+const vin = (t, id, txt) => id ? el('button.vin', { type: 'button', onclick: e => { e.stopPropagation(); informe(t, id); } }, t === 'p' && typeof txt === 'string' && !/^(?:leg|\d)/i.test(txt) ? [insignia(deLeg(id) || insDe(txt, '')), txt] : txt) : el('span', {}, txt);
 const pila = (t, id) => { CLAVE_V = t + '|' + (id && typeof id === 'object' ? id.id || [id.cpr, id.nro, id.fecha, id.recibido].join('|') : id); };
 const pieInf = () => [botonPdf()]; // Volver lo agrega ventana() sola
 // días seguidos sin salir por mecánica o radiado, y los radiogramas que hablan del taller
@@ -255,17 +255,17 @@ async function informe(t, id) {
     c = [avisos(y => y.includes(x.serie)), el('dl', {}, [...par('A cargo de', x.nombre ? vin('p', x.legajo, [x.jer, x.nombre].filter(Boolean).join(' ')) : x.cargo), ...par('Situación del efectivo', lic && `${lic.sit}${lic.hasta ? ' hasta el ' + fch(lic.hasta) : ''}`), ...par('Estado', x.estado || x.situacion), ...par('Detalle', x.nota), ...par('Nivel', x.nivel), ...par('Fabricado', x.fab), ...par('Vence', t === 'c' ? fr(x.vence) || 'No informado' : ''), ...par('Figura en', [...x.en].join('; ')), ...par('Última planilla', fch(x.rec.slice(0, 10)))]),
       sec(t === 'a' ? 'Otras armas del efectivo' : 'Armas del efectivo', otro('arma').map(armaR)), sec(t === 'a' ? 'Chalecos del efectivo' : 'Otros chalecos del efectivo', otro('chaleco').map(chalR)), sec('Radiogramas', R.radios.filter(r => con(r.cuerpo)).map(radio)), partesV(hechos(con)), el('p.sub', {}, pie)];
   }
-  ventana(tit, sub, c, pieInf()).querySelector('.db').scrollTop = 0;
+  const dv = ventana(tit, sub, c, pieInf()); dv.querySelector('.db').scrollTop = 0; if (t === 'p') { const k = deLeg(id) || jerK((sub || '').split(',')[0]); if (k) dv.querySelector('.dt h2').prepend(el('button.insb', { type: 'button', 'aria-label': `${nomJ[k]}. Ver todas las jerarquías`, onclick: verJerarquias }, insignia(k, '.g'))); const ce = chipsE(id); if (ce) dv.querySelector('.dt > div').append(ce); }
 }
 async function verRecursos(entrar) {
-  const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando cumplimientos...')); let R; try { R = await traerRecursos(); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'recursos') return;
+  const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando cumplimientos...')); let R; try { [R] = await Promise.all([traerRecursos(), cargarDestinos().catch(() => null)]); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'recursos') return;
   const M = S.rec, cs = cprsVer(); if (S.u.rol === 'cpr') M.c = S.u.cpr; const ver = cs.filter(c => !M.c || c === M.c), pon = (k, x) => { M[k] = x; verRecursos(false); }, caja = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h);
   if (!R.entregas.length) { v.replaceChildren(el('div.pag', {}, el('div.vacio', {}, 'Todavía no hay cumplimientos cargados. Se leen de la casilla con el código nuevo del lector de Google (Ajustes, Casilla de Gmail) o se cargan a mano desde Hechos, Cargar parte.'))); return; }
   const viejo = S.est.lector_viejo && (S.est.lector_version || 1) < 2 ? el('div.ojo', {}, 'Los cumplimientos no se leen solos hasta actualizar el lector de Google: ' + (window.MOVIL ? 'Ajustes, Actualizar el lector.' : 'Ajustes, Casilla de Gmail.')) : null;
   const de = k => R[k].filter(x => ver.includes(x.cpr)), hoy = iso(new Date()), bus = el('input', { type: 'search', placeholder: 'Nombre, legajo, serie, dominio o móvil', 'aria-label': 'Buscar en los cumplimientos', value: M.q, oninput: e => { M.q = e.target.value; pinta(); } }), cont = el('div', {});
   const pasa = (...t) => { const q = plano(M.q).trim(); return !q || q.split(/\s+/).every(w => plano(t.join(' ')).includes(w) || plano(t.join(' ').replace(/[.\-]/g, '')).includes(w.replace(/[.\-]/g, ''))); }, donde = x => ver.length > 1 ? x.cpr : '';
-  const L = {
-    personal: () => { const ls = de('personal').map(x => x.legajo), otros = de('conducir').filter(x => !ls.includes(x.legajo)); return [...de('personal'), ...otros].filter(x => pasa(x.nombre, x.legajo, x.funcion, x.jer)).map(x => { const l = enLicencia(R, x.legajo); return renglon(x.nombre, [x.jer, legT(x.legajo), x.funcion, donde(x)].filter(Boolean).join(', '), l ? etR(l.sit, true) : null, () => informe('p', x.legajo)); }); },
+  let LS_E = []; const L = {
+    personal: () => { const ls = de('personal').map(x => x.legajo), otros = de('conducir').filter(x => !ls.includes(x.legajo)); return [...de('personal'), ...otros].filter(x => pasa(x.nombre, x.legajo, x.funcion, x.jer)).filter(x => (LS_E.push(x.legajo), !M.f || estadoEf(x.legajo).some(e => e.k === M.f))).map(x => renglon(x.nombre, [x.jer, legT(x.legajo), x.funcion, donde(x)].filter(Boolean).join(', '), null, () => informe('p', x.legajo))); },
     licencia: () => de('licencia').filter(x => pasa(x.nombre, x.legajo, x.sit)).sort((a, b) => !!a.vencida - !!b.vencida || (a.hasta || '9').localeCompare(b.hasta || '9')).map(x => renglon(x.nombre, [x.jer, donde(x), x.desde ? `desde ${fch(x.desde)}` : '', x.hasta ? `hasta ${fch(x.hasta)}${x.vencida ? '' : `, ${plazo(faltanD(x.hasta))}`}` : 'sin fecha de fin', x.radio ? x.de : ''].filter(Boolean).join(', '), etR(x.vencida ? x.sit + ' terminada' : x.sit, x.vencida), x.legajo ? () => informe('p', x.legajo) : null)),
     movil: () => de('movil').filter(x => pasa(x.ro, x.dominio, x.marca, x.modelo)).map(x => renglon(roTxt(x.ro), [x.marca, x.modelo, x.dominio, donde(x), x.hoy ? `el ${fch(x.hoy.fecha)}: ${ESTADOS_M[x.hoy.estado].toLowerCase()}` : ''].filter(Boolean).join(', '), etR(x.situacion || 'Sin dato', /radiad|fuera/i.test(x.situacion)), () => informe('m', x.ro))),
     chaleco: () => de('chaleco').filter(x => pasa(x.serie, x.nombre, x.legajo, x.marca, x.cargo)).sort((a, b) => (a.vence || '9').localeCompare(b.vence || '9')).map(x => renglon(x.serie, [x.marca, x.nivel, x.fab ? 'fabricado en ' + x.fab : '', x.nombre || x.cargo, donde(x)].filter(Boolean).join(', '), x.vence ? etR('Vence ' + fr(x.vence), x.vence <= hoy.slice(0, x.vence.length)) : etR('Sin vencimiento'), () => informe('c', x.serie))),
@@ -290,7 +290,7 @@ async function verRecursos(entrar) {
   function pinta() {
     if (plano(M.q).trim() && M.v === 'resumen') { const r = VISTAS_R.slice(1).map(([k, t]) => lista(t, L[k](), 30)).filter(Boolean); cont.replaceChildren(...(r.length ? r : [el('div.vacio', {}, 'Sin resultados.')])); return; }
     if (M.v === 'resumen') { cont.replaceChildren(...resumen().filter(Boolean)); return; }
-    const r = L[M.v](), t = VISTAS_R.find(x => x[0] === M.v)[1]; cont.replaceChildren(...[r.length ? lista(t, r, 400) : el('div.vacio', {}, M.q ? 'Sin resultados.' : `No se recibieron planillas de ${t.toLowerCase()}${M.c ? ' de ' + M.c : ''}.`), ...(M.v === 'equipo' ? totales() : [])].filter(Boolean));
+    LS_E = []; if (M.v !== 'personal') M.f = ''; let r = L[M.v](); const t = VISTAS_R.find(x => x[0] === M.v)[1], ba = M.v === 'personal' ? barraE(LS_E, M, pinta) : null; if (ba && !r.length) r = L[M.v](); cont.replaceChildren(...[ba, r.length ? lista(t, r, 400) : el('div.vacio', {}, M.q ? 'Sin resultados.' : `No se recibieron planillas de ${t.toLowerCase()}${M.c ? ' de ' + M.c : ''}.`), ...(M.v === 'equipo' ? totales() : [])].filter(Boolean));
   }
   v.replaceChildren(el('div.pag', {}, el('div.linea.mfil', {}, cs.length > 1 ? el('select', { 'aria-label': 'CPR', onchange: e => pon('c', e.target.value) }, opciones([['', 'Dependencias'], ...cs.map(c => [c, nomDep(c)])], M.c)) : null, el('select', { 'aria-label': 'Qué ver', onchange: e => pon('v', e.target.value) }, opciones(VISTAS_R, M.v))), el('div.rbus', {}, bus), viejo, cont)); pinta();
 }

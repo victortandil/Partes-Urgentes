@@ -1,3 +1,5 @@
+- Chips con ícono en cada efectivo: vacaciones, RAT, RMH, TNO, carpeta médica, lactancia, suspendido o sancionado, en otro destino, y su función (chofer, oficina, guardia, correo, mantenimiento, disponible). En Cumplimientos, Personal, sirven para filtrar
+- Insignias de jerarquía: aparecen junto al nombre de cada efectivo en los listados y en su ficha, con sus colores. Al tocar la de la ficha se ven todas
 - Operativos especiales (Sol a Sol, fines de semana largos y otros), en Control y en Agenda: días, horarios, turnos, puestos, cantidad pedida, efectivos designados con su destino, licencias que se superponen y partes que hicieron
 - Comisiones y refuerzos: la app lee los listados de personal afectado que manda Operaciones (Sol a Sol, fines de semana largos y otros) y muestra en la ficha del efectivo dónde está y hasta cuándo. También se puede cargar a mano
 - Corregido: un efectivo en comisión, en un operativo o en recorrida sin operativo aparecía como sin actividad
