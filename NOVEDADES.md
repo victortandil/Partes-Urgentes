@@ -1,3 +1,6 @@
+- Al tocar un partido en el mapa de Inicio se abren sus hechos de los últimos 30 días
+- El apartado Localidades ahora se llama CPR
+- El aviso de efectivos sin constancia de servicio dice qué licencia o comisión se descontó y qué días quedan sin constancia
 - Nueva app SIPRE Coordinación, sobre la misma base: los once CPR de la Coordinación Zonal Olavarría, con su nombre en la portada, los PDF y los mails. Se instala aparte
 - SIPRE Coordinación lee varias casillas, una por oficina, y cuenta una sola vez el mail o el archivo que llegó a dos
 - Mucho más rápida con muchos datos, sobre todo Hechos, Control y los antecedentes
