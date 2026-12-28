@@ -1,3 +1,4 @@
+- La función registrada de cada efectivo (oficial de servicio, chofer, disponible, ayudante de guardia, mantenimiento y demás) aparece en todos los lugares donde se lo nombra: listados, fichas, partes, radiogramas, planillas de móviles, control y PDF
 - PDF en todas las pantallas con datos: el botón está arriba, en la franja azul, y saca lo que se ve con los filtros puestos. En las ventanas de listados y fichas está abajo
 - Los PDF de personal llevan la insignia de cada jerarquía y los chips de situación y función
 - Insignias de Teniente Primero, Teniente, Subteniente y Sargento en plateado, como indica la resolución

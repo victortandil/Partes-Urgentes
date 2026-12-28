@@ -25,7 +25,9 @@ function conVinculos(t, cpr, ps) {
   cada(/(?:\bR\.?\s?O\b\.?|\bMOVIL(?:ES)?\b|\bORDEN\b)[^\d\n]{0,12}(\d{2}\.?\d{3})\b(?!\/)/g, 1, (i, f, v) => pon(i, f, vin('m', soloNum(v), t.slice(i, f))));
   for (const p of ps || []) { const k = personaK(p), n = mayus(p.nombre || '').trim(); if (k && n.length > 5) for (let i = q.indexOf(n); i >= 0; i = q.indexOf(n, i + n.length)) pon(i, i + n.length, vin('d', k, t.slice(i, i + n.length))); }
   for (const e of efectivos()) if (q.includes(e.a) && q.includes(e.b)) for (const m of q.matchAll(e.rx)) pon(m.index, m.index + m[0].length, vin('p', e.l, t.slice(m.index, m.index + m[0].length)));
-  c.sort((a, b) => a.i - b.i); const r = []; let p = 0; for (const x of c) { r.push(t.slice(p, x.i), x.h); p = x.f; } r.push(t.slice(p)); return r;
+  c.sort((a, b) => a.i - b.i);
+  { const ya = new Set(), v = c.filter(x => x.h.dataset && x.h.dataset.fn).map(x => [x.h, soloNum(x.h.dataset.leg)]); for (const [h, l] of [...v.filter(x => !/^(?:leg|\d)/i.test(x[0].textContent)), ...v.filter(x => /^(?:leg|\d)/i.test(x[0].textContent))]) { if (ya.has(l)) h.removeAttribute('data-fn'); else { ya.add(l); h.classList.add('vt'); } } } // la función, una vez por efectivo
+  const r = []; let p = 0; for (const x of c) { r.push(t.slice(p, x.i), x.h); p = x.f; } r.push(t.slice(p)); return r;
 }
 // efectivos conocidos por las planillas, para reconocerlos por apellido y nombre
 let EFE = null;

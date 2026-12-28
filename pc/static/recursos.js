@@ -190,7 +190,7 @@ async function traerRecursos() { if (REC && REC.marca === S.marca) return REC; c
 const fr = f => !f ? '' : /^\d{4}$/.test(f) ? f : fch(f), faltanD = f => Math.round((dia(f) - dia(iso(new Date()))) / 864e5), legT = l => l ? 'Leg. ' + Recursos.sr3(l) : '';
 const plazo = n => n < 0 ? `hace ${-n} ${n === -1 ? 'día' : 'días'}` : n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
 const cprsVer = () => S.u.rol === 'cpr' ? [S.u.cpr] : [...S.est.cprs, PROPIA];
-const renglon = (a, b, c, clic) => el(clic ? 'button.rfila' : 'div.rfila', clic ? { onclick: clic } : {}, el('span', {}, el('b', {}, conIns(a, b)), b ? el('span.sub', {}, b) : null, conChips(a, b, c)), c ? typeof c === 'string' ? el('span.rder', {}, c) : c : null);
+const renglon = (a, b, c, clic) => el(clic ? 'button.rfila' : 'div.rfila', clic ? { onclick: clic } : {}, el('span', {}, el('b', {}, conIns(a, b)), b ? el('span.sub', {}, sinFun(a, b)) : null, conChips(a, b, c)), c ? typeof c === 'string' ? el('span.rder', {}, c) : c : null);
 const etR = (t, mal) => el('span.et' + (mal ? '.rev' : ''), {}, t);
 const VISTAS_R = [['resumen', 'Resumen'], ['personal', 'Personal'], ['licencia', 'Licencias'], ['movil', 'Móviles'], ['chaleco', 'Chalecos'], ['arma', 'Armas'], ['equipo', 'Equipos'], ['operativo', 'Operativos']];
 // licencias y carpetas que terminan pronto
@@ -211,7 +211,7 @@ function conLugares(t, cpr) {
   r.push((t || '').slice(p)); return r;
 }
 // ---------------------------------------------------------------- informe cruzado de un efectivo, móvil, arma o chaleco
-const vin = (t, id, txt) => id ? el('button.vin', { type: 'button', onclick: e => { e.stopPropagation(); informe(t, id); } }, t === 'p' && typeof txt === 'string' && !/^(?:leg|\d)/i.test(txt) ? [insignia(deLeg(id) || insDe(txt, '')), txt] : txt) : el('span', {}, txt);
+const vin = (t, id, txt, sinF) => id ? el('button.vin', { type: 'button', 'data-fn': t === 'p' && !sinF && (regla(funDe, id) || {}).t || null, 'data-leg': t === 'p' ? legC(String(id)) : null, onclick: e => { e.stopPropagation(); informe(t, id); } }, t === 'p' && typeof txt === 'string' && !/^(?:leg|\d)/i.test(txt) ? [insignia(deLeg(id) || insDe(txt, '')), txt] : txt) : el('span', {}, txt);
 const pila = (t, id) => { CLAVE_V = t + '|' + (id && typeof id === 'object' ? id.id || [id.cpr, id.nro, id.fecha, id.recibido].join('|') : id); };
 const pieInf = () => [botonPdf()]; // Volver lo agrega ventana() sola
 // días seguidos sin salir por mecánica o radiado, y los radiogramas que hablan del taller
@@ -255,7 +255,7 @@ async function informe(t, id) {
     c = [avisos(y => y.includes(x.serie)), el('dl', {}, [...par('A cargo de', x.nombre ? vin('p', x.legajo, [x.jer, x.nombre].filter(Boolean).join(' ')) : x.cargo), ...par('Situación del efectivo', lic && `${lic.sit}${lic.hasta ? ' hasta el ' + fch(lic.hasta) : ''}`), ...par('Estado', x.estado || x.situacion), ...par('Detalle', x.nota), ...par('Nivel', x.nivel), ...par('Fabricado', x.fab), ...par('Vence', t === 'c' ? fr(x.vence) || 'No informado' : ''), ...par('Figura en', [...x.en].join('; ')), ...par('Última planilla', fch(x.rec.slice(0, 10)))]),
       sec(t === 'a' ? 'Otras armas del efectivo' : 'Armas del efectivo', otro('arma').map(armaR)), sec(t === 'a' ? 'Chalecos del efectivo' : 'Otros chalecos del efectivo', otro('chaleco').map(chalR)), sec('Radiogramas', R.radios.filter(r => con(r.cuerpo)).map(radio)), partesV(hechos(con)), el('p.sub', {}, pie)];
   }
-  const dv = ventana(tit, sub, c, pieInf()); dv.querySelector('.db').scrollTop = 0; if (t === 'p') { const k = deLeg(id) || jerK((sub || '').split(',')[0]); if (k) dv.querySelector('.dt h2').prepend(el('button.insb', { type: 'button', 'aria-label': `${nomJ[k]}. Ver todas las jerarquías`, onclick: verJerarquias }, insignia(k, '.g'))); const ce = chipsE(id); if (ce) dv.querySelector('.dt > div').append(ce); }
+  const dv = ventana(tit, sub, c, pieInf()); dv.querySelector('.db').scrollTop = 0; if (t === 'p') { const k = deLeg(id) || jerK((sub || '').split(',')[0]); if (k) dv.querySelector('.dt h2').prepend(el('button.insb', { type: 'button', 'aria-label': `${nomJ[k]}. Ver todas las jerarquías`, onclick: verJerarquias }, insignia(k, '.g'))); const ce = chipsE(id); if (ce && !dv.querySelector('.dt .ches')) dv.querySelector('.dt > div').append(ce); }
 }
 async function verRecursos(entrar) {
   const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando cumplimientos...')); let R; try { [R] = await Promise.all([traerRecursos(), cargarDestinos().catch(() => null)]); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'recursos') return;

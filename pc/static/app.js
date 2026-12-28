@@ -468,7 +468,7 @@ function ventana(titulo, sub, cuerpo, pie) {
   if (!d) { d = el('dialog', { onclose: () => d.remove() }); d._ = null; const cerrar = d.close; d.close = () => { dejaVentana(d); cerrar.call(d); }; document.body.append(d); }
   const antes = pasoVentana(d, titulo, sub); if (antes) { const b = [pie].flat(9).filter(x => x && !(x.nodeType === 1 && x.textContent === 'Volver')); pie = [el('button.btn', { onclick: volverVentana }, 'Volver'), ...b]; }
   d.replaceChildren(el('div.dc', {}, el('div.dt', {}, el('div', {}, el('h2', {}, titulo), sub ? el('div.sub', {}, sub) : null), el('button.btn', { onclick: () => d.close() }, 'Cerrar')), el('div.db', {}, cuerpo), pie ? el('div.dp', {}, pie) : null));
-  conPdf(d); if (!d.open) d.showModal(); d.querySelector('.db').scrollTop = 0;
+  const cz = /DNI/.test(sub || '') ? null : conChips(titulo, sub || '', null); if (cz) d.querySelector('.dt > div').append(cz); conPdf(d); if (!d.open) d.showModal(); d.querySelector('.db').scrollTop = 0;
   return d;
 }
 async function ficha(id) {
