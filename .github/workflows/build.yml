@@ -19,6 +19,7 @@ jobs:
       - run: python pruebas/correo_clave.py
       - run: python pruebas/reglas.py --ver
       - run: python pruebas/lectura.py
+      - run: python pruebas/coordinacion.py
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-navegador, path: salida }
@@ -42,11 +43,23 @@ jobs:
           $v = (Get-Content version.properties | Select-String '^name=').Line.Substring(5)
           & $i /Q "/DVersion=$v" pc\instalador.iss; if ($LASTEXITCODE) { exit 1 }
           Get-Item dist\*.exe
+      - name: SIPRE Coordinación
+        shell: bash
+        run: |
+          mkdir -p coord && cp -r pc/static coord/static && cp perfiles/coordinacion.js coord/static/perfil.js
+          pyinstaller --noconfirm --clean --windowed --onedir --name SipreCoordinacion --icon pc/icono.ico --paths pc --add-data "coord/static;static" --add-data "version.properties;." --add-data "pc/lector_google.gs;." --add-data "pc/lector_google.json;." --hidden-import demo --hidden-import waitress --collect-submodules pystray --distpath dist --workpath build2 pc/principal.py 2>&1 | tail -5 || true
+          test -f dist/SipreCoordinacion/SipreCoordinacion.exe && grep -q coordinacion dist/SipreCoordinacion/_internal/static/perfil.js
+      - name: Instalador de SIPRE Coordinación
+        shell: pwsh
+        run: |
+          $i = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"; $v = (Get-Content version.properties | Select-String '^name=').Line.Substring(5)
+          & $i /Q "/DVersion=$v" /DCoord pc\instalador.iss; if ($LASTEXITCODE) { exit 1 }
+          Get-Item dist\*.exe
       - name: Instalar, usar y actualizar
         env: { PYTHONUTF8: '1' }
         run: python pruebas/windows.py
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: dist/Partes-Urgentes-instalador.exe }
+        with: { name: windows, path: 'dist/*-instalador.exe' }
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 80
@@ -70,6 +83,9 @@ jobs:
         run: |
           gradle --no-daemon assembleRelease assembleDebug
           cp app/build/outputs/apk/release/app-release.apk ../Partes-Urgentes.apk; ls -la ../Partes-Urgentes.apk
+          gradle --no-daemon assembleRelease -Pperfil=coordinacion; cp app/build/outputs/apk/release/app-release.apk ../SIPRE-Coordinacion.apk; ls -la ../SIPRE-Coordinacion.apk
+          unzip -p ../SIPRE-Coordinacion.apk assets/www/static/perfil.js | grep -q '"coordinacion"'; unzip -p ../Partes-Urgentes.apk assets/www/static/perfil.js | grep -q '"tandil"'
+          gradle --no-daemon assembleDebug
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs ../Partes-Urgentes.apk | grep SHA-256
       - name: Preparar emulador
         run: |
@@ -98,7 +114,7 @@ jobs:
         if: always()
         run: cd salida && git init -q -b capturas-android && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$GITHUB_SHA" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" capturas-android
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: Partes-Urgentes.apk }
+        with: { name: android, path: '*.apk' }
   publicar:
     needs: [datos, windows, android]
     runs-on: ubuntu-latest
@@ -111,7 +127,7 @@ jobs:
         run: |
           VER=$(sed -n 's/^name=//p' version.properties)
           if gh release view "v$VER" >/dev/null 2>&1; then echo "v$VER ya existe"; else
-            gh release create "v$VER" listo/windows/Partes-Urgentes-instalador.exe listo/android/Partes-Urgentes.apk --title "SIPRE Gestión $VER" --notes-file NOVEDADES.md --target "$GITHUB_SHA" --latest; echo "nueva=si" >> "$GITHUB_OUTPUT"; fi
+            gh release create "v$VER" listo/windows/Partes-Urgentes-instalador.exe listo/android/Partes-Urgentes.apk listo/windows/SIPRE-Coordinacion-instalador.exe listo/android/SIPRE-Coordinacion.apk --title "SIPRE Gestión $VER" --notes-file NOVEDADES.md --target "$GITHUB_SHA" --latest; echo "nueva=si" >> "$GITHUB_OUTPUT"; fi
   actualizacion:
     needs: publicar
     if: needs.publicar.outputs.nueva == 'si'

@@ -34,18 +34,20 @@ import copia
 import correo
 import excel
 import lector
+import perfil
+from perfil import CLAVES, PERFIL
 import secreto
 
 DEMO = "--demo" in sys.argv
 BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 # instalada, los datos van fuera de la carpeta del programa: una actualización nunca los toca
-CASA = Path(os.environ.get("PARTES_DATOS") or (Path(os.environ["LOCALAPPDATA"]) / "Partes Urgentes Datos" if actualizar.INSTALADA else BASE))
+CASA = Path(os.environ.get("PARTES_DATOS") or (Path(os.environ["LOCALAPPDATA"]) / PERFIL["carpeta"] if actualizar.INSTALADA else BASE))
 DATOS = CASA / ("datos_demo" if DEMO else "datos")
 DATOS.mkdir(parents=True, exist_ok=True)
 (DATOS / "originales").mkdir(exist_ok=True)
 (DATOS / "respaldos").mkdir(exist_ok=True)
 BD = DATOS / "partes.db"
-PUERTO = 8011 if DEMO else 8010
+PUERTO = PERFIL["puerto"] + (1 if DEMO else 0)
 
 CAMPOS = ["cpr", "nro", "anio", "extracto", "tipo", "fecha", "hora", "fecha_conocimiento", "lugar", "localidad",
           "partido", "cuartel", "lat", "lon", "jurisdiccion", "juzgado", "fiscalia", "calificacion", "ipp",
@@ -143,7 +145,7 @@ def canon(direccion):
 
 def cpr_por_direccion(d):
     u = canon(d).partition("@")[0]
-    hallado = [c for k, c in (("azul", "Azul"), ("tandil", "Tandil"), ("juarez", "Juárez"), ("rauch", "Rauch"), ("flores", "Las Flores")) if k in u]
+    hallado = [c for c in lector.CPRS if CLAVES[c].lower() in u]
     return hallado[0] if u.startswith("cpr") and len(hallado) == 1 else None
 
 
@@ -179,6 +181,17 @@ def importar(c, *a, **k):
         raise
 
 
+def varios_cpr(hojas):
+    """El CPR de la planilla si nombra a uno solo; si reúne a varios, queda a nombre de la Coordinación."""
+    v = set()
+    for x in hojas:
+        for f in x["f"]:
+            q = lector.norm(" ".join(f)).replace(".", " ")
+            if re.search(r"\b(?:C ?P ?R|CDO|CMDO|COMANDO|PREV\w*|RURAL)\b", q):
+                v |= {k for k, rx in lector._CPR_RE.items() if re.search(rf"\b{rx}\b", q)}
+    return casilla.PROPIA if len(v) > 1 else v.pop() if v else None
+
+
 def recurso(c, datos, nombre, asunto="", cpr=None, recibido=None, de=""):
     """Cumplimientos en Excel y radiogramas. Se guarda lo leído, no el archivo: el original trae datos privados del personal."""
     h = hashlib.sha256(datos).hexdigest()
@@ -186,6 +199,8 @@ def recurso(c, datos, nombre, asunto="", cpr=None, recibido=None, de=""):
         if excel.OMITIR.search(lector.norm(nombre)):
             return "omitida", "Trae sobre todo datos privados o totales repetidos: no se guarda", None
         hojas = excel.leer(datos)
+        if PERFIL["varias"] and cpr in (None, casilla.PROPIA):  # listados de la Coordinación: cada fila dice de qué CPR es
+            cpr = varios_cpr(hojas)
         cpr = cpr or lector.detectar_cpr(*(" ".join(f) for x in hojas for f in x["f"][:40]))
         if not hojas or not cpr:
             return "no_es_parte", "La planilla no tiene datos de un CPR", None
@@ -198,7 +213,7 @@ def recurso(c, datos, nombre, asunto="", cpr=None, recibido=None, de=""):
         if not d:
             return None
         clase = "radio"
-        cpr = cpr or lector.detectar_cpr(*re.findall(r"(?i)proce\w*\.? ?:([^\n]*)", d[:400]))
+        cpr = cpr or lector.detectar_cpr(*re.findall(r"(?i)proce\w*\.? ?:([^\n]*)", d[:400])) or (casilla.PROPIA if PERFIL["varias"] else None)
     ya = c.execute("SELECT 1 FROM recursos WHERE hash=?", (h,)).fetchone()
     if ya and recibido:  # el mismo archivo mandado otra vez confirma que sigue vigente
         c.execute("UPDATE recursos SET recibido=MAX(recibido,?) WHERE hash=?", (recibido, h))
@@ -275,15 +290,51 @@ def guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto="", cpr_
 
 
 # ------------------------------------------------------------ lectura del mail
+def casillas(c, claras=False):
+    """La principal y las de las otras oficinas. Comparten la clave del lector, desde cuándo se lee y cada cuánto."""
+    p = cfg(c, "correo") or {}
+    if not p.get("clave"):
+        return []
+    clave = secreto.descifrar(p["clave"]) if claras else p["clave"]
+    l = [dict(p, clave=clave)]
+    if p.get("metodo") == "google":
+        l += [dict(x, clave=clave, desde=p["desde"], metodo="google") for x in cfg(c, "casillas", [])]
+    todas = [x.get("casilla", "") for x in l]
+    for x in l:
+        x["todas"] = todas
+    return l
+
+
+def guardar_casilla(c, tag, **k):
+    """Anota por dónde va la lectura de una casilla."""
+    if not tag:
+        cfg_poner(c, "correo", {**cfg(c, "correo"), **k})
+        return
+    l = cfg(c, "casillas", [])
+    for x in l:
+        if x["tag"] == tag:
+            x.update(k)
+    cfg_poner(c, "casillas", l)
+
+
+def casilla_de(c, ident):
+    """La casilla de la que vino un mail, por la marca de su identificador."""
+    t = str(ident).partition(":")[0] if ":" in str(ident) else ""
+    return next((x for x in casillas(c, True) if x.get("tag", "") == t), None)
+
+
 def leer_correo(quien="automático"):
     if not LECTURA.acquire(timeout=1):
         return {"error": "Ya se está leyendo la casilla. Los partes van apareciendo a medida que se leen."}
     c = abrir()
     try:
-        conf = cfg(c, "correo")
-        if not conf or not conf.get("clave"):
+        try:
+            todas = casillas(c, True)
+        except secreto.NoSePuede as e:
+            return {"error": str(e)}
+        if not todas:
             return {"error": "Falta configurar la casilla de Gmail."}
-        conf = dict(conf, clave=secreto.descifrar(conf["clave"]))
+        conf = todas[0]
         remitentes = {canon(k): v for k, v in cfg(c, "remitentes", REMITENTES).items()}
         cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0, "planilla": 0, "cumplimiento": 0, "radiograma": 0}
 
@@ -336,44 +387,57 @@ def leer_correo(quien="automático"):
         def anotar(ids, ultima):
             c.executemany("INSERT OR IGNORE INTO mails_leidos VALUES(?)", [(i,) for i in ids])
             if ultima:
-                cfg_poner(c, "correo", {**cfg(c, "correo"), "ultima": ultima, **{k: conf[k] for k in ("repaso", "version") if k in conf}})
+                guardar_casilla(c, conf.get("tag"), ultima=ultima, **{k: conf[k] for k in ("repaso", "version") if k in conf})
             c.commit()
 
         try:
             if conf.get("metodo") == "google":
-                cuenta["mails"] = casilla.leer_nuevos(
-                    conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(),
-                    lambda de: (remitentes.get(canon(email.utils.parseaddr(de)[1])) if remitentes else None) or casilla.cpr_de(de),
-                    procesar, anotar, lambda n, t: AVANCE.update(x=[n, t] if t > 8 else None), PARAR.is_set)
-                try:  # la agenda va aparte: si falla, los partes ya están
-                    ev = casilla.leer_agenda(conf, lambda i: c.execute("SELECT 1 FROM agenda WHERE id=?", (i,)).fetchone())
-                    c.executemany("INSERT OR REPLACE INTO agenda VALUES(?,?,?)", [(m["id"], m["fecha"], json.dumps(m, ensure_ascii=False)) for m in ev])
-                    if conf.get("agenda"):
-                        cfg_poner(c, "correo", {**cfg(c, "correo"), "agenda": conf["agenda"]})
-                    cuenta["agenda"] = len(ev)
+                fallas = []
+                for conf in todas:
+                    try:
+                        cuenta["mails"] = cuenta.get("mails", 0) + casilla.leer_nuevos(
+                            conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(),
+                            lambda de: (remitentes.get(canon(email.utils.parseaddr(de)[1])) if remitentes else None) or casilla.cpr_de(de),
+                            procesar, anotar, lambda n, t: AVANCE.update(x=[n, t] if t > 8 else None), PARAR.is_set)
+                        try:  # la agenda va aparte: si falla, los partes ya están
+                            ev = casilla.leer_agenda(conf, lambda i: c.execute("SELECT 1 FROM agenda WHERE id=?", (i,)).fetchone())
+                            c.executemany("INSERT OR REPLACE INTO agenda VALUES(?,?,?)", [(m["id"], m["fecha"], json.dumps(m, ensure_ascii=False)) for m in ev])
+                            if conf.get("agenda"):
+                                guardar_casilla(c, conf.get("tag"), agenda=conf["agenda"])
+                            cuenta["agenda"] = cuenta.get("agenda", 0) + len(ev)
 
-                    def propio(datos, nombre, asunto, f):
-                        try:
-                            with candado:
-                                recurso(c, datos, nombre, asunto, casilla.PROPIA, f)
-                        except lector.NoLegible:
-                            pass
-                        except Exception:
-                            logging.exception("Error leyendo un enviado")
+                            def propio(datos, nombre, asunto, f):
+                                try:
+                                    with candado:
+                                        recurso(c, datos, nombre, asunto, casilla.PROPIA, f)
+                                except lector.NoLegible:
+                                    pass
+                                except Exception:
+                                    logging.exception("Error leyendo un enviado")
 
-                    def leido(i):
-                        c.execute("INSERT OR IGNORE INTO mails_leidos VALUES(?)", (i,))
-                        c.commit()
-                    casilla.leer_enviados(conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(), propio, leido)
-                    if conf.get("enviados"):
-                        cfg_poner(c, "correo", {**cfg(c, "correo"), "enviados": conf["enviados"]})
-                    hl = casilla.leer_ordenes(conf, {x[0]: json.loads(x[1]) for x in c.execute("SELECT id,datos FROM ordenes")})
-                    for o in sorted(hl, key=lambda o: -o["fecha"]):  # del mismo hilo queda el primer mail
-                        c.execute("INSERT INTO ordenes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET fecha=excluded.fecha,datos=excluded.datos WHERE excluded.fecha<=ordenes.fecha", (o["hilo"], o["fecha"], json.dumps(o, ensure_ascii=False)))
-                    if conf.get("ordenes"):
-                        cfg_poner(c, "correo", {**cfg(c, "correo"), **{k: conf[k] for k in ("ordenes", "ordenes_repaso") if k in conf}})
-                except correo.ErrorCorreo as e:
-                    logging.warning("Agenda y enviados: %s", e)
+                            def leido(i):
+                                c.execute("INSERT OR IGNORE INTO mails_leidos VALUES(?)", (i,))
+                                c.commit()
+                            casilla.leer_enviados(conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(), propio, leido)
+                            if conf.get("enviados"):
+                                guardar_casilla(c, conf.get("tag"), enviados=conf["enviados"])
+                            hl = casilla.leer_ordenes(conf, {x[0]: json.loads(x[1]) for x in c.execute("SELECT id,datos FROM ordenes")})
+                            for o in sorted(hl, key=lambda o: -o["fecha"]):  # del mismo hilo queda el primer mail
+                                c.execute("INSERT INTO ordenes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET fecha=excluded.fecha,datos=excluded.datos WHERE excluded.fecha<=ordenes.fecha", (o["hilo"], o["fecha"], json.dumps(o, ensure_ascii=False)))
+                            if conf.get("ordenes"):
+                                guardar_casilla(c, conf.get("tag"), **{k: conf[k] for k in ("ordenes", "ordenes_repaso") if k in conf})
+                        except correo.ErrorCorreo as e:
+                            logging.warning("Agenda y enviados: %s", e)
+                    except correo.ErrorCorreo as e:  # una casilla con problemas no frena a las otras
+                        if len(todas) == 1 or PARAR.is_set():
+                            raise
+                        c.rollback()
+                        logging.warning("%s: %s", conf.get("casilla"), e)
+                        fallas.append(f"{conf.get('casilla')}: {e}")
+                if len(fallas) == len(todas):
+                    raise correo.ErrorCorreo(fallas[0])
+                if fallas:
+                    cuenta["fallas"] = fallas
             else:
                 cuenta["mails"] = correo.leer_nuevos(conf, procesar, avanzar)
             cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": True, **cuenta})
@@ -566,6 +630,11 @@ def inicio():
 
 @app.get("/static/<path:p>")
 def estaticos(p):
+    if p == "perfil.js":
+        return send_file(perfil.ARCHIVO, max_age=0)
+    if p == "manifest.json":
+        return jsonify(name=f"{PERFIL['app']} - {PERFIL['corto']}", short_name=PERFIL["app"], start_url="/", display="standalone", background_color="#12294a", theme_color="#12294a", lang="es-AR",
+                       icons=[{"src": "/static/icono.png", "sizes": "512x512", "type": "image/png"}])
     return send_from_directory(BASE / "static", p, max_age=86400 if p.startswith("vendor/") else 0)
 
 
@@ -707,12 +776,47 @@ def ver_agenda():
     return jsonify([json.loads(x[0]) for x in bd().execute("SELECT datos FROM agenda ORDER BY fecha")])
 
 
+def _buscar_en_todas(todas, q, pag):
+    try:
+        pag = json.loads(pag) if pag else None
+    except ValueError:
+        pag = None
+    r, sig, vistos, mal = [], {}, set(), None
+    for x in todas:
+        t = x.get("tag") or "x"
+        if pag and not pag.get(t):
+            continue
+        try:
+            j = casilla.hablar(x, "buscar", q=q, pag=pag[t] if pag else None)
+        except correo.ErrorCorreo as e:
+            mal = e
+            continue
+        r += [{**m, "casilla": x.get("oficina") or x["casilla"]} for m in j["mails"]]
+        if j.get("pag"):
+            sig[t] = j["pag"]
+    if mal and not r:
+        raise mal
+    l = []
+    for m in sorted(r, key=lambda m: -m["fecha"]):
+        k = (m["asunto"], m["de"], round(m["fecha"] / 60000))
+        if k not in vistos:
+            vistos.add(k)
+            l.append(m)
+    return {"mails": l, "pag": json.dumps(sig) if sig else None}
+
+
 def _al_lector(tipo, **d):
     conf = cfg(bd(), "correo") or {}
     if conf.get("metodo") != "google" or conf.get("version", 1) < 4:
         return falla("Para buscar en los mails hay que actualizar el lector de Google, en Ajustes.")
     try:
-        return jsonify(casilla.pedir(conf["url"], secreto.descifrar(conf["clave"]), tipo, **d))
+        todas = casillas(bd(), True)
+        if tipo == "buscar" and len(todas) > 1:
+            return jsonify(_buscar_en_todas(todas, **d))
+        conf = casilla_de(bd(), d.get("id", "")) if d.get("id") else todas[0]
+        if not conf:
+            return falla("Esa casilla ya no está conectada.")
+        return jsonify(casilla.hablar(conf, tipo, **d))
     except (correo.ErrorCorreo, secreto.NoSePuede) as e:
         return falla(str(e))
 
@@ -1017,10 +1121,12 @@ def original(hid, h):
     ruta = a["ruta"]
     if ruta.startswith("mail:"):  # vino en la copia de un celular: el original se baja recién ahora
         mid, _, i = ruta[5:].partition("#")
-        conf = cfg(bd(), "correo") or {}
         try:
+            conf = casilla_de(bd(), mid)
+            if not conf:
+                raise KeyError
             xls = {"xls": True, "omitir": excel.OMITIR.pattern} if conf.get("version", 1) >= 2 else {}
-            ms = casilla.pedir(conf["url"], secreto.descifrar(conf["clave"]), "bajar", ids=[mid], **xls)["mails"]
+            ms = casilla.hablar(conf, "bajar", ids=[mid], **xls)["mails"]
         except (KeyError, correo.ErrorCorreo, secreto.NoSePuede) as e:
             return falla(str(e) if not isinstance(e, KeyError) else "Primero hay que conectar la casilla.")
         l = [x for x in (ms[0]["adj"] if ms else []) if x.get("b64")]
@@ -1154,6 +1260,7 @@ def ver_config():
                            "desde": x.get("desde", f"{date.today().year}-01-01"), "activo": bool(x.get("activo")),
                            "tiene_clave": bool(x.get("clave")) and x.get("metodo") != "google", "metodo": x.get("metodo") or ("clave" if x.get("clave") else ""),
                            "url": x.get("url", ""), "casilla": x.get("casilla", ""), "meses": x.get("meses") or meses_hasta(x.get("desde")), "ultima": x.get("ultima")},
+                   casillas=[{k: y.get(k) for k in ("tag", "casilla", "oficina", "ultima")} for y in cfg(bd(), "casillas", [])],
                    remitentes=cfg(bd(), "remitentes", REMITENTES), cifrado=secreto.CIFRA, red=bool(cfg(bd(), "red")), direcciones=[f"http://{d}:{PUERTO}" for d in direcciones()],
                    auditoria=[dict(a) for a in bd().execute("SELECT * FROM auditoria ORDER BY id DESC LIMIT 100")],
                    usuarios=[dict(u) for u in bd().execute("SELECT id,usuario,nombre,rol,cpr,activo FROM usuarios ORDER BY nombre")])
@@ -1276,6 +1383,55 @@ def poner_lector():
     return jsonify(ok=True, casilla=n["casilla"])
 
 
+@app.post("/api/casillas")
+@requiere("coordinacion")
+def sumar_casilla():
+    """Otra oficina de la misma dependencia: el mismo código del lector, instalado en su cuenta."""
+    j, c = cuerpo(), bd()
+    p = cfg(c, "correo") or {}
+    if p.get("metodo") != "google":
+        return falla("Primero hay que conectar la casilla principal.")
+    try:
+        url = casilla.direccion(j.get("url"))
+        clave = secreto.descifrar(p["clave"])
+        q = casilla.pedir(url, clave, "quien")
+        casilla.pedir(url, clave, "listar", desde=int(datetime.now().timestamp()) - 86400)
+    except (correo.ErrorCorreo, secreto.NoSePuede) as e:
+        return falla(str(e))
+    if any(x["casilla"].lower() == q["casilla"].lower() for x in casillas(c)):
+        return falla(f"{q['casilla']} ya está conectada.")
+    if not j.get("confirmar"):
+        return jsonify(casilla=q["casilla"])
+    l = cfg(c, "casillas", [])
+    if len(l) >= 14:
+        return falla("Son demasiadas casillas para un solo equipo.")
+    l.append({"url": url, "casilla": q["casilla"], "oficina": str(j.get("oficina") or "").strip()[:40], "tag": casilla.marca(q["casilla"]), "version": q.get("version", 1)})
+    cfg_poner(c, "casillas", l)
+    auditar(c, g.u["usuario"], "Casilla agregada", q["casilla"])
+    c.commit()
+    threading.Thread(target=leer_correo, daemon=True).start()
+    return jsonify(ok=True, casilla=q["casilla"])
+
+
+@app.delete("/api/casillas/<tag>")
+@requiere("coordinacion")
+def quitar_casilla(tag):
+    c = bd()
+    PARAR.set()
+    try:
+        with LECTURA:
+            l = cfg(c, "casillas", [])
+            x = next((x for x in l if x["tag"] == tag), None)
+            if not x:
+                abort(404)
+            cfg_poner(c, "casillas", [y for y in l if y["tag"] != tag])
+            auditar(c, g.u["usuario"], "Casilla quitada", x["casilla"])
+            c.commit()
+    finally:
+        PARAR.clear()
+    return jsonify(ok=True)
+
+
 def hace_meses(n):
     if n not in (1, 3, 6, 12):
         raise ValueError
@@ -1309,6 +1465,7 @@ def poner_meses():
             if mas:
                 conf.pop("ultima", None)
                 conf.pop("ultimo_uid", None)
+                cfg_poner(c, "casillas", [{k: v for k, v in x.items() if k != "ultima"} for x in cfg(c, "casillas", [])])
             cfg_poner(c, "correo", conf)
             auditar(c, g.u["usuario"], "Configuración de mail", f"lee desde {desde}")
             c.commit()
@@ -1330,6 +1487,9 @@ def codigo_celular():
         return falla("Poner de quién es el celular.")
     try:
         d = {"u": x["url"], "k": secreto.descifrar(x["clave"]), "n": nombre, "c": x["casilla"]}
+        otras = cfg(bd(), "casillas", [])
+        if otras:
+            d["mas"] = [{"u": y["url"], "c": y["casilla"], "o": y.get("oficina", "")} for y in otras]
     except secreto.NoSePuede as e:
         return falla(str(e))
     auditar(bd(), g.u["usuario"], "Código para vincular un celular", nombre)
@@ -1490,5 +1650,5 @@ def servir():
 
 if __name__ == "__main__":
     preparar()
-    print(f"SIPRE Gestión en http://localhost:{PUERTO}" + ("  (DEMO: usuario demo, contraseña demo1234)" if DEMO else ""))
+    print(f"{PERFIL['app']} en http://localhost:{PUERTO}" + ("  (DEMO: usuario demo, contraseña demo1234)" if DEMO else ""))
     servir()

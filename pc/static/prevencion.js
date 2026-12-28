@@ -7,12 +7,12 @@ const GRUPOS = {
   todos: ['Todos los rurales', ['Abigeato', 'Hurto', 'Robo', 'Daño', 'Averiguación de ilícito', 'Usurpación', 'Incendio', 'Caza o pesca ilegal', 'Ingreso a campo sin permiso']],
   abigeato: ['Abigeato', ['Abigeato']], propiedad: ['Hurto y robo', ['Hurto', 'Robo', 'Averiguación de ilícito']], intrusos: ['Caza e ingreso a campos', ['Caza o pesca ilegal', 'Ingreso a campo sin permiso']]
 };
-const PARTIDOS = [['Azul', 'Azul'], ['Tandil', 'Tandil'], ['Juárez', 'Benito Juárez'], ['Rauch', 'Rauch'], ['Las Flores', 'Las Flores']];
-const BASES = { 'Azul': [-36.777, -59.8585], 'Tandil': [-37.3217, -59.1332], 'Juárez': [-37.6773, -59.8045], 'Rauch': [-36.7746, -59.0896], 'Las Flores': [-36.0143, -59.0989] };
+const PARTIDOS = CPRS_P.map(c => [c, CPR_T[c].g || c]);
+const BASES = Object.fromEntries(CPRS_P.map(c => [c, CPR_T[c].base]));
 const KY = 110.95, KX = 111.32 * Math.cos(37.1 * Math.PI / 180), km = (a, b) => Math.hypot((a[0] - b[0]) * KY, (a[1] - b[1]) * KX);
 const FR = ['0 a 3', '3 a 6', '6 a 9', '9 a 12', '12 a 15', '15 a 18', '18 a 21', '21 a 24'];
 const edadDias = (f, ref) => Math.round((ref - dia(f)) / 864e5);
-const POLI = Object.fromEntries(PARTIDOS.map(([c, n]) => [c, (CARTO.partidos.find(p => p[1] && p[0] === n) || [0, 0, []])[2]]));
+const POLI = Object.fromEntries(PARTIDOS.map(([c]) => [c, (CARTO.partidos.find(p => p[0] === CPR_T[c].carto) || [0, 0, []])[2]]));
 function adentro(c, a, b) { return POLI[c].some(r => { let s = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][0] > a) !== (r[j][0] > a) && b < (r[j][1] - r[i][1]) * (a - r[i][0]) / (r[j][0] - r[i][0]) + r[i][1]) s = !s; return s; }); }
 const GRILLA = {};
 const PASO = [2 / KY, 2 / KX]; // celdas de 2 km
@@ -127,7 +127,7 @@ function alertas(c, l, z) {
   campos(l).filter(x => x.l.length > 1 && edadDias(x.l[1].fecha, hoy) <= 90).slice(0, 3).forEach(x => r.push(`${x.l[0].lugar}: ${x.l.filter(h => edadDias(h.fecha, hoy) <= 90).length} hechos en 90 días.`)); return r.slice(0, 6);
 }
 function orden(nom, ru, t) { return [`Recorrido preventivo - ${nom} - ${fch(iso(new Date()))}${t ? ' - ' + TURNOS[t][0] : ''}`, `${ru.paradas.length} zonas, unos ${ru.km} km`, ...ru.paradas.map((x, i) => `${i + 1}. Zona ${x.letra} ${lugarDe(x)}\n   https://www.google.com/maps/search/?api=1&query=${pt(x.p)}`)].join('\n'); }
-function gpx(nom, ru) { const e = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), p = (t, q, n) => `<${t} lat="${q[0].toFixed(6)}" lon="${q[1].toFixed(6)}"><name>${e(n)}</name></${t}>`, l = [[ru.base, 'Salida'], ...ru.paradas.map(x => [x.p, 'Zona ' + x.letra]), [ru.base, 'Regreso']]; return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="SIPRE Gestión" xmlns="http://www.topografix.com/GPX/1/1">${l.slice(0, -1).map(x => p('wpt', ...x)).join('')}<rte><name>${e('Recorrido ' + nom)}</name>${l.map(x => p('rtept', ...x)).join('')}</rte></gpx>`; }
+function gpx(nom, ru) { const e = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), p = (t, q, n) => `<${t} lat="${q[0].toFixed(6)}" lon="${q[1].toFixed(6)}"><name>${e(n)}</name></${t}>`, l = [[ru.base, 'Salida'], ...ru.paradas.map(x => [x.p, 'Zona ' + x.letra]), [ru.base, 'Regreso']]; return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="${PERFIL.app}" xmlns="http://www.topografix.com/GPX/1/1">${l.slice(0, -1).map(x => p('wpt', ...x)).join('')}<rte><name>${e('Recorrido ' + nom)}</name>${l.map(x => p('rtept', ...x)).join('')}</rte></gpx>`; }
 function detalleZona(x, nom) { ventana(`Zona ${x.letra}, ${nom}`, x.nivel, [el('p', {}, `${hs(x.ev.length, 'hecho')} en un radio de ${RADIO} km. ${x.cuando ? `${x.cuando.n} de ${x.cuando.de} fueron de ${x.cuando.txt}.` : 'Sin un horario que se destaque.'}`), el('p', {}, contar(x.ev, h => h.tipo).map(([t, n]) => `${t} ${n}`).join(', ')), el('h3', {}, 'Hechos de la zona'), el('div.caja.lista', {}, x.ev.map(fila))], [el('a.btn.p', { target: '_blank', rel: 'noopener noreferrer', href: `https://www.google.com/maps/dir/?api=1&destination=${pt(x.p)}` }, 'Cómo llegar')]); }
 function meses(l) {
   const h = new Date(), m = Array.from({ length: 12 }, (_, i) => { const d = new Date(h.getFullYear(), h.getMonth() - 11 + i, 1), k = iso(d).slice(0, 7); return [MES[d.getMonth()], l.filter(x => x.fecha.startsWith(k)).length]; }), mx = Math.max(1, ...m.map(x => x[1]));

@@ -12,6 +12,7 @@ En [la última versión](https://github.com/victortandil/Partes-Urgentes/release
 
 - **PC (Windows 10 u 11 de 64 bits):** `Partes-Urgentes-instalador.exe`. Se instala en una sola PC, la que lee la casilla.
 - **Celular (Android 10 o posterior):** `Partes-Urgentes.apk`.
+- **SIPRE Coordinación** (Coordinación Zonal de Seguridad Rural Olavarría, once CPR y varias casillas): `SIPRE-Coordinacion-instalador.exe` y `SIPRE-Coordinacion.apk`. Es otra app: no toca los datos de SIPRE Gestión.
 
 Las dos apps avisan cuando hay una versión nueva y se actualizan desde ahí.
 

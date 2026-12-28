@@ -23,7 +23,7 @@ async function api(ruta, metodo = 'GET', datos) {
   else if (datos !== undefined) { o.body = JSON.stringify(datos); o.headers['Content-Type'] = 'application/json'; }
   let r;
   try { r = await fetch('/api/' + ruta, o); }
-  catch { throw new Error('No hay conexión con la PC de la sub coordinación.'); }
+  catch { throw new Error('No hay conexión con la PC de la ' + PROPIA_M + '.'); }
   if ((r.headers.get('Content-Type') || '').includes('csv')) return r.blob();
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && S.u) { S.u = null; arrancar(); }
@@ -44,7 +44,7 @@ const intentar = f => async ev => {
 const S = { u: null, est: {}, hechos: [], vista: 'inicio', capa: 'puntos', f: { per: '365', desde: '', hasta: '', cpr: '', clase: 'D', tipo: '', q: '' }, ubicar: null };
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const dia = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
+const DIAS_M = new Map(), dia = s => { let t = DIAS_M.get(s); if (t === undefined) { const [a, m, d] = s.split('-').map(Number); t = +new Date(a, m - 1, d); if (DIAS_M.size > 20000) DIAS_M.clear(); DIAS_M.set(s, t); } return new Date(t); };
 const mas = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const fch = s => s ? s.split('-').reverse().join('/') : 'Sin fecha';
 const pu = h => h.nro ? `PU ${h.nro}/${h.anio || ''}` : 'PU sin número';
@@ -106,7 +106,7 @@ function apariencia() {
 let abrirOriginal = null; // en el celular el original se baja de la casilla
 const MESES_L = [['1', 'Último mes'], ['3', 'Últimos 3 meses'], ['6', 'Últimos 6 meses'], ['12', 'Últimos 12 meses']];
 let salirApp = () => null; // cada equipo pone cómo se cierra del todo
-const AL_ARMAR = [], AL_AJUSTAR = [], EXTRA_MAS = [['Cargar un parte', 'Desde un archivo de este equipo', 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 16v4h14v-4', () => gestiona() ? cargar() : avisar('Disponible para la sub coordinación.')]];
+const AL_ARMAR = [], AL_AJUSTAR = [], EXTRA_MAS = [['Cargar un parte', 'Desde un archivo de este equipo', 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 16v4h14v-4', () => gestiona() ? cargar() : avisar('Disponible para la ' + PROPIA_M + '.')]];
 // lee la casilla y avisa qué llegó; el celular lo reemplaza por su propia lectura
 let actualizarPartes = async () => { const r = await api('correo/leer', 'POST', {}); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla || r.cumplimiento || r.radiograma ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.cumplimiento, 'cumplimientos'], [r.radiograma, 'radiogramas'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
 // aviso fijo arriba de la pantalla; sin texto, lo quita
@@ -139,20 +139,20 @@ function acceso(nuevo) {
     }
   }, el('h2', {}, nuevo ? 'Primer ingreso' : 'Ingresar'),
   nuevo && !S.est.local ? el('p', {}, 'Falta crear el primer usuario. Se hace desde la PC donde está instalada la app.') : [
-    nuevo ? el('p', { style: 'margin:0' }, 'Primer ingreso: crear el usuario de la sub coordinación.') : null,
+    nuevo ? el('p', { style: 'margin:0' }, 'Primer ingreso: crear el usuario de la ' + PROPIA_M + '.') : null,
     nuevo ? el('label.c', {}, 'Nombre', el('input', { name: 'nombre', required: true })) : null,
     el('label.c', {}, 'Usuario', el('input', { name: 'usuario', required: true, autocomplete: 'username', autocapitalize: 'none' })),
     el('label.c', {}, 'Contraseña', el('input', { name: 'clave', type: 'password', required: true, minlength: nuevo ? 8 : null, autocomplete: nuevo ? 'new-password' : 'current-password' })),
     nuevo ? el('label.c', {}, 'Repetir contraseña', el('input', { name: 'clave2', type: 'password', required: true, autocomplete: 'new-password' })) : null,
     err, el('button.btn.p', {}, nuevo ? 'Crear usuario' : 'Ingresar')]);
-  $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'SIPRE Gestión'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), f));
+  $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, PERFIL.app), el('div.sub', {}, PERFIL.titulo)), f));
 }
 function marco() {
   const v = [['inicio', 'Inicio'], ['mapa', 'Mapa'], ['prevencion', 'Prevención'], ['hechos', 'Hechos'], ['personas', 'Personas'], ['datos', 'Estadísticas'], ['moviles', 'Móviles'], ['recursos', 'Cumplimientos'], ['vencer', 'Vencimientos'], ['radios', 'Radiogramas']];
   if (gestiona()) v.push(['novedades', 'Novedades'], ['resumen', 'Resumen del día'], ['agenda', 'Agenda'], ['localidades', 'Localidades'], ['control', 'Control'], ['visita', 'Visita de control'], ['revisar', 'Revisar']); const SEC = ['buscar', 'novedades', 'resumen', 'agenda', 'localidades', 'control', 'visita', 'personas', 'datos', 'moviles', 'recursos', 'vencer', 'radios', 'revisar'];
   const masOpciones = () => ventana('Más', null, el('div.masop', {}, v.filter(x => SEC.includes(x[0])).concat([['ajustes', gestiona() ? 'Ajustes' : 'Mi cuenta']]).map(([k, t]) => el('button', { onclick: () => { $('dialog').close(); ir(k); } }, ico(k), t, k === 'novedades' && NOV && NOV.n.length ? el('span.num', {}, String(NOV.n.length)) : null, k === 'revisar' && porRevisar() ? el('span.num', {}, String(porRevisar())) : null)), EXTRA_MAS.map(([t, sub, d, f]) => el('button', { onclick: () => { $('dialog').close(); f(); } }, svg('svg', { viewBox: '0 0 24 24', class: 'ico', 'aria-hidden': 'true' }, svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' })), el('span', {}, t, el('span.sub', { style: 'display:block' }, sub))))));
   $('#app').replaceChildren(el('div', { id: 'marco' },
-    el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, 'SIPRE Gestión' + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : 'Seguridad Rural Tandil')),
+    el('header.cab', {}, escudo(), el('div.tit', {}, el('b', {}, PERFIL.app + (S.est.demo ? ' (demo)' : '')), el('div.sub', {}, S.u.rol === 'cpr' ? 'CPR ' + S.u.cpr : PERFIL.corto)),
       el('div.esp'), el('button.red.lupa', { 'aria-label': 'Buscar', 'aria-expanded': 'false', title: 'Buscar', onclick: () => $('#bbus') ? cerrarBusqueda(true) : abrirBusqueda() }, ico('buscar')), gestiona() && !S.est.demo ? el('button.red.act', { 'aria-label': 'Actualizar partes', title: 'Actualizar partes', onclick: async e => { const b = e.currentTarget; if (!S.est.correo_listo) { ir('ajustes'); return; } b.classList.add('gira'); leyendoAhora(true); await intentar(actualizarPartes)(e); b.classList.remove('gira'); leyendoAhora(false); } }, ico('lee')) : null, el('button.red.aj', { 'data-v': 'ajustes', 'aria-label': gestiona() ? 'Ajustes' : 'Mi cuenta', onclick: () => ir('ajustes') }, ico('ajustes'))),
     el('nav', { 'aria-label': 'Secciones' }, v.map(([k, t]) => el('button' + (SEC.includes(k) ? '.secun' : ''), { 'data-v': k, onclick: () => ir(k) }, ico(k), t, k === 'revisar' ? el('span.num.npend') : k === 'novedades' ? el('span.num.nnov', { hidden: true }) : null)), el('button.mas', { id: 'bmas', onclick: masOpciones }, ico('mas'), 'Más', el('span.num.npend'))),
     el('main', {}, el('div', { id: 'filtros' }), el('div', { id: 'vista' }))));
@@ -217,7 +217,7 @@ function verInicio() {
   const ult = S.hechos.filter(h => esDelito(h) && h.fecha && h.fecha <= iso(hoy)).slice(0, 5), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
   const kpi = (t, n, d, f) => el('button.caja.kpi', { style: 'text-align:left', onclick: f }, el('span.sub', {}, t), el('strong', {}, String(n)), el('span.sub', {}, d));
   $('#vista').replaceChildren(el('section.porta', {}, paisaje(),
-    el('div', {}, el('div.enc', {}, escudo(), el('div', {}, el('p.org', {}, 'Coordinación de Zona de Seguridad Rural Olavarría'), el('h1', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil'))),
+    el('div', {}, el('div.enc', {}, escudo(), el('div', {}, el('p.org', {}, PERFIL.org), el('h1', {}, PERFIL.titulo))),
       el('p.dia', {}, hoy.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())),
       el('p.res', {}, !S.hechos.length ? 'Todavía no hay partes cargados' : `${d24.length ? nombrar(d24.length, 'D') : 'Sin hechos'} en las últimas 24 horas`),
       d24.length ? el('p.det', {}, frase(d24) + '.') : s7.length ? el('p.det', {}, `En los últimos 7 días: ${frase(s7)}.`) : null,
@@ -239,15 +239,15 @@ function botonSalir() {
 }
 // los partidos de la jurisdicción, más claros cuantos más hechos
 // y, más oscuros y sin número, los de la Sub Coordinación Olavarría: de esos no llegan partes a esta casilla
-const OLAVARRIA = { 'General Alvear': 'Alvear', Tapalque: 'Tapalqué', Laprida: 'Laprida', Bolivar: 'Bolívar', Olavarria: 'Olavarría', 'General La Madrid': 'Lamadrid' };
+const OLAVARRIA = Object.fromEntries(Object.entries(CARTO_CPR).filter(([, c]) => !CPRS_P.includes(c)));
 function jurisdiccion(por, mx, alTocar) {
   const P = CARTO.partidos.filter(p => p[1]), V = CARTO.partidos.filter(p => OLAVARRIA[p[0]]), k = Math.cos(37 * Math.PI / 180), pts = [...P, ...V].flatMap(p => p[2].flat()), x0 = Math.min(...pts.map(p => p[1])), x1 = Math.max(...pts.map(p => p[1])), y0 = Math.min(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[0]));
   const H = 460, e = H / (y1 - y0), W = (x1 - x0) * k * e, X = b => ((b - x0) * k * e).toFixed(1), Y = a => ((y1 - a) * e).toFixed(1);
-  return el('figure', {}, svg('svg', { class: 'juris', viewBox: `-6 -4 ${(W + 12).toFixed(0)} ${H + 8}`, role: 'group', 'aria-label': 'Coordinación Zonal Olavarría: hechos por partido de la Sub Coordinación Tandil en los últimos 30 días' }, ...V.map(([n, , pol, c]) => svg('g', { class: 'vec' }, svg('title', {}, `${OLAVARRIA[n]}, Sub Coordinación Zonal Olavarría`), svg('path', { d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 6 }, OLAVARRIA[n]))), ...P.map(([n, , pol, c]) => {
-    const cpr = n === 'Benito Juárez' ? 'Juárez' : n, v = por[cpr], r = v / mx, t = v === undefined ? .06 : r < .5 ? .1 + .44 * r : .62 + .6 * (r - .5), f = () => { if (v !== undefined) alTocar(cpr); };
+  return el('figure', {}, svg('svg', { class: 'juris' + (ES_COORD ? ' once' : ''), viewBox: `-6 -4 ${(W + 12).toFixed(0)} ${H + 8}`, role: 'group', 'aria-label': PERFIL.titulo + ': hechos por partido en los últimos 30 días' }, ...V.map(([n, , pol, c]) => svg('g', { class: 'vec' }, svg('title', {}, `${OLAVARRIA[n]}, ${PERFIL.vecinos}`), svg('path', { d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 6 }, OLAVARRIA[n]))), ...P.map(([n, , pol, c]) => {
+    const cpr = CARTO_CPR[n] || n, v = por[cpr], r = v / mx, t = v === undefined ? .06 : r < .5 ? .1 + .44 * r : .62 + .6 * (r - .5), f = () => { if (v !== undefined) alTocar(cpr); };
     return svg('g', { class: t > .55 ? 'osc' : '', tabindex: 0, role: 'button', 'aria-label': `${n}: ${v || 0} hechos`, onclick: f, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } } },
-      svg('path', { style: `fill:color-mix(in srgb,var(--jur) ${Math.round(t * 100)}%,var(--marca))`, d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'n', x: X(c[1]), y: +Y(c[0]) + 4 }, v === undefined ? '' : String(v)), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 25 }, n));
-  })), el('figcaption', {}, 'Hechos (delitos) por CPR en los últimos 30 días', el('span', {}, el('i'), 'Sub Coordinación Zonal Olavarría')));
+      svg('path', { style: `fill:color-mix(in srgb,var(--jur) ${Math.round(t * 100)}%,var(--marca))`, d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'n', x: X(c[1]), y: +Y(c[0]) + 4 }, v === undefined ? '' : String(v)), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 25 }, ES_COORD ? cpr : n));
+  })), el('figcaption', {}, 'Hechos (delitos) por CPR en los últimos 30 días', V.length ? el('span', {}, el('i'), PERFIL.vecinos) : null));
 }
 
 // ---------------------------------------------------------------- filtros

@@ -5,7 +5,12 @@ const N = window.Nativo || null, NP = window.NativoPantalla || null, EN_PRUEBA =
 const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 5, VERSION_LECTOR = 4; // VERSION: del lector de partes
 const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), poner: (k, v) => N ? N.guardar(k, v) : v === null ? localStorage.removeItem('s-' + k) : localStorage.setItem('s-' + k, v) };
 const esperar = ms => new Promise(r => setTimeout(r, ms));
-let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla
+let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla. mas: las otras casillas de la dependencia
+// ---- varias casillas: la primera guarda sus cosas como siempre; las demás llevan adelante una marca propia
+let LEE = null; const casillas = () => VIN ? [{ u: VIN.u, c: VIN.c || '', t: '', o: VIN.o || '' }, ...(VIN.mas || [])] : [];
+const marcaCas = c => { let h = 2166136261; for (const x of String(c).toLowerCase()) h = Math.imul(h ^ x.charCodeAt(0), 16777619) >>> 0; return 'k' + h.toString(16).padStart(8, '0'); };
+const MT = k => LEE && LEE.t ? LEE.t + '~' + k : k, mtDe = (b, k) => b.t ? b.t + '~' + k : k, esPropia = de => casillas().some(b => b.c && b.c.toLowerCase() === de), nomC = b => b.o ? `${b.o} (${b.c})` : b.c;
+const faltaMes = d => casillas().some(b => !BD.mem.meta.has(mtDe(b, claveMes(d))));
 const CAMPOS = ['cpr', 'nro', 'anio', 'extracto', 'tipo', 'fecha', 'hora', 'fecha_conocimiento', 'lugar', 'localidad', 'partido', 'cuartel', 'lat', 'lon', 'jurisdiccion', 'juzgado', 'fiscalia', 'calificacion', 'ipp', 'modalidad', 'zona', 'periodo', 'esclarecido', 'sustraidos', 'secuestrados', 'sintesis', 'personal', 'confeccion', 'firma'];
 
 // ---------------------------------------------------------------- guardado en el teléfono, siempre cifrado
@@ -49,7 +54,7 @@ function armar() {
   const l = [], por = new Map(); PENDIENTES = []; PLANILLAS = []; RECURSOS = { libros: [], radios: [] }; const viejo = Date.now() - 130 * 864e5;
   for (const [k, x] of [...BD.mem.docs].sort((a, b) => a[1].recibido - b[1].recibido || (a[0] < b[0] ? -1 : 1))) {
     const res = BD.mem.edits.has('R|' + k); if (x.error) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: x.error }); continue; }
-    if (x.libro || x.radio) { const b = { cpr: x.cprMail || x.cprDoc || null, recibido: x.hora || x.fecha, nombre: x.archivo, asunto: x.asunto || '', de: x.cprMail && x.de || '' }; if (x.recibido > (x.radio && (conPersonal() || VELOC.test(Lector.norm((x.asunto || '') + ' ' + x.archivo + ' ' + x.radio.slice(0, 1500)))) ? viejo - 270 * 864e5 : viejo)) x.libro ? RECURSOS.libros.push({ ...b, hojas: x.libro }) : RECURSOS.radios.push({ ...b, texto: x.radio }); continue; }
+    if (x.libro || x.radio) { const b = { cpr: ES_COORD && x.libro && x.cprDoc || x.cprMail || x.cprDoc || null, recibido: x.hora || x.fecha, nombre: x.archivo, asunto: x.asunto || '', de: x.cprMail && x.de || '' }; if (x.recibido > (x.radio && (conPersonal() || VELOC.test(Lector.norm((x.asunto || '') + ' ' + x.archivo + ' ' + x.radio.slice(0, 1500)))) ? viejo - 270 * 864e5 : viejo)) x.libro ? RECURSOS.libros.push({ ...b, hojas: x.libro }) : RECURSOS.radios.push({ ...b, texto: x.radio }); continue; }
     if (x.plan) { PLANILLAS.push({ ...x.plan, recibido: x.hora || x.fecha, nombre: x.archivo }); continue; }
     if (!x.r.es_parte) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: 'El documento no parece un parte urgente' }); continue; }
     const d = x.r.datos, ps = x.r.personas, av = [...x.r.avisos], a = { hash: k, nombre: x.archivo, recibido: x.fecha, bajar: !(BD.mem.mails.get(x.mid) || {}).manual };
@@ -79,27 +84,32 @@ const SIN = { estado: 'inicio', error: '', sinred: false };
 let corriendo = null;
 class Corte extends Error { constructor(t, tipo) { super(t); this.tipo = tipo; } }
 // Gmail permite 6000 unidades por minuto: listar gasta 5, los datos de un mail 20 y bajarlo con adjuntos unas 100. Se usa algo menos.
-const RITMO = { tope: 4800, ventana: EN_PRUEBA ? 1200 : 62000, usos: [], turno: Promise.resolve() };
+const RITMOS = new Map(), VENTANA = EN_PRUEBA ? 1200 : 62000, ritmoDe = t => { if (!RITMOS.has(t)) RITMOS.set(t, { tope: 4800, ventana: VENTANA, usos: [], turno: Promise.resolve() }); return RITMOS.get(t); }; // el límite es por cuenta
 const gasto = (t, d) => t === 'datos' || t === 'textos' ? 20 * d.ids.length : t === 'hilos' ? 40 * d.ids.length : t === 'buscar' ? 405 : t === 'adjunto' ? 45 : t === 'bajar' ? 100 * d.ids.length : 5;
-function cupo(n) { // en fila, para que las descargas simultáneas no se pasen juntas
+function cupo(n, RITMO) { // en fila, para que las descargas simultáneas no se pasen juntas
   return RITMO.turno = RITMO.turno.then(async () => {
     for (;;) { const h = Date.now(); RITMO.usos = RITMO.usos.filter(x => h - x[0] < RITMO.ventana); if (!RITMO.usos.length || RITMO.usos.reduce((a, x) => a + x[1], 0) + n <= RITMO.tope) break; await esperar(RITMO.usos[0][0] + RITMO.ventana - h + 50); }
     RITMO.usos.push([Date.now(), n]);
   });
 }
-async function pedir(t, d) {
+async function pedir(t, d, b) { // con varias casillas, el identificador dice de cuál es
+  const uno = d.id || d.ids && d.ids[0] || '', k = /^(k[0-9a-f]{8}):/.exec(uno); b = b || (k ? casillas().find(x => x.t === k[1]) : uno ? casillas()[0] : LEE || casillas()[0]); if (VIN && !b) throw new Corte('Esa casilla ya no está conectada en este equipo.');
+  if (!b || !b.t) return pedirA(t, d, b); const sin = i => i.slice(b.t.length + 1), con = i => b.t + ':' + i, e = { ...d }; if (d.id) e.id = sin(d.id); if (d.ids) e.ids = d.ids.map(sin); const r = await pedirA(t, e, b);
+  if (r.ids) r.ids = r.ids.map(con); if (r.mails) r.mails.forEach(m => { m.id = con(m.id); }); if (r.hilos) r.hilos.forEach(o => { o.id = con(o.id); o.hilo = con(o.hilo); }); return r;
+}
+async function pedirA(t, d, b) {
   let frenos = 0;
   let ult = new Corte('Google no responde en este momento. La lectura sigue desde donde quedó.');
   for (let i = 0; i < 3; i++) {
-    if (i) await esperar(EN_PRUEBA ? 400 : 2500 * i); if (!VIN) throw new Corte('Lectura detenida.'); await cupo(gasto(t, d));
+    if (i) await esperar(EN_PRUEBA ? 400 : 2500 * i); if (!VIN) throw new Corte('Lectura detenida.'); await cupo(gasto(t, d), ritmoDe(b.t));
     const c = new AbortController(), r = setTimeout(() => c.abort(), 330000); let j;
-    try { const x = await fetch(VIN.u, { method: 'POST', body: JSON.stringify({ k: VIN.k, t, ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: c.signal, cache: 'no-store', credentials: 'omit' }); j = await x.json(); }
+    try { const x = await fetch(b.u, { method: 'POST', body: JSON.stringify({ k: VIN.k, t, ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: c.signal, cache: 'no-store', credentials: 'omit' }); j = await x.json(); }
     catch (e) { ult = navigator.onLine === false || e instanceof TypeError ? new Corte('Sin conexión con Google.', 'red') : new Corte('El lector de la casilla respondió algo inesperado. Revisarlo desde la PC, Ajustes, Casilla de Gmail.'); continue; } finally { clearTimeout(r); }
     if (j.error === 'clave') throw new Corte('clave', 'clave');
     if (j.error) { const m = String(j.detalle || ''); if (/one day|per day|daily/i.test(m)) throw new Corte('Se llegó al máximo de lecturas que Google permite en 24 horas. Lo cargado queda guardado y sigue sola desde ahí.');
       if (/too many|quota|limit|simultaneous/i.test(m)) { // límite por minuto: se espera y se sigue
         console.warn('lector, pausa: ' + m); if (++frenos > 6) throw new Corte('Google pide ir más despacio. La lectura sigue sola en la próxima.');
-        SIN.pausa = true; barra(); await esperar(RITMO.ventana); SIN.pausa = false; barra(); i = -1; continue;
+        SIN.pausa = true; barra(); await esperar(VENTANA); SIN.pausa = false; barra(); i = -1; continue;
       }
       console.warn('lector: ' + m); ult = new Corte('Gmail respondió con un error. Se vuelve a intentar en la próxima lectura.'); continue; }
     return j;
@@ -112,39 +122,46 @@ const VELOC = /EXCES\w*.{0,20}VELOC/;
 const LIC = /SANCION|APERCIB|J\.?P\.?K|LICENCIA|ASIST|\bR\.?A\.?T\b|\bR\.?M\.?H\b|CASAM|MATRIM|DONACI/;
 function interesa(m) {
   const x = /^\s*"?([^"<]*)"?\s*<([^>]+)>/.exec(m.de) || [0, '', m.de], de = x[2].trim().toLowerCase(), q = Lector.norm(x[1] + ' ' + de).replaceAll('.', ''), a = Lector.norm(m.asunto);
-  if (de === (VIN.c || '').toLowerCase()) return null; const cpr = !/CPR|PREVENCION RURAL/.test(q) ? null : /AZUL/.test(q) ? 'Azul' : /JUAREZ/.test(q) ? 'Juárez' : /RAUCH/.test(q) ? 'Rauch' : /FLORES/.test(q) ? 'Las Flores' : /TANDIL/.test(q) ? 'Tandil' : null;
+  if (esPropia(de)) return null; const cpr = !/CPR|PREVENCION RURAL/.test(q) || /CZSR|COORDINACION/.test(q) ? null : cprHalla(q); if (!cpr && ES_COORD && RX_PROPIA.test(q) && (SENAL.test(a) || m.fecha > Date.now() - 100 * 864e5)) return { de, cpr: null, sup: true };
   return SENAL.test(a) || cpr && (!RUIDO.test(a) || m.fecha > Date.now() - (VELOC.test(a) || conPersonal() && LIC.test(a) && !/PLANIL/.test(a) ? 400 : 100) * 864e5) ? { de, cpr } : null;
 }
 const seg = d => Math.floor(+d / 1000);
 // repaso: mails ya vistos que la versión anterior salteaba y ahora se leen: planillas, radiogramas y cumplimientos
 const saltado = m => m.nada || m.listo && m.cpr && !SENAL.test(Lector.norm(m.asunto || ''));
-const xls = () => (BD.mem.meta.get('version') || 1) >= 2 ? { xls: true, omitir: omitirX().source } : {};
+const xls = () => (BD.mem.meta.get(MT('version')) || 1) >= 2 ? { xls: true, omitir: omitirX().source } : {};
+// el mismo mail que llegó a dos oficinas se lee una sola vez
+let MIDS = null; const varias = () => casillas().length > 1, yaVisto = (q, id) => { if (!MIDS) MIDS = new Map([...BD.mem.mails].filter(([, m]) => m.q && !m.rep).map(([k, m]) => [m.q, k])); return MIDS.has(q) && MIDS.get(q) !== id; };
+let HUE = null; async function repetido(b, m, id) { // el mismo archivo reenviado entre oficinas
+  if (!HUE) HUE = new Map([...BD.mem.docs].filter(([, x]) => x.h).map(([k, x]) => [x.h, k])); const h = hex(await crypto.subtle.digest('SHA-256', b)).slice(0, 24), k = HUE.get(h), x = k && BD.mem.docs.get(k); return { h, rep: !!x && k !== id && Math.abs(x.recibido - new Date(m.fecha)) < 20 * 864e5 && !!(x.cprMail || !m.cpr) };
+}
 async function listar(desde, hasta, repaso) {
   let pag; do {
     const p = await pedir('listar', { ...xls(), desde: seg(desde), hasta: hasta ? seg(hasta) : null, pag }), nuevos = p.ids.filter(i => !BD.mem.mails.has(i) || repaso && (repaso === 'nada' ? BD.mem.mails.get(i).nada : saltado(BD.mem.mails.get(i)))), g = []; for (let i = 0; i < nuevos.length; i += 50) g.push(nuevos.slice(i, i + 50));
-    for (const ids of g) for (const m of (await pedir('datos', { ids })).mails) { const x = interesa(m); BD.poner('mails', m.id, x ? { listo: false, cpr: x.cpr, asunto: m.asunto, de: x.de, fecha: new Date(m.fecha).toISOString() } : { listo: true, nada: true }); }
+    for (const ids of g) for (const m of (await pedir('datos', { ids })).mails) { const x = interesa(m), q = varias() && m.mid || undefined; if (x && q && yaVisto(q, m.id)) { BD.poner('mails', m.id, { listo: true, nada: true, rep: true }); continue; } if (x && q) MIDS.set(q, m.id); BD.poner('mails', m.id, x ? { listo: false, cpr: x.cpr, sup: x.sup, q, asunto: m.asunto, de: x.de, fecha: new Date(m.fecha).toISOString() } : { listo: true, nada: true }); }
     pag = p.pag; barra();
   } while (pag);
 }
 const conPersonal = () => !!BD.mem.meta.get('personal'), omitirX = () => conPersonal() ? Excel.OMITIR_P : Excel.OMITIR;
 const NADA = { es_parte: false, datos: {}, personas: [], avisos: [] }, horaMail = f => { const d = new Date(f); return `${iso(d)} ${d.toTimeString().slice(0, 5)}`; };
+// listados de la Coordinación: si nombra a un solo CPR es de ese; si reúne a varios, cada fila dice de cuál es
+function variosCpr(h) { const v = new Set(); for (const y of h) for (const f of y.f) { const q = Lector.norm(f.join(' ')).replace(/\./g, ' '); if (/\b(?:C ?P ?R|CDO|CMDO|COMANDO|PREV\w*|RURAL)\b/.test(q)) for (const [c, , rx] of ORDEN_CPR) if (rx.test(q)) v.add(c); } return v.size > 1 ? PROPIA : [...v][0] || null; }
 // cumplimientos en Excel y radiogramas: devuelve verdadero si era uno de esos
 async function interpretarRecurso(x, b) {
-  if (await Excel.es(b)) { x.r = NADA; x.v = VERSION; const PX = conPersonal() && /VEHICULAR|COMPENDI|CARPETA/.test(Lector.norm(x.archivo)); if (omitirX().test(Lector.norm(x.archivo))) { x.omitida = true; return true; } const h = PX ? await Excel.leerCompleta(b) : await Excel.leer(b); x.personal = PX; x.cprDoc = x.cprMail || Lector.detectarCpr(...h.flatMap(y => y.f.slice(0, 40).map(f => f.join(' ')))); if (h.length && x.cprDoc) x.libro = h; return true; }
-  let t; try { [t] = await Lector.texto(b); } catch { return false; } const r = Excel.radiograma(t, conPersonal()); if (!r) return false; x.r = NADA; x.v = VERSION; x.radio = r; x.cprDoc = x.cprMail || Lector.detectarCpr(...[...r.slice(0, 400).matchAll(/proce\w*\.? ?:([^\n]*)/gi)].map(m => m[1])); return true;
+  if (await Excel.es(b)) { x.r = NADA; x.v = VERSION; const PX = conPersonal() && /VEHICULAR|COMPENDI|CARPETA/.test(Lector.norm(x.archivo)); if (omitirX().test(Lector.norm(x.archivo))) { x.omitida = true; return true; } const h = PX ? await Excel.leerCompleta(b) : await Excel.leer(b); x.personal = PX; x.cprDoc = ES_COORD && (!x.cprMail || x.cprMail === PROPIA) && variosCpr(h) || x.cprMail || Lector.detectarCpr(...h.flatMap(y => y.f.slice(0, 40).map(f => f.join(' ')))); if (h.length && x.cprDoc) x.libro = h; return true; }
+  let t; try { [t] = await Lector.texto(b); } catch { return false; } const r = Excel.radiograma(t, conPersonal()); if (!r) return false; x.r = NADA; x.v = VERSION; x.radio = r; x.cprDoc = x.cprMail || Lector.detectarCpr(...[...r.slice(0, 400).matchAll(/proce\w*\.? ?:([^\n]*)/gi)].map(m => m[1])) || (ES_COORD ? PROPIA : null); return true;
 }
 async function anotar(mid, m, adj) {
   const pdf = adj.filter(a => a.pdf), word = adj.filter(a => !a.pdf); let i = 0;
   for (const a of word.length ? word : m.env ? [] : pdf) {
     const nom = a.nombre, rot = Lector.norm(m.asunto + ' ' + nom), x = { mid, i: Math.min(i, 7), archivo: nom, asunto: m.asunto, de: m.de, cprMail: m.cpr, url: '', recibido: +new Date(m.fecha) || 0, fecha: iso(new Date(m.fecha)), importa: /\bP\.?\s?U\b|PARTE\s+URG/.test(rot) && !RUIDO.test(rot) };
     if (a.pdf) x.error = 'Llegó en PDF: hay que cargarlo a mano'; else if (a.error) x.error = a.error;
-    else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } if (m.env) { i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
+    else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (varias()) { const z = await repetido(b, m, `${mid}#${i}`); if (z.rep) { i++; continue; } x.h = z.h; HUE.set(z.h, `${mid}#${i}`); } if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } if (m.env) { i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
     if (m.env) { i++; continue; }
     if (!x.error || x.importa) BD.poner('docs', `${mid}#${i}`, x); i++;
   }
   BD.poner('mails', mid, { ...m, listo: true });
 }
-const faltan = () => [...BD.mem.mails].filter(([, m]) => !m.listo).sort((a, b) => a[1].fecha < b[1].fecha ? 1 : -1);
+const deLEE = k => !LEE || (LEE.t ? k.startsWith(LEE.t + ':') : !/^k[0-9a-f]{8}:/.test(k)), faltan = todas => [...BD.mem.mails].filter(([k, m]) => !m.listo && (todas || deLEE(k))).sort((a, b) => a[1].fecha < b[1].fecha ? 1 : -1);
 async function vaciarCola() {
   const cola = faltan(), libre = new Map(cola); let t = Date.now(), n = 0;
   const obrero = async () => {
@@ -159,32 +176,32 @@ async function vaciarCola() {
 }
 // cumplimientos y radiogramas que mandó la propia sub coordinación
 async function leerEnviados() {
-  const u = BD.mem.meta.get('envUlt'), h = Date.now(), faltan = []; let pag; do { const p = await pedir('listar', { ...xls(), enviados: true, desde: seg(Math.max(h - 100 * 864e5, u ? u - 3 * 864e5 : 0)), pag }); faltan.push(...p.ids.filter(i => !BD.mem.mails.has(i))); pag = p.pag; } while (pag);
+  const u = BD.mem.meta.get(MT('envUlt')), h = Date.now(), faltan = []; let pag; do { const p = await pedir('listar', { ...xls(), enviados: true, desde: seg(Math.max(h - 100 * 864e5, u ? u - 3 * 864e5 : 0)), pag }); faltan.push(...p.ids.filter(i => !BD.mem.mails.has(i))); pag = p.pag; } while (pag);
   for (let i = 0; i < faltan.length; i += 50) for (const m of (await pedir('datos', { ids: faltan.slice(i, i + 50) })).mails) BD.poner('mails', m.id, { listo: false, env: true, cpr: PROPIA, asunto: m.asunto, de: '', fecha: new Date(m.fecha).toISOString() });
-  await vaciarCola(); BD.poner('meta', 'envUlt', h);
+  await vaciarCola(); BD.poner('meta', MT('envUlt'), h);
 }
 // órdenes y radiogramas de los últimos 90 días y quién los contestó
 async function leerOrdenes() {
-  const M = BD.mem.meta, g = new Map((M.get('ordenes') || []).map(o => [o.hilo, o])), h = Date.now(), u = M.get('ordUlt'), vistos = new Set([...g.values()].map(o => o.id)), ids = new Set();
+  const M = BD.mem.meta, g = new Map((M.get('ordenes') || []).map(o => [o.hilo, o])), h = Date.now(), u = M.get(MT('ordUlt')), vistos = new Set([...g.values()].map(o => o.id)), ids = new Set();
   for (const cual of ['env', 'rec']) { let pag; do { const p = await pedir('listar', { ordenes: cual, desde: seg(Math.max(h - 90 * 864e5, u ? u - 3 * 864e5 : 0)), pag }); p.ids.forEach(i => vistos.has(i) || ids.add(i)); pag = p.pag; } while (pag); }
-  if (h - (M.get('ordRep') || 0) > (EN_PRUEBA ? 0 : 3e6)) { for (const o of g.values()) if (h - o.fecha < 21 * 864e5) ids.add(o.id); BD.poner('meta', 'ordRep', h); } // las recientes se vuelven a mirar: pueden haber contestado
+  if (h - (M.get(MT('ordRep')) || 0) > (EN_PRUEBA ? 0 : 3e6)) { for (const o of g.values()) if (h - o.fecha < 21 * 864e5 && deLEE(o.id)) ids.add(o.id); BD.poner('meta', MT('ordRep'), h); } // las recientes se vuelven a mirar: pueden haber contestado
   const l = [...ids]; for (let i = 0; i < l.length; i += 20) for (const o of (await pedir('hilos', { ids: l.slice(i, i + 20) })).hilos) { const a = g.get(o.hilo); if (!a || o.fecha <= a.fecha) g.set(o.hilo, o); }
-  if (l.length) BD.poner('meta', 'ordenes', [...g.values()].filter(o => h - o.fecha < 200 * 864e5)); BD.poner('meta', 'ordUlt', h);
+  if (l.length) BD.poner('meta', 'ordenes', [...g.values()].filter(o => h - o.fecha < 200 * 864e5)); BD.poner('meta', MT('ordUlt'), h);
 }
 // aviso en el teléfono cuando aparece una alerta grave. La primera vez solo anota las que ya estaban
 async function avisarResumen() { // una vez por día, en la primera lectura después de la hora elegida
-  const h = BD.mem.meta.get('resumenHora'); if (h === undefined || h === null || !NC || !NC.resumen || !VIN || !S.u) return; const d = new Date(), k = iso(d); if (d.getHours() < h || d.getHours() > h + 6 || BD.mem.meta.get('resumen') === k || mesesLeer().some(x => !BD.mem.meta.has(claveMes(x)))) return;
+  const h = BD.mem.meta.get('resumenHora'); if (h === undefined || h === null || !NC || !NC.resumen || !VIN || !S.u) return; const d = new Date(), k = iso(d); if (d.getHours() < h || d.getHours() > h + 6 || BD.mem.meta.get('resumen') === k || mesesLeer().some(faltaMes)) return;
   if (S.marca !== String(marca) && !$('dialog') && !S.ubicar) await refrescar(true); const t = textoResumen(await resumenDia()); BD.poner('meta', 'resumen', k); NC.resumen('Resumen del ' + fch(k), t);
 }
 async function avisarGraves() {
-  if (!VIN || !S.u || BD.mem.meta.get('sinAvisos') || mesesLeer().some(d => !BD.mem.meta.has(claveMes(d)))) return; if (S.marca !== String(marca) && !$('dialog') && !S.ubicar) await refrescar(true);
+  if (!VIN || !S.u || BD.mem.meta.get('sinAvisos') || mesesLeer().some(faltaMes)) return; if (S.marca !== String(marca) && !$('dialog') && !S.ubicar) await refrescar(true);
   const g = (await traerControl()).l.filter(a => a.peso === 1 && !(a.f_ && a.f_.campo)), ya = BD.mem.meta.get('avisadas'), v = new Set(ya || []), lim = iso(mas(new Date(), -30)), nv = ya ? g.filter(a => !v.has(a.id) && a.f >= lim) : []; g.forEach(a => v.add(a.id)); if (!ya || g.some(a => !ya.includes(a.id))) BD.poner('meta', 'avisadas', [...v].slice(-3000));
   if (!nv.length) return; const tit = nv.length === 1 ? 'Alerta de control' : `${nv.length} alertas de control`, tx = nv.slice(0, 4).map(a => `CPR ${a.cpr}: ${a.tit}`).join('\n'); if (N && N.alerta && (document.hidden || !NP)) N.alerta(tit, tx); else avisar(`${tit}. ${tx.split('\n')[0]}`, 9000);
 }
 // invitaciones, reuniones y actos del último año
 async function leerAgenda() {
-  const l = BD.mem.meta.get('agenda') || [], ya = new Set(BD.mem.meta.get('agendaIds') || []), u = BD.mem.meta.get('agendaUlt'), h = Date.now(), faltan = []; let pag; do { const p = await pedir('listar', { agenda: true, desde: seg(u ? u - 5 * 864e5 : h - 365 * 864e5), pag }); faltan.push(...p.ids.filter(i => !ya.has(i))); pag = p.pag; } while (pag);
-  for (let i = 0; i < faltan.length; i += 20) { const g = faltan.slice(i, i + 20); l.push(...(await pedir('textos', { ids: g })).mails.filter(m => !VIN.c || !m.de.toLowerCase().includes(VIN.c.toLowerCase()))); g.forEach(x => ya.add(x)); BD.poner('meta', 'agenda', l); BD.poner('meta', 'agendaIds', [...ya]); } BD.poner('meta', 'agendaUlt', h);
+  const l = BD.mem.meta.get('agenda') || [], ya = new Set(BD.mem.meta.get('agendaIds') || []), u = BD.mem.meta.get(MT('agendaUlt')), h = Date.now(), faltan = []; let pag; do { const p = await pedir('listar', { agenda: true, desde: seg(u ? u - 5 * 864e5 : h - 365 * 864e5), pag }); faltan.push(...p.ids.filter(i => !ya.has(i))); pag = p.pag; } while (pag);
+  for (let i = 0; i < faltan.length; i += 20) { const g = faltan.slice(i, i + 20); l.push(...(await pedir('textos', { ids: g })).mails.filter(m => !casillas().some(b => b.c && m.de.toLowerCase().includes(b.c.toLowerCase())) && !l.some(x => x.asunto === m.asunto && x.de === m.de && Math.abs(x.fecha - m.fecha) < 6e4))); g.forEach(x => ya.add(x)); BD.poner('meta', 'agenda', l); BD.poner('meta', 'agendaIds', [...ya]); } BD.poner('meta', MT('agendaUlt'), h);
 }
 function mostrar() { armar(); marca++; if (!$('#marco')) return; if (S.ubicar || $('dialog') || (document.activeElement && document.activeElement.closest('#filtros'))) return; S.marca = String(marca); refrescar(true).then(() => { if ($('#filtros')) filtros(); }); }
 const MESN = 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');
@@ -194,23 +211,24 @@ function sincronizar() {
   if (corriendo) return corriendo; if (!VIN) return Promise.resolve(0);
   return corriendo = (async () => {
     SIN.error = ''; SIN.pausa = false; SIN.mes = null; SIN.estado = 'leyendo'; barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
-    try {
-      if ((BD.mem.meta.get('version') || 1) < VERSION_LECTOR) BD.poner('meta', 'version', (await pedir('quien', {})).version || 1);
-      const ver = BD.mem.meta.get('version'); if (!ult) BD.poner('meta', 'repaso', ver);
+    for (const caja of casillas()) { LEE = caja; const ult = BD.mem.meta.get(MT('ultima')); try {
+      if ((BD.mem.meta.get(MT('version')) || 1) < VERSION_LECTOR) BD.poner('meta', MT('version'), (await pedir('quien', {})).version || 1);
+      const ver = BD.mem.meta.get(MT('version')); if (!ult) BD.poner('meta', MT('repaso'), ver);
       await listar(ult ? ult - 3 * 864e5 : mesesLeer()[0]); await vaciarCola();
-      if ((BD.mem.meta.get('repaso') || 0) < Math.min(ver, 2)) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', 'repaso', ver); }
-      if (conPersonal() && !BD.mem.meta.get('repPers')) { await listar(Date.now() - 400 * 864e5, null, 'nada'); await vaciarCola(); BD.poner('meta', 'repPers', 1); }
-      if (ult && ver >= 2 && !BD.mem.meta.get('omit2')) { for (const [k, m] of [...BD.mem.mails]) if (m.listo && m.cpr && m.fecha > new Date(Date.now() - 100 * 864e5).toISOString() && /PERSONAL|MENSUAL|QUINCENAL|CUMPL|SERVICE/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); await vaciarCola(); } BD.poner('meta', 'omit2', 1); if (conPersonal() && !BD.mem.meta.get('omit3')) { for (const [k, m] of [...BD.mem.mails]) if (m.listo && m.cpr && m.fecha > new Date(Date.now() - 45 * 864e5).toISOString() && /CARPETA|PERSONAL/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); BD.poner('meta', 'omit3', 1); await vaciarCola(); } // planillas de traslados y carrera, que antes se descartaban
+      if ((BD.mem.meta.get(MT('repaso')) || 0) < Math.min(ver, 2)) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', MT('repaso'), ver); }
+      if (conPersonal() && !BD.mem.meta.get(MT('repPers'))) { await listar(Date.now() - 400 * 864e5, null, 'nada'); await vaciarCola(); BD.poner('meta', MT('repPers'), 1); }
+      if (ult && ver >= 2 && !BD.mem.meta.get(MT('omit2'))) { for (const [k, m] of [...BD.mem.mails]) if (deLEE(k) && m.listo && m.cpr && m.fecha > new Date(Date.now() - 100 * 864e5).toISOString() && /PERSONAL|MENSUAL|QUINCENAL|CUMPL|SERVICE/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); await vaciarCola(); } BD.poner('meta', MT('omit2'), 1); if (conPersonal() && !BD.mem.meta.get(MT('omit3'))) { for (const [k, m] of [...BD.mem.mails]) if (deLEE(k) && m.listo && m.cpr && m.fecha > new Date(Date.now() - 45 * 864e5).toISOString() && /CARPETA|PERSONAL/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); BD.poner('meta', MT('omit3'), 1); await vaciarCola(); } // planillas de traslados y carrera, que antes se descartaban
       if (ver >= 3) { await leerAgenda(); await leerEnviados(); }
       if (ver >= 4) await leerOrdenes();
       for (const d of mesesLeer()) { // de lo más nuevo a lo más viejo; cada mes completo se anota y no se vuelve a leer
-        if (BD.mem.meta.has(claveMes(d))) continue; SIN.mes = d; barra(); await listar(d, new Date(d.getFullYear(), d.getMonth() + 1, 1)); await vaciarCola(); BD.poner('meta', claveMes(d), 1);
+        if (BD.mem.meta.has(MT(claveMes(d)))) continue; SIN.mes = d; barra(); await listar(d, new Date(d.getFullYear(), d.getMonth() + 1, 1)); await vaciarCola(); BD.poner('meta', MT(claveMes(d)), 1);
       }
-      BD.poner('meta', 'ultima', +h); SIN.estado = 'listo';
+      BD.poner('meta', MT('ultima'), +h);
     } catch (e) {
-      if (e.tipo === 'clave') { await bloquear(); return 0; }
-      if (!(e instanceof Corte)) console.error(e); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = e instanceof Corte ? e.message : 'La lectura se cortó. Se vuelve a intentar en la próxima.';
-    } finally { corriendo = null; if (NP) NP.despierto(false); }
+      if (e.tipo === 'clave' && !caja.t) { LEE = null; corriendo = null; if (NP) NP.despierto(false); await bloquear(); return 0; } if (!VIN) break;
+      if (!(e instanceof Corte)) console.error(e); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = (varias() ? `${caja.c}: ` : '') + (e.tipo === 'clave' ? 'el lector de esta casilla tiene otro código.' : e instanceof Corte ? e.message : 'la lectura se cortó. Se vuelve a intentar en la próxima.').replace(/^./, c => varias() ? c : c.toUpperCase()); if (e.tipo === 'red') break;
+    } }
+    if (VIN && !SIN.error) SIN.estado = 'listo'; LEE = null; SIN.mes = null; corriendo = null; if (NP) NP.despierto(false);
     if (VIN) mostrar(); const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => console.warn('resumen: ' + e.message)), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => console.warn('copia: ' + e.message)), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => console.warn('alertas: ' + e.message)), 300); return nv;
   })();
 }
@@ -218,18 +236,18 @@ const horaDe = t => t ? `${fch(iso(new Date(t)))} ${new Date(t).toTimeString().s
 // lo que muestra la notificación mientras la app queda en memoria
 let NUEVOS = 0, dicho = '';
 function contarEstado() {
-  if (!N || !N.estado || !VIN) return; const f = faltan().length, u = BD.mem.meta.get('ultima'), h = u ? new Date(u).toTimeString().slice(0, 5) : '', nv = NUEVOS ? `${NUEVOS} ${NUEVOS === 1 ? 'parte nuevo' : 'partes nuevos'} sin ver. ` : '';
+  if (!N || !N.estado || !VIN) return; const f = faltan(true).length, u = BD.mem.meta.get('ultima'), h = u ? new Date(u).toTimeString().slice(0, 5) : '', nv = NUEVOS ? `${NUEVOS} ${NUEVOS === 1 ? 'parte nuevo' : 'partes nuevos'} sin ver. ` : '';
   const [t, x] = SIN.estado === 'leyendo' ? ['leyendo', f ? `Leyendo la casilla: ${f} ${f === 1 ? 'mail' : 'mails'} en cola` : 'Buscando partes nuevos'] : SIN.estado === 'sinred' ? ['error', `${nv}Sin conexión.${h ? ` Última lectura ${h}` : ''}`] : SIN.estado === 'error' ? ['error', `${nv}No se pudo leer. Se reintenta en la próxima`] : ['espera', `${nv}En espera.${h ? ` Última lectura ${h}` : ''}`];
   if (dicho !== t + x) { dicho = t + x; N.estado(t, x); }
 }
 window.__leer = () => { if (VIN) { dicho = ''; sincronizar(); } else if (N && N.servicio) N.servicio(false); };
 function barra() {
-  contarEstado(); if (!$('#marco')) return; const f = faltan().length, u = BD.mem.meta.get('ultima'), nm = mesesLeer().filter(d => !BD.mem.meta.has(claveMes(d))).length;
+  contarEstado(); if (!$('#marco')) return; const f = faltan(true).length, u = BD.mem.meta.get('ultima'), nm = mesesLeer().filter(faltaMes).length;
   const lee = SIN.estado === 'leyendo', tot = cuantosMeses(); leyendoAhora(lee);
   franja('fcopia', u || nm < tot ? '' : { t: '¿Le pasaron una copia de los datos?', sub: 'Abrirla evita leer todo de nuevo' }, el('button.btn', { onclick: () => elegirCopia() }, 'Abrir copia'));
   if (lee && SIN.pausa) return franja('fred', { t: 'Google pide ir más despacio', sub: `Sigue sola en un minuto. ${HECHOS.length} hechos cargados`, tipo: 'lee' });
   if (lee && u && !nm && !f) return franja('fred', ''); // una revisión corta: alcanza con la línea que se mueve en la cabecera
-  if (lee) return franja('fred', { t: `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}`, sub: `${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}${nm ? `. ${nm === 1 ? 'Falta 1 mes' : `Faltan ${nm} meses`}. Se puede minimizar` : ''}`, pct: nm ? 100 * (tot - nm) / tot : null, tipo: 'lee' });
+  if (lee) return franja('fred', { t: `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}${varias() && LEE ? ` de ${LEE.o || LEE.c}` : ''}`, sub: `${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}${nm ? `. ${nm === 1 ? 'Falta 1 mes' : `Faltan ${nm} meses`}. Se puede minimizar` : ''}`, pct: nm ? 100 * (tot - nm) / tot : null, tipo: 'lee' });
   const otra = el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar'); if (SIN.estado === 'sinred') return franja('fred', { t: 'Sin conexión', sub: u ? `Partes al ${horaDe(u)}` : '', tipo: 'mal' }, otra);
   franja('fred', SIN.estado === 'error' ? { t: 'No se pudo leer la casilla', sub: SIN.error, tipo: 'mal' } : '', otra);
 }
@@ -261,7 +279,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
   if (ruta === 'recursos') return RECURSOS;
   if (ruta === 'asuntos') return [...BD.mem.mails.values()].filter(m => m.cpr && !m.env && !m.nada).map(m => ({ c: m.cpr, a: m.asunto || '', f: horaMail(m.fecha) }));
-  if (ruta === 'mails') return pedir('buscar', { q: String(d.q).slice(0, 300), pag: d.pag }); if (ruta === 'adjunto') return pedir('adjunto', { id: d.id, n: d.n });
+  if (ruta === 'mails') { const q = String(d.q).slice(0, 300); if (!varias()) return pedir('buscar', { q, pag: d.pag }); const pag = d.pag ? JSON.parse(d.pag) : null, r = [], sig = {}; let mal = null; for (const b of casillas()) { if (pag && !pag[b.t || 'x']) continue; try { const x = await pedir('buscar', { q, pag: pag ? pag[b.t || 'x'] : null }, b); r.push(...x.mails.map(m => ({ ...m, casilla: b.o || b.c }))); if (x.pag) sig[b.t || 'x'] = x.pag; } catch (e) { mal = e; } } if (!r.length && mal) throw mal; const v = new Set(); return { mails: r.sort((x, y) => y.fecha - x.fecha).filter(m => { const k = `${m.asunto}|${m.de}|${Math.round(m.fecha / 6e4)}`; return !v.has(k) && v.add(k); }), pag: Object.keys(sig).length ? JSON.stringify(sig) : null }; } if (ruta === 'adjunto') return pedir('adjunto', { id: d.id, n: d.n });
   if (ruta === 'texto') { const r = await pedir('adjunto', { id: d.id, n: d.n }); if (!r.b64) return { nombre: r.nombre, error: r.error || 'No se pudo bajar' }; const b = deB64(r.b64); if (b[0] === 0x25 && b[1] === 0x50) return { nombre: r.nombre, b64: r.b64 }; try { return await Excel.es(b) ? { nombre: r.nombre, hojas: await Excel.leer(b) } : { nombre: r.nombre, texto: (await Lector.texto(b))[0] }; } catch (e) { return { nombre: r.nombre, error: e.message }; } }
   if (ruta === 'documentos') { if (metodo === 'GET') return [...BD.mem.meta].filter(([k]) => k.startsWith('doc|')).map(([, x]) => x); BD.poner('meta', 'doc|' + d.clave, d.datos); return {}; }
   if (ruta === 'web') { const mal = 'No se pudo abrir la página. Revisar la conexión a internet.'; if (NP && NP.web) return new Promise((si, no) => { const n = ++WEBN, r = setTimeout(() => { WEBS.delete(n); no(new Error(mal)); }, 45000); WEBS.set(n, (b64, tipo) => { clearTimeout(r); b64 ? si({ b64, tipo }) : no(new Error(mal)); }); NP.web(n, d.u); }); if (window.__prueba) { const r = await fetch(VIN.u.replace(/\/exec$/, '/web?u=' + encodeURIComponent(d.u))); if (!r.ok) throw new Error(mal); return { b64: aB64(new Uint8Array(await r.arrayBuffer())), tipo: r.headers.get('content-type') || '' }; } throw new Error('Hay que actualizar la app para ver páginas.'); }
@@ -290,7 +308,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
 
 
 // ---------------------------------------------------------------- vincular
-const portada = (...h) => $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, 'SIPRE Gestión'), el('div.sub', {}, 'Sub Coordinación Zonal de Seguridad Rural Tandil')), el('div.vinc', {}, h)));
+const portada = (...h) => $('#app').replaceChildren(el('div.acc', {}, paisaje(), el('header', {}, escudo(), el('h1', {}, PERFIL.app), el('div.sub', {}, PERFIL.titulo)), el('div.vinc', {}, h)));
 const elegirMeses = f => el('label.c', { style: 'margin-top:14px;text-align:left' }, 'Leer mails de', el('select', { name: 'meses', onchange: intentar(async e => { guardado.poner('meses', e.target.value); if (f) await f(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, opciones(MESES_L, String(atras()))));
 function bienvenida(txt) {
   const err = el('div.err', { role: 'alert' }), probar = async t => { err.textContent = ''; try { await vincularCon(t); } catch (e) { err.textContent = e.message; } };
@@ -323,6 +341,27 @@ async function probarLector(u, k) {
   const q = await pedirle('quien'); if (!q.casilla) throw new Error('El lector no informó la casilla.'); await pedirle('listar', { desde: seg(Date.now() - 864e5) }); return q;
 }
 const consejoCel = () => el('p.sub', {}, 'La página de Google está pensada para computadora. En Chrome, el menú de los tres puntos tiene "Sitio de escritorio": con eso aparecen todos los botones. Se puede ir y volver de la app sin perder nada.');
+const pasosCasilla = (codigo, manifiesto) => el('ol.pasos-n', { style: 'gap:12px' },
+    el('li', {}, 'Abrir ', enlace('script.google.com/create', 'https://script.google.com/create'), '. Arriba a la derecha tiene que figurar la cuenta de la casilla de la ' + PROPIA_M + ', no la personal.'),
+    el('li', {}, 'En ', negrita('Código.gs'), ', borrar todo y pegar esto.', copiaL('Copiar código', codigo)),
+    el('li', {}, 'En la rueda, ', negrita('Configuración del proyecto'), ', tildar ', negrita('Mostrar el archivo de manifiesto "appsscript.json"'), '.'),
+    el('li', {}, 'Volver al ', negrita('Editor'), ', abrir ', negrita('appsscript.json'), ', borrar todo y pegar esto.', copiaL('Copiar appsscript.json', manifiesto)),
+    el('li', {}, 'Tocar el ícono de ', negrita('guardar'), ' (el disquete).'),
+    el('li', {}, negrita('Implementar, Nueva implementación'), '. En la rueda elegir ', negrita('Aplicación web'), '. Ejecutar como: ', negrita('Yo'), '. Quién tiene acceso: ', negrita('Cualquier persona'), '. Tocar Implementar.'),
+    el('li', {}, negrita('Autorizar acceso'), ' con la misma cuenta. Google avisa que no verificó la app, porque es propia: ', negrita('Configuración avanzada, Ir a (no seguro)'), ' y Permitir. El único permiso que pide es ver los mails.'),
+    el('li', {}, 'Copiar la ', negrita('URL'), ' que termina en /exec y pegarla acá abajo.'));
+// otra oficina de la misma dependencia: mismo código, otra cuenta de Gmail
+async function agregarCasilla() {
+  const { codigo, manifiesto } = await codigoLector(VIN.k), err = el('div.err', { role: 'alert' }), bot = el('button.btn.p', {}, 'Probar y agregar'); let conf = '';
+  const f = el('form', { style: 'display:grid;gap:12px', onsubmit: async e => {
+    e.preventDefault(); err.textContent = ''; bot.disabled = true; bot.textContent = 'Probando...';
+    try { const d = new FormData(f), u = direccionLector(d.get('url')), q = await probarLector(u, VIN.k); if (casillas().some(b => b.c === q.casilla)) throw new Error(`${q.casilla} ya está conectada.`); if (conf !== q.casilla) { conf = q.casilla; err.replaceChildren(el('span', {}, `La casilla es ${q.casilla}. Si es la correcta, tocar otra vez.`)); return; } sumarCasillas([{ u, c: q.casilla, o: String(d.get('oficina') || '').trim() }]); $('dialog').close(); avisar(`Casilla conectada: ${q.casilla}.`); if (S.vista === 'ajustes') verAjustes(); if (corriendo) await corriendo.catch(() => { }); sincronizar(); }
+    catch (x) { err.textContent = x.message; } finally { bot.disabled = false; bot.textContent = 'Probar y agregar'; }
+  } }, el('label.c', {}, 'Oficina', el('input', { name: 'oficina', required: true, maxlength: 40, placeholder: 'Personal, Operaciones, Logística' })), el('label.c', {}, 'URL de la aplicación web', el('input', { name: 'url', required: true, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'https://script.google.com/.../exec' })), err, bot);
+  ventana('Agregar una casilla', 'Se hace con la cuenta de Gmail de esa oficina', [consejoCel(), pasosCasilla(codigo, manifiesto), f]);
+}
+function quitarCasilla(b) { VIN.mas = VIN.mas.filter(x => x.t !== b.t); MIDS = null; guardaVin(); avisar('Casilla quitada. Lo que ya se leyó queda guardado.', 7000); verAjustes(); }
+const listaCasillas = () => casillas().map(b => { const u = BD.mem.meta.get(mtDe(b, 'ultima')); return el('div.rfila', {}, el('span', {}, el('b', {}, b.o || (b.t ? 'Otra oficina' : 'Principal')), el('span.sub', {}, `${b.c}. ${u ? 'Última lectura: ' + horaDe(u) : 'Todavía sin leer'}`)), b.t ? (() => { const q = el('button.btn', { type: 'button', onclick: () => { if (!q.dataset.ya) { q.dataset.ya = 1; q.textContent = 'Confirmar'; return; } quitarCasilla(b); } }, 'Quitar'); return q; })() : null); });
 async function conectarAca() {
   let k = guardado.leer('clavenueva'); if (!k || !/^[\w-]{40,60}$/.test(k)) { k = aB64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); guardado.poner('clavenueva', k); if (guardado.leer('clavenueva') !== k) throw new Error('No se pudo guardar la clave en este teléfono.'); }
   const { codigo, manifiesto } = await codigoLector(k), err = el('div.err', { role: 'alert' }), bot = el('button.btn.p', {}, 'Probar y conectar');
@@ -330,19 +369,11 @@ async function conectarAca() {
     e.preventDefault(); err.textContent = ''; bot.disabled = true; bot.textContent = 'Probando...';
     try {
       const d = new FormData(f), u = direccionLector(d.get('url')), q = await probarLector(u, k), n = String(d.get('nombre') || '').trim().slice(0, 60) || 'Celular';
-      if (!confirmada.has(q.casilla)) { confirmada.add(q.casilla); err.replaceChildren(el('span', {}, `La casilla conectada es ${q.casilla}. Si es la de la sub coordinación, tocar otra vez para empezar a leer.`)); return; }
+      if (!confirmada.has(q.casilla)) { confirmada.add(q.casilla); err.replaceChildren(el('span', {}, `La casilla conectada es ${q.casilla}. Si es la de la ${PROPIA_M}, tocar otra vez para empezar a leer.`)); return; }
       await vincularCon('PU2.' + aB64(enc.encode(JSON.stringify({ u, k, n, c: q.casilla }))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')); guardado.poner('clavenueva', null);
     } catch (x) { err.textContent = x.message; } finally { bot.disabled = false; bot.textContent = 'Probar y conectar'; }
   } }, el('label.c', {}, 'URL de la aplicación web', el('input', { name: 'url', required: true, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'https://script.google.com/.../exec' })), el('label.c', {}, '¿De quién es este celular?', el('input', { name: 'nombre', required: true, maxlength: 60, placeholder: 'Jefe de turno' })), err, bot), confirmada = new Set();
-  portada(el('b', {}, 'Conectar desde este celular'), consejoCel(), el('ol.pasos-n', { style: 'gap:12px' },
-    el('li', {}, 'Abrir ', enlace('script.google.com/create', 'https://script.google.com/create'), '. Arriba a la derecha tiene que figurar la cuenta de la casilla de la sub coordinación, no la personal.'),
-    el('li', {}, 'En ', negrita('Código.gs'), ', borrar todo y pegar esto.', copiaL('Copiar código', codigo)),
-    el('li', {}, 'En la rueda, ', negrita('Configuración del proyecto'), ', tildar ', negrita('Mostrar el archivo de manifiesto "appsscript.json"'), '.'),
-    el('li', {}, 'Volver al ', negrita('Editor'), ', abrir ', negrita('appsscript.json'), ', borrar todo y pegar esto.', copiaL('Copiar appsscript.json', manifiesto)),
-    el('li', {}, 'Tocar el ícono de ', negrita('guardar'), ' (el disquete).'),
-    el('li', {}, negrita('Implementar, Nueva implementación'), '. En la rueda elegir ', negrita('Aplicación web'), '. Ejecutar como: ', negrita('Yo'), '. Quién tiene acceso: ', negrita('Cualquier persona'), '. Tocar Implementar.'),
-    el('li', {}, negrita('Autorizar acceso'), ' con la misma cuenta. Google avisa que no verificó la app, porque es propia: ', negrita('Configuración avanzada, Ir a (no seguro)'), ' y Permitir. El único permiso que pide es ver los mails.'),
-    el('li', {}, 'Copiar la ', negrita('URL'), ' que termina en /exec y pegarla acá abajo.')), f,
+  portada(el('b', {}, 'Conectar desde este celular'), consejoCel(), pasosCasilla(codigo, manifiesto), f,
     el('p.sub', {}, '"Cualquier persona" permite que la app llegue al lector sin iniciar sesión. Sin la clave que queda guardada en este celular, el lector no entrega nada.'), el('button.btn', { type: 'button', onclick: () => bienvenida('') }, 'Volver'));
   $('#app .acc').classList.add('pasos'); scrollTo(0, 0);
 }
@@ -365,19 +396,21 @@ async function escanear(listo) {
     setTimeout(mirar, 120);
   }; mirar();
 }
+const URL_LEC = u => EN_PRUEBA ? /^http/.test(u) : /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+\/|macros\/(u\/\d+\/)?)s\/[\w-]{20,}\/exec$/.test(u);
+const guardaVin = () => guardado.poner('vinculo', JSON.stringify(VIN)), sumarCasillas = l => { let n = 0; for (const b of l || []) if (b && URL_LEC(b.u) && b.c && !casillas().some(x => x.c === b.c)) { (VIN.mas = VIN.mas || []).push({ u: b.u, c: String(b.c), o: String(b.o || '').slice(0, 40), t: marcaCas(b.c) }); n++; } if (n) { MIDS = HUE = null; guardaVin(); } return n; };
 async function vincularCon(t) {
   t = String(t).replace(/\s+/g, ''); if (t.startsWith('PU1.')) throw new Error('Ese código es de una versión anterior. Actualizar la app de la PC y mostrar uno nuevo.');
-  let j; try { if (!t.startsWith('PU2.')) throw 0; j = JSON.parse(dec.decode(deB64(t.slice(4).replace(/-/g, '+').replace(/_/g, '/')))); } catch { throw new Error('Ese código no es de SIPRE Gestión o está incompleto.'); }
+  let j; try { if (!t.startsWith('PU2.')) throw 0; j = JSON.parse(dec.decode(deB64(t.slice(4).replace(/-/g, '+').replace(/_/g, '/')))); } catch { throw new Error('Ese código no es de ' + PERFIL.app + ' o está incompleto.'); }
   if (!(EN_PRUEBA || /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+\/|macros\/(u\/\d+\/)?)s\/[\w-]{20,}\/exec$/.test(j.u)) || !/^[\w-]{40,60}$/.test(j.k)) throw new Error('El código no es válido.');
   const cas = String(j.c || ''); if (BD.mem.meta.has('casilla') && BD.mem.meta.get('casilla') !== cas) await BD.vaciar('docs', 'mails', 'edits', 'meta'); BD.poner('meta', 'casilla', cas);
-  VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); if (N && N.servicio) N.servicio(true); sincronizar(); copiaRecibida();
+  VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas, o: String(j.o || '').slice(0, 40), mas: (Array.isArray(j.mas) ? j.mas : []).filter(b => b && URL_LEC(b.u) && b.c).slice(0, 14).map(b => ({ u: b.u, c: String(b.c), o: String(b.o || '').slice(0, 40), t: marcaCas(b.c) })) }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); if (N && N.servicio) N.servicio(true); sincronizar(); copiaRecibida();
 }
 function salir() { if (N && N.servicio) N.servicio(false); VIN = null; guardado.poner('vinculo', null); S.u = null; S.hechos = []; HECHOS = []; PENDIENTES = []; PLANILLAS = []; RECURSOS = { libros: [], radios: [] }; PLAN = null; REC = null; if (MAPA) quitarMapa(); if ($('dialog')) $('dialog').remove(); }
 // se cambió la clave desde la PC: no se muestra nada hasta volver a vincular; las correcciones quedan guardadas, cifradas
 async function bloquear() { salir(); await BD.cola; bienvenida('Este celular fue desvinculado desde la PC.'); }
 
 // ---------------------------------------------------------------- compartir: QR desde el celular y copia de los datos
-codigoVincular = async nombre => 'PU2.' + aB64(enc.encode(JSON.stringify({ u: VIN.u, k: VIN.k, n: nombre, c: VIN.c }))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+codigoVincular = async nombre => 'PU2.' + aB64(enc.encode(JSON.stringify({ u: VIN.u, k: VIN.k, n: nombre, c: VIN.c, o: VIN.o || undefined, mas: VIN.mas && VIN.mas.length ? VIN.mas.map(b => ({ u: b.u, c: b.c, o: b.o || undefined })) : undefined }))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 if (NP && NP.compartirTexto) mandarTexto = t => NP.compartirTexto(t);
 // la copia va cifrada con una clave que sale de la del lector: la abre solo un celular vinculado a la misma casilla
 const MARCA_COPIA = 'SIPRE1', claveCopia = async sal => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: sal, info: enc.encode('copia de datos') }, await crypto.subtle.importKey('raw', enc.encode(VIN.k), 'HKDF', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -387,13 +420,13 @@ const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', codigoPC = () => [...crypto.g
 const CODC = c => String(c).toUpperCase().replace(/[^A-Z0-9]/g, ''), clavePC = async (cod, sal) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: 600000 }, await crypto.subtle.importKey('raw', enc.encode(CODC(cod)), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 async function armarCopia(cor, per, cod) {
   const m = BD.mem, j = { meses: cuantosMeses(), c: VIN.c, de: VIN.n, cuando: Date.now(), docs: per ? [...m.docs] : [...m.docs].map(([k, x]) => x.personal && x.libro && /COMPENDI/.test(Lector.norm(x.archivo)) ? [k, { ...x, personal: false, libro: Excel.servicio(x.libro) }] : [k, x]).filter(([, x]) => !x.personal).map(([k, x]) => x.radio ? [k, { ...x, radio: Excel.tapar(x.radio) }] : [k, x]), mails: [...m.mails], edits: cor ? [...m.edits] : [], meta: [...m.meta].filter(([k]) => !['casilla', 'sinAvisos', 'sinAuto', 'intentos', 'novedades', 'copiaAuto', 'copiaCod', 'resumen'].includes(k) && (per || !/^(?:personal|repPers|foto\|)/.test(k))) };
-  if (cod) j.v = { u: VIN.u, k: VIN.k }; const M = cod ? 'SIPRE2' : MARCA_COPIA;
+  j.mas = (VIN.mas || []).map(b => ({ u: b.u, c: b.c, o: b.o || '' })); if (cod) j.v = { u: VIN.u, k: VIN.k, o: VIN.o || '' }; const M = cod ? 'SIPRE2' : MARCA_COPIA;
   const z = await pasar(enc.encode(JSON.stringify(j)), new CompressionStream('gzip')), sal = crypto.getRandomValues(new Uint8Array(16)), n = crypto.getRandomValues(new Uint8Array(12)), c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n, additionalData: enc.encode(M) }, cod ? await clavePC(cod, sal) : await claveCopia(sal), z);
   return new Blob([M, sal, n, c], { type: 'application/octet-stream' });
 }
 mandarCopia = volver => {
-  if (!HECHOS.length) return avisar('Todavía no hay partes leídos.'); const f = mesesLeer().filter(d => !BD.mem.meta.has(claveMes(d))).length, cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length, chk = el('input', { type: 'checkbox', checked: true }), chp = el('input', { type: 'checkbox' }), cod = codigoPC(), pc = el('input', { type: 'radio', name: 'para' }), cel = el('input', { type: 'radio', name: 'para', checked: true });
-  const b = el('button.btn.p', { onclick: intentar(async () => { b.disabled = true; b.textContent = 'Preparando...'; try { await guardarArchivo(await armarCopia(chk.checked, !pc.checked && chp.checked, pc.checked ? cod : ''), `SIPRE-Gestion-copia${pc.checked ? '-PC' : ''}-${iso(new Date())}.sipre`); } finally { b.disabled = false; b.textContent = 'Enviar copia'; } }) }, 'Enviar copia');
+  if (!HECHOS.length) return avisar('Todavía no hay partes leídos.'); const f = mesesLeer().filter(faltaMes).length, cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length, chk = el('input', { type: 'checkbox', checked: true }), chp = el('input', { type: 'checkbox' }), cod = codigoPC(), pc = el('input', { type: 'radio', name: 'para' }), cel = el('input', { type: 'radio', name: 'para', checked: true });
+  const b = el('button.btn.p', { onclick: intentar(async () => { b.disabled = true; b.textContent = 'Preparando...'; try { await guardarArchivo(await armarCopia(chk.checked, !pc.checked && chp.checked, pc.checked ? cod : ''), `${PERFIL.app.normalize('NFD').replace(/[^A-Za-z ]/g, '').replace(/ /g, '-')}-copia${pc.checked ? '-PC' : ''}-${iso(new Date())}.sipre`); } finally { b.disabled = false; b.textContent = 'Enviar copia'; } }) }, 'Enviar copia');
   const lp = conPersonal() ? el('label.k', {}, chp, 'Incluir los datos personales y las fotos de los efectivos') : null, dc = el('div', {}, el('p', {}, 'Se puede mandar por WhatsApp o mail. Va cifrada: la abre solo un celular ya vinculado a la misma casilla.'), el('p', {}, 'En el otro celular: primero vincular y después tocar el archivo, o ir a Ajustes, "Abrir una copia".')), dp = el('div', { hidden: true }, el('p', {}, 'Código para abrirla en la PC. Anotarlo antes de cerrar esta ventana:'), el('div.codpc', {}, cod), el('p', {}, 'En la PC: Ajustes, "Traer los datos de un celular". Se elige el archivo y se escribe el código.'), el('p.sub', {}, 'El archivo se puede mandar por mail o WhatsApp, pero sin el código en el mismo mensaje: quien tenga los dos entra a la casilla. Los datos personales de los efectivos no van.'));
   const cambia = () => { dc.hidden = pc.checked; dp.hidden = !pc.checked; if (lp) lp.hidden = pc.checked; }; pc.addEventListener('change', cambia); cel.addEventListener('change', cambia);
   ventana('Copia de los datos', `${HECHOS.length} partes, planillas y radiogramas`, [f ? el('div.ojo', {}, `Este celular todavía no terminó de leer: ${f === 1 ? 'falta 1 mes' : `faltan ${f} meses`}. La copia lleva lo leído hasta ahora y el otro celular lee el resto.`) : null,
@@ -401,16 +434,16 @@ mandarCopia = volver => {
 };
 async function abrirCopia(b, cod) {
   const M = dec.decode(b.subarray(0, 6)); if (M === 'SIPRE2' && !cod) return pedirCodigo(b); if (!VIN && M !== 'SIPRE2') throw new Error('Primero hay que vincular este celular y después abrir la copia.');
-  if (b.length < 40 || M !== MARCA_COPIA && M !== 'SIPRE2') throw new Error('Ese archivo no es una copia de SIPRE Gestión.');
+  if (b.length < 40 || M !== MARCA_COPIA && M !== 'SIPRE2') throw new Error('Ese archivo no es una copia de ' + PERFIL.app + '.');
   let j; try { j = JSON.parse(dec.decode(await pasar(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(22, 34), additionalData: enc.encode(M) }, cod ? await clavePC(cod, b.subarray(6, 22)) : await claveCopia(b.subarray(6, 22)), b.subarray(34)), new DecompressionStream('gzip')))); } catch { throw new Error(cod ? 'No se pudo abrir: revisar el código o que el archivo esté completo.' : 'No se pudo abrir: la copia está incompleta, es de otra casilla o de antes de cambiar la clave.'); }
-  if (!VIN) { if (!j.v) throw new Error('La copia no trae la conexión.'); await vincularCon('PU2.' + aB64(enc.encode(JSON.stringify({ u: j.v.u, k: j.v.k, n: j.de || 'Celular', c: j.c })))); if (corriendo) await corriendo.catch(() => { }); }
+  if (!VIN) { if (!j.v) throw new Error('La copia no trae la conexión.'); await vincularCon('PU2.' + aB64(enc.encode(JSON.stringify({ u: j.v.u, k: j.v.k, n: j.de || 'Celular', c: j.c, o: j.v.o, mas: j.mas })))); if (corriendo) await corriendo.catch(() => { }); }
   if ((j.c || '') !== (VIN.c || '')) throw new Error('La copia es de otra casilla.');
-  avisar('Cargando la copia...'); const m = BD.mem, antes = HECHOS.length, meta = new Map(j.meta), u = meta.get('ultima'), mes = u && claveMes(new Date(u)), listos = new Set(j.mails.filter(([, v]) => v.listo).map(([k]) => k));
+  sumarCasillas(j.mas); avisar('Cargando la copia...'); const m = BD.mem, antes = HECHOS.length, meta = new Map(j.meta), u = meta.get('ultima'), mes = u && claveMes(new Date(u)), listos = new Set(j.mails.filter(([, v]) => v.listo).map(([k]) => k));
   // lo propio no se pisa. Primero los partes y al final las marcas de lo leído: si se corta, se vuelve a leer lo que falte
   for (const [k, v] of j.docs) if (!m.docs.has(k)) BD.poner('docs', k, v);
   for (const [k, v] of j.edits) if (!m.edits.has(k)) BD.poner('edits', k, v);
   for (const [k, v] of j.mails) if (!m.mails.has(k) || listos.has(k) && !m.mails.get(k).listo) BD.poner('mails', k, v);
-  for (const [k, v] of meta) if (!m.meta.has(k) && !(k === mes && mes !== claveMes(new Date()))) BD.poner('meta', k, v); // el mes que quedó a medias se repasa
+  for (const [k, v] of meta) if (!m.meta.has(k) && !(k.replace(/^k[0-9a-f]{8}~/, '') === mes && mes !== claveMes(new Date()))) BD.poner('meta', k, v); // el mes que quedó a medias se repasa
   await BD.cola; if ($('dialog')) $('dialog').close(); mostrar(); barra(); const n = HECHOS.length - antes; avisar(n ? `Copia cargada: ${n} partes. Sigue con los nuevos.` : 'La copia no tenía partes que faltaran acá.', 8000); releer(); if (S.vista === 'ajustes') verAjustes(); sincronizar();
 }
 const pedirCodigo = b => { const i = el('input', { autocapitalize: 'characters', autocomplete: 'off', maxlength: 16, 'aria-label': 'Código' }), err = el('div.err', { role: 'alert' }), bt = el('button.btn.p', { onclick: async () => { err.textContent = ''; bt.disabled = true; try { if (CODC(i.value).length !== 12) throw new Error('El código tiene 12 letras y números.'); await abrirCopia(b, i.value); } catch (e) { err.textContent = e.message; } bt.disabled = false; } }, 'Abrir la copia'); ventana('Abrir una copia', 'Hace falta el código que se anotó al hacerla', [el('label.c', {}, 'Código', i), err], [bt]); };
@@ -435,7 +468,7 @@ if (NP) tomarFoto = async () => {
   return new Promise(ok => { const v = el('video', { playsinline: true }); v.muted = true; v.srcObject = s; const fin = x => { s.getTracks().forEach(t => t.stop()); c.remove(); CIERRA_FOTO = null; ok(x); }, c = el('div.camfoto', {}, v, el('div', {}, el('button.btn', { onclick: () => fin(null) }, 'Cancelar'), el('button.btn.p', { onclick: () => { const k = Math.min(1, 1000 / Math.max(v.videoWidth, v.videoHeight)), q = document.createElement('canvas'); q.width = Math.round(v.videoWidth * k); q.height = Math.round(v.videoHeight * k); q.getContext('2d').drawImage(v, 0, 0, q.width, q.height); fin(q.toDataURL('image/jpeg', .68)); } }, 'Sacar foto'))); CIERRA_FOTO = () => fin(null); document.body.append(c); v.play(); });
 };
 activarPersonal = () => ventana('Datos personales del personal', null, [el('p', {}, 'Carga domicilio, grupo sanguíneo, estado civil, grupo familiar, vehículos particulares y licencias del último año, de las planillas que mandan las dependencias.'), el('p', {}, 'Quedan cifrados solo en este teléfono. No van en la copia para otros salvo que se tilde.'), el('p.sub', {}, 'También los códigos CIE-10 de los radiogramas de sanidad. No se guardan los DNI de familiares. La lectura puede tardar varios minutos.')], [el('button.btn.p', { onclick: intentar(async () => {
-  BD.poner('meta', 'personal', 1); BD.poner('meta', 'repPers', 0); for (const [k, m] of [...BD.mem.mails]) if (m.listo && m.cpr && m.fecha > new Date(Date.now() - 75 * 864e5).toISOString() && /PERSONAL|MENSUAL|QUINCENAL|BIMESTRAL|CUMPL|\bR\.?A\.?T\b|\bR\.?M\.?H\b|JUNTA|CARPETA|ALTA/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); $('dialog').close(); avisar('Cargando los datos personales. Se puede seguir usando la app.', 8000); REC = null; if (corriendo) await corriendo; sincronizar(); if (S.vista === 'ajustes') verAjustes();
+  BD.poner('meta', 'personal', 1); for (const b of casillas()) BD.poner('meta', mtDe(b, 'repPers'), 0); for (const [k, m] of [...BD.mem.mails]) if (m.listo && m.cpr && m.fecha > new Date(Date.now() - 75 * 864e5).toISOString() && /PERSONAL|MENSUAL|QUINCENAL|BIMESTRAL|CUMPL|\bR\.?A\.?T\b|\bR\.?M\.?H\b|JUNTA|CARPETA|ALTA/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); $('dialog').close(); avisar('Cargando los datos personales. Se puede seguir usando la app.', 8000); REC = null; if (corriendo) await corriendo; sincronizar(); if (S.vista === 'ajustes') verAjustes();
 }) }, 'Cargar en este teléfono')]);
 const quitarPersonal = async () => { BD.poner('meta', 'personal', 0); BD.poner('meta', 'repPers', 0); for (const [k, x] of [...BD.mem.docs]) if (x.radio) { const y = Excel.tapar(x.radio); if (y !== x.radio) BD.poner('docs', k, { ...x, radio: y }); } for (const [k, x] of [...BD.mem.docs]) if (x.personal) BD.poner('docs', k, x.libro && /COMPENDI/.test(Lector.norm(x.archivo)) ? { ...x, personal: false, libro: Excel.servicio(x.libro) } : { mid: x.mid, i: x.i, archivo: x.archivo, recibido: x.recibido, fecha: x.fecha, r: NADA, v: VERSION, omitida: true }); for (const k of [...BD.mem.meta.keys()]) if (k.startsWith('foto|')) BD.poner('meta', k, null); await BD.cola; REC = null; armar(); marca++; avisar('Datos personales borrados de este teléfono.'); verAjustes(); };
 fotoDe = l => BD.mem.meta.get('foto|' + l) || null;
@@ -448,7 +481,7 @@ abrirOriginal = async a => {
 };
 guardarArchivo = async (b, nombre) => { if (!N) { const a = el('a', { href: URL.createObjectURL(b), download: nombre }); a.click(); return; } if (!NP.compartir(nombre, b.type || 'application/octet-stream', aB64(new Uint8Array(await b.arrayBuffer())))) throw new Error('No se pudo guardar el archivo.'); };
 if (N) try { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => NP.copiar(t) } }); } catch { /* usa el del sistema */ }
-guardaNov = { leer: () => BD.mem.meta.get('novedades') || null, poner: x => BD.poner('meta', 'novedades', x) }; cargandoHistoria = () => mesesLeer().some(d => !BD.mem.meta.has(claveMes(d)));
+guardaNov = { leer: () => BD.mem.meta.get('novedades') || null, poner: x => BD.poner('meta', 'novedades', x) }; cargandoHistoria = () => mesesLeer().some(faltaMes);
 const temaBase = aplicarTema; aplicarTema = () => { temaBase(); if (NP) { const c = getComputedStyle(document.documentElement); NP.barras(c.getPropertyValue('--sup').trim(), tema() === 'noche'); } };
 if (NP && NP.salir) salirApp = () => () => NP.salir();
 if (NP && NP.salir) EXTRA_MAS.push(['Minimizar', 'La app sigue leyendo', 'M6 18h12', () => NP.minimizar()], ['Salir', 'Deja de leer hasta que se abra de nuevo', 'M7 7l10 10M17 7 7 17', () => NP.salir()]);
@@ -456,7 +489,8 @@ window.__volver = atrasDeTodo;
 verAjustes = () => {
   const sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h), dos = (t, t2, f) => { const b = el('button.btn.peligro', { onclick: intentar(async () => { if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = t2; return; } await f(); }) }, t); return b; };
   const u = BD.mem.meta.get('ultima'), cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length;
-  $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la sub coordinación', el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. ${N && N.minutos ? `Se lee cada ${N.minutos()} minutos, aunque la app esté minimizada.` : 'Se actualiza cada vez que se abre la app.'}` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'), S.est.lector_viejo ? el('button.btn', { onclick: intentar(actualizarLector) }, 'Actualizar el lector') : null), elegirMeses(async () => { avisar(mesesLeer().some(d => !BD.mem.meta.has(claveMes(d))) ? 'Guardado. Se leen los meses que faltan.' : 'Guardado. Lo ya cargado no se borra.', 7000); if (corriendo) await corriendo; sincronizar(); }), el('p.sub', {}, `Se lee desde el 1 de ${MESN[mesesLeer().pop().getMonth()]}. Con menos de 3 meses, Control y Estadísticas tienen poco para comparar.`)),
+  $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la ' + PROPIA_M, el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. ${N && N.minutos ? `Se lee cada ${N.minutos()} minutos, aunque la app esté minimizada.` : 'Se actualiza cada vez que se abre la app.'}` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'), S.est.lector_viejo ? el('button.btn', { onclick: intentar(actualizarLector) }, 'Actualizar el lector') : null), elegirMeses(async () => { avisar(mesesLeer().some(faltaMes) ? 'Guardado. Se leen los meses que faltan.' : 'Guardado. Lo ya cargado no se borra.', 7000); if (corriendo) await corriendo; sincronizar(); }), el('p.sub', {}, `Se lee desde el 1 de ${MESN[mesesLeer().pop().getMonth()]}. Con menos de 3 meses, Control y Estadísticas tienen poco para comparar.`)),
+    PERFIL.varias || varias() ? sec('Casillas de las oficinas', el('p', {}, 'Se leen una después de otra. El mail que llegó a dos oficinas se cuenta una sola vez.'), ...listaCasillas(), el('p', { style: 'margin:12px 0 0' }, el('button.btn', { onclick: intentar(agregarCasilla) }, 'Agregar otra casilla'))) : null,
     NP && N.minutos ? sec('En segundo plano', el('p', {}, 'La app queda en memoria y sigue leyendo la casilla. En la barra de notificaciones se ve qué está haciendo.'),
       el('label.c', {}, 'Leer cada', el('select', { onchange: e => { N.ponerMinutos(+e.target.value); avisar('Guardado.'); setTimeout(verAjustes, 300); } }, opciones([['5', '5 minutos'], ['15', '15 minutos'], ['30', '30 minutos'], ['60', '1 hora'], ['120', '2 horas']], String(N.minutos())))),
       N.notificaciones() ? null : el('div.ojo', { style: 'margin-top:14px' }, el('p', { style: 'margin:0 0 10px' }, 'Las notificaciones están apagadas: no se ve el estado de la lectura.'), el('button.btn', { onclick: () => NP.ajustesNotificaciones() }, 'Activarlas')),
@@ -476,9 +510,9 @@ async function buscarVersion() {
   let j = null; try { const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' }); if (r.status === 404) return null; if (r.ok) j = await r.json(); } catch { /* prueba por la otra vía */ }
   if (!j) { // GitHub limita esa consulta por dirección de internet, que en datos móviles es compartida
     let v; try { const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/version.properties`, { cache: 'no-store' }); v = /^name=(\d+\.\d+\.\d+)$/m.exec(await r.text())[1]; } catch { throw new Error('No se pudo consultar GitHub. Probar más tarde.'); }
-    j = { tag_name: 'v' + v, body: '', assets: [{ name: 'Partes-Urgentes.apk', browser_download_url: `https://github.com/${REPO}/releases/download/v${v}/Partes-Urgentes.apk` }] };
+    j = { tag_name: 'v' + v, body: '', assets: [{ name: PERFIL.apk, browser_download_url: `https://github.com/${REPO}/releases/download/v${v}/${PERFIL.apk}` }] };
   }
-  const a = j.assets.find(x => x.name === 'Partes-Urgentes.apk'); NUEVA = a && mayor(j.tag_name, VERSION_APP) ? { v: j.tag_name.replace(/^v/, ''), url: a.browser_download_url, notas: j.body || '' } : null; avisoVersion(); return NUEVA;
+  const a = j.assets.find(x => x.name === PERFIL.apk); NUEVA = a && mayor(j.tag_name, VERSION_APP) ? { v: j.tag_name.replace(/^v/, ''), url: a.browser_download_url, notas: j.body || '' } : null; avisoVersion(); return NUEVA;
 }
 function avisoVersion() {
   if (!NUEVA) return; if (BAJA) return franja('fversion', { t: BAJA, tipo: 'nueva' });

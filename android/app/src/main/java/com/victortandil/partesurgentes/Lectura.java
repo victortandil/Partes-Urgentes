@@ -54,7 +54,7 @@ public class Lectura extends Service {
         NotificationManager m = c.getSystemService(NotificationManager.class);
         NotificationChannel k = new NotificationChannel("version", "Actualizaciones", NotificationManager.IMPORTANCE_HIGH);
         m.createNotificationChannel(k);
-        m.notify(9, deAlerta(c, "SIPRE Gestión se actualizó", "Versión " + BuildConfig.VERSION_NAME + ". Tocar para abrirla", PendingIntent.getActivity(c, 5, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).setChannelId("version").build());
+        m.notify(9, deAlerta(c, c.getString(R.string.app_name) + " se actualizó", "Versión " + BuildConfig.VERSION_NAME + ". Tocar para abrirla", PendingIntent.getActivity(c, 5, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).setChannelId("version").build());
         try { c.startActivity(i); } catch (RuntimeException e) { Log.w(MainActivity.TAG, "Android no dejó reabrir: " + e.getMessage()); } // desde Android 10 suele quedar solo la notificación
     }
 
@@ -171,7 +171,7 @@ public class Lectura extends Service {
         PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String sub = proxima > 0 ? "Próxima lectura " + new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(proxima)) : null;
         Notification.Builder b = new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.ic_estado).setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.escudo)).setColor(getColor(R.color.marca))
-            .setContentTitle("SIPRE Gestión").setContentText(texto).setStyle(new Notification.BigTextStyle().bigText(sub == null ? texto : texto + "\n" + sub))
+            .setContentTitle(getString(R.string.app_name)).setContentText(texto).setStyle(new Notification.BigTextStyle().bigText(sub == null ? texto : texto + "\n" + sub))
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setCategory(Notification.CATEGORY_SERVICE).setVisibility(Notification.VISIBILITY_PUBLIC).setContentIntent(abrir)
             .addAction(new Notification.Action.Builder(null, "Leer ahora", aviso(this, LEER, 2)).build())
             .addAction(new Notification.Action.Builder(null, "Salir", aviso(this, SALIR, 3)).build());

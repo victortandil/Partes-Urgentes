@@ -121,7 +121,7 @@ function verAlerta(a) {
     [botonPedir(a.cpr, [deAlerta(a)]), ...pieInf(), el('button.btn.p', { onclick: intentar(() => marcaC(a, 'informar', nota.value)) }, est === 'informar' ? 'Guardar' : 'Para informar'), el('button.btn', { onclick: intentar(() => marcaC(a, 'verificado', nota.value)) }, 'Está aclarada'), est ? el('button.btn', { onclick: intentar(() => marcaC(a, '', '')) }, 'Volver a pendiente') : null]);
 }
 function textoInforme(l, cs) {
-  const r = ['INFORME DE CONTROL', 'Sub Coordinación Zonal de Seguridad Rural Tandil', `Fecha: ${fch(iso(new Date()))}`, '', 'Del cruce de los partes urgentes, planillas y cumplimientos recibidos surgen las siguientes diferencias, que se ponen en conocimiento para su verificación.'];
+  const r = ['INFORME DE CONTROL', PERFIL.titulo, `Fecha: ${fch(iso(new Date()))}`, '', 'Del cruce de los partes urgentes, planillas y cumplimientos recibidos surgen las siguientes diferencias, que se ponen en conocimiento para su verificación.'];
   for (const c of cs) { const x = l.filter(a => a.cpr === c); if (!x.length) continue; r.push('', `C.P.R. ${(PARTIDO_G[c] || c).toUpperCase()}`); for (const [t, n] of Object.entries(TEMAS_C)) { const y = x.filter(a => a.t === t); if (y.length) r.push('', n, ...y.map((a, i) => `${i + 1}. ${a.tit}.${a.tx ? ' ' + a.tx : ''}${a.f_ && a.f_.nota ? ` Observación: ${a.f_.nota}` : ''}`)); } }
   r.push('', 'Las diferencias señaladas pueden deberse a errores de carga y no implican por sí mismas una irregularidad.'); return r.join('\n');
 }
@@ -145,7 +145,7 @@ async function resumenControl() {
 }
 
 // ---------------------------------------------------------------- llamar o abrir WhatsApp
-const AREA = { Tandil: '249', Azul: '2281', 'Juárez': '2292', Rauch: '2297', 'Las Flores': '2244' };
+const AREA = Object.fromEntries(CPRS_P.map(c => [c, CPR_T[c].area]));
 function celularK(t, cpr) { // lleva cualquier forma de escribirlo a los diez dígitos nacionales
   let d = soloNum(t); if (d.length > 11 && d.startsWith('54')) d = d.slice(2); if (d.length === 11 && d[0] === '9') d = d.slice(1); d = d.replace(/^0+/, ''); if (d.length === 12) for (const n of [2, 3, 4]) if (d.slice(n, n + 2) === '15' && (n > 2 || d.startsWith('11'))) { d = d.slice(0, n) + d.slice(n + 2); break; }
   const a = AREA[cpr]; if (a && d.length === 12 - a.length && d.startsWith('15')) d = d.slice(2); if (a && d.length === 10 - a.length) d = a + d; return /^[1-3]\d{9}$/.test(d) ? d : '';

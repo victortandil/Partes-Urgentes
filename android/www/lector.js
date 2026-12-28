@@ -239,7 +239,7 @@ window.Lector = (() => {
     const ip = /\d{2}\s?-\s?\d{2}\s?-\s?\d{5,6}\s?-\s?\d{2}(?:\s?\/\s?\d{2})?/.exec(t), zn = norm(g('zona')), zona = /(?:SUB|SEMI|PERI)\s*-?URB/.test(zn) ? 'Suburbana' : zn.includes('RURAL') ? 'Rural' : zn.includes('URBAN') ? 'Urbana' : '';
     const lo = d.localidad.map(titulo).filter(Boolean); let partido = titulo(g('partido')), cu = cuartelRomano(g('cuartel'));
     if (!cu) { m = /(?:CUARTEL|CTEL\.?)\s+(?:(?:NRO|N)\s*[.°º]*\s*)?([IVXL]+|\d{1,2})\b/.exec(n); cu = m ? cuartelRomano(m[1]) : ''; }
-    let lugar = g('lugar'), loc = lo.length ? lo[lo.length - 1] : ''; const ciu = [partido, cpr || '', ...Object.keys(R.cpr), 'BENITO JUAREZ'].map(norm);
+    let lugar = g('lugar'), loc = lo.length ? lo[lo.length - 1] : ''; const ciu = [partido, cpr || '', ...PERFIL.cprs, 'BENITO JUAREZ'].map(norm);
     if (ciu.includes(norm(lugar)) && loc && !ciu.includes(norm(loc))) [lugar, loc] = [d.localidad.length < 2 ? g('localidad') : limpiar(d.localidad[d.localidad.length - 1]), titulo(lugar)];
     if (norm(partido) === 'BENITO JUAREZ') partido = 'Benito Juárez'; if (['BENITO JUAREZ', 'BTO. JUAREZ'].includes(norm(loc))) loc = 'Benito Juárez';
     const escl = /ESCLARECID/.test(n) && !/(?:NO|SIN|A)\s+(?:SER\s+)?ESCLARECID/.test(n) ? 'Sí' : ''; if (!L.sintesis) av.push('Falta la síntesis del hecho');
@@ -287,5 +287,5 @@ window.Lector = (() => {
     let fe = fs.find(cerca) || null; if (fe && fe !== fs[0]) av.push('La fecha de inicio es de otra planilla: se usó la de cierre'); else if (!fe) { fe = recibido ? recibido.slice(0, 10) : null; av.push(fs.length && fe ? 'La fecha de la planilla no es la del mail: se usó la del mail' : 'La planilla no tiene fecha: se usó la del mail'); }
     return fe ? { cpr, fecha: fe, efectivos, superficie: sup, recorren: rec, total: tot || mv.size, km, moviles: [...mv.values()], avisos: av } : null;
   }
-  return { texto, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: Object.keys(R.cpr) };
+  return { texto, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
 })();

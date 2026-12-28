@@ -11,9 +11,11 @@ import time
 import urllib.request
 from pathlib import Path
 
+from perfil import PERFIL
+
 REPO = "victortandil/Partes-Urgentes"
 API = os.environ.get("PARTES_PRUEBA_VERSIONES") or f"https://api.github.com/repos/{REPO}/releases/latest"
-ARCHIVO = "Partes-Urgentes-instalador.exe"
+ARCHIVO = PERFIL["instalador"]
 INSTALADA = bool(getattr(sys, "frozen", False)) and sys.platform == "win32"
 RAIZ = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 

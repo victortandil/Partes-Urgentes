@@ -1,0 +1,77 @@
+"""La app de la Coordinación: once CPR y varias casillas, en PC y en celular. Todo inventado."""
+import base64, http.cookiejar, json, os, subprocess, sys, tempfile, time, unicodedata, urllib.request
+from datetime import timedelta
+from pathlib import Path
+os.environ["PARTES_PERFIL"] = "coordinacion"
+from playwright.sync_api import sync_playwright
+import partes_inventados as P, servir_movil
+R = Path(__file__).resolve().parent.parent; SAL = R / "salida"; SAL.mkdir(exist_ok=True); MAL = []; A, B = "http://127.0.0.1:9401", "http://127.0.0.1:9402"
+def ok(n, c, d=""): print("OK " if c else "MAL", n, d, flush=True); c or MAL.append(n)
+def hasta(f, s=40):
+    t = time.time()
+    while time.time() - t < s:
+        try:
+            if r := f(): return r
+        except Exception: pass
+        time.sleep(.4)
+def gf(u, ruta, b=""): return json.load(urllib.request.urlopen(urllib.request.Request(u + ruta, b.encode())))
+C11 = ["Azul", "Tandil", "Benito Juárez", "Rauch", "Las Flores", "Olavarría", "Bolívar", "Laprida", "General La Madrid", "Tapalqué", "General Alvear"]
+CORTO = ["Azul", "Tandil", "Juárez", "Rauch", "Las Flores", "Olavarría", "Bolívar", "Laprida", "Lamadrid", "Tapalqué", "Alvear"]
+llano = s if False else lambda s: "".join(c for c in unicodedata.normalize("NFD", s.lower()) if c.isalpha())
+de = lambda c: f'"CPR {c}" <cpr{llano(c)}@ejemplo.test>'; D = lambda n: P.HOY - timedelta(days=n)
+def armar():
+    a, b = [], []
+    for i in range(33):
+        c = C11[i % 11]; a.append({**P.mail(3000 + i, de(c), f"P.U. {i + 1} abigeato", D(i * 3 + 1), [(f"PU {i + 1}.docx", P.parte(c, i + 1, D(i * 3 + 1), i + 1))]), "mid": f"op{i}"})
+    b += [{**m, "id": f"{0x19b000000000 + k:016x}"} for k, m in enumerate(a[:11])]  # los mismos mails, en la otra oficina
+    b.append(P.mail(3500, '"SCZSR TANDIL" <sczsr@ejemplo.test>', "Reenvio P.U. 12", D(30), [("PU 12.docx", base64.b64decode(a[11]["adj"][0]["b64"]))]))  # el mismo archivo, reenviado
+    b.append(P.mail(3501, '"OPERACIONES" <operaciones@ejemplo.test>', "P.U. interno", D(2), [("PU 13.docx", base64.b64decode(a[12]["adj"][0]["b64"]))]))  # de la propia Coordinación
+    for i in range(6): c = C11[5 + i]; b.append(P.mail(3600 + i, de(c), f"P.U. {90 + i} hurto", D(i + 2), [(f"PU {90 + i}.docx", P.parte(c, 90 + i, D(i + 2), 90 + i))]))
+    b.append(P.mail(3700, '"SCZSR OLAVARRIA" <subolavarria@ejemplo.test>', "CONTROL DIARIO AVL", D(1), [("AVL.docx", P.planilla("Laprida", D(1), [("93001", "SARGENTO LEG. 930.001 LEJANA FALSA"), ("93002", "RADIADO")]))]))
+    rp = P.xlsx({"Hoja1": [["0RD", "TIPO", "DESTINO", "PARTIDO", "JERARQUIA", "LEG.", "APELLIDO Y NOMBRES", "FUNCION", "SIT REVISTA", "REG. SCIO.", "HORARIO", "TELEFONO"], *[[k, "CDO", "CDO PREV RURAL " + c.upper(), c.upper(), "SARGENTO", 930001 + k, "INVENTO " + "ABCDEFGHIJK"[k] * 5, "OFICIAL DE SERVICIO", "ACTIVO", "48 HS", "DISCONTINUO", ""] for k, c in enumerate(C11)]]})
+    b.append(P.mail(3800, '"SCZSR OLAVARRIA" <subolavarria@ejemplo.test>', "CUMPLIMIENTO QUINCENAL PERSONAL", D(3), [("ANEXO RP2100.xlsx", rp)])); return a, b
+G = [subprocess.Popen(["node", str(R / "pruebas/google_falso.js"), p, c]) for p, c in (("9401", "operaciones@ejemplo.test"), ("9402", "personal@ejemplo.test"))]; servir_movil.abrir(8201)
+pc = subprocess.Popen([sys.executable, "app.py"], cwd=R / "pc", env={**os.environ, "PARTES_DATOS": tempfile.mkdtemp(), "PARTES_PRUEBA_LECTOR": A + "/exec"}, stdout=subprocess.DEVNULL)
+U = "http://127.0.0.1:8020"; op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+def api(ruta, metodo="GET", d=None):
+    try:
+        with op.open(urllib.request.Request(U + "/api/" + ruta, None if d is None else json.dumps(d).encode(), {"X-Partes": "1", "Content-Type": "application/json"}, method=metodo), timeout=60) as r: return json.load(r)
+    except urllib.error.HTTPError as e: return json.load(e)
+def cuentas(l): r = {}; [r.__setitem__(h["cpr"], r.get(h["cpr"], 0) + 1) for h in l]; return r
+ESPERA = {c: 3 + (k >= 5) for k, c in enumerate(CORTO)}
+try:
+    assert hasta(lambda: "instalado" in api("estado")) and hasta(lambda: gf(B, "/cuenta")); a, b = armar(); gf(A, "/mails", json.dumps(a)); gf(B, "/mails", json.dumps(b))
+    api("instalar", "POST", dict(usuario="prueba", nombre="Prueba", clave="12345678")); ok("once CPR", api("estado")["cprs"] == CORTO)
+    cod = api("lector/codigo", "POST", {}); [gf(u, "/codigo", cod["codigo"]) for u in (A, B)]
+    ok("no se suma otra sin la principal", "principal" in api("casillas", "POST", dict(url=B + "/exec")).get("error", "")); r = api("config/lector", "PUT", dict(url=A + "/exec", desde=(P.HOY - timedelta(days=350)).date().isoformat(), minutos=5, activo=True)); ok("casilla principal", r.get("casilla") == "operaciones@ejemplo.test", r)
+    ok("lee la principal", hasta(lambda: len(api("hechos")) == 33), len(api("hechos"))); time.sleep(1)
+    r = api("casillas", "POST", dict(url=B + "/exec", oficina="Personal")); ok("pide confirmar", r == {"casilla": "personal@ejemplo.test"}, r); r = api("casillas", "POST", dict(url=B + "/exec", oficina="Personal", confirmar=True)); ok("segunda casilla", r.get("ok"), r); ok("no se repite", "ya está" in api("casillas", "POST", dict(url=B + "/exec")).get("error", ""))
+    ok("suma sin repetir, PC", hasta(lambda: cuentas(api("hechos")) == ESPERA), cuentas(api("hechos"))); hasta(lambda: api("config")["casillas"][0].get("ultima")); ok("planilla que mandó la sub coordinación", [x["cpr"] for x in api("planillas")] == ["Laprida"], [x["cpr"] for x in api("planillas")])
+    gf(A, "/modo", "caido"); gf(B, "/mas", json.dumps([P.mail(3900, de("Tapalqué"), "P.U. 99 hurto", D(1), [("PU 99.docx", P.parte("Tapalqué", 99, D(1), 99))])])); r = api("correo/leer", "POST", {}); ok("una casilla caída no frena a la otra", len(api("hechos")) == 40 and "operaciones@" in " ".join(r.get("fallas", [])), r); gf(A, "/modo", ""); ESPERA["Tapalqué"] += 1
+    r = api("mails", "POST", dict(q='"P.U."')); ids = {m["id"].partition(":")[0] for m in r["mails"] if ":" in m["id"]}; ok("busca en las dos, sin repetir", ids and any(":" not in m["id"] for m in r["mails"]) and len({(m["asunto"], m["de"]) for m in r["mails"]}) == len(r["mails"]), r)
+    x = next(m for m in r["mails"] if ":" in m["id"]); ok("adjunto de la segunda", len(api("adjunto", "POST", dict(id=x["id"], n=0)).get("b64", "")) > 50)
+    pu2 = api("celular", "POST", dict(nombre="Jefe inventado"))["codigo"]
+    with sync_playwright() as p:
+        n = p.chromium.launch(args=["--enable-unsafe-swiftshader"]); E = []
+        def pag(url, w, h, ini=""):
+            c = n.new_context(viewport=dict(width=w, height=h)); c.grant_permissions(["clipboard-read", "clipboard-write"], origin=url.rstrip("/")); ini and c.add_init_script(ini); g = c.new_page(); g.on("pageerror", lambda e: E.append(str(e)[:300])); g.on("console", lambda m: m.type == "error" and not any(k in m.text for k in ("ERR_", "Failed to load", "net::")) and E.append(m.text[:300])); g.goto(url); return g
+        def recorrer(w, dn):
+            r = w.evaluate("""(async()=>{await traerControl();return {pr:PROPIA,p:REC.personal.length,pc:new Set(REC.personal.map(x=>x.cpr)).size,m:cprMail('CPR OLAVARRIA <cprolavarriapersonal@x>'),n:cprMail('OPERACIONES CZSRO <czsrolavarria.operaciones@x>'),d:['CDO.PREV.RURAL GRAL. LA MADRID','C.P.R. ALVEAR','COORDINACION OLAVARRIA','CPR BOLIVAR','CPR TAPALQUE'].map(cprEn),po:CPRS_P.every(c=>POLI[c].length&&adentro(c,...BASES[c]))||CPRS_P.filter(c=>!adentro(c,...BASES[c])),dp:CPRS_P.every(c=>DATOS_P[c])}})()""")
+            ok("reconoce las once dependencias, " + dn, r["pr"] == "Coordinación" and r["p"] == 11 and r["pc"] == 11 and r["m"] == "Olavarría" and r["n"] is None and r["d"] == ["Lamadrid", "Alvear", "Coordinación", "Bolívar", "Tapalqué"] and r["po"] is True and r["dp"], r)
+            for v in w.evaluate("Object.keys(CABEZAS)") + ["inicio", "mapa", "prevencion"]:
+                w.evaluate(f"S.f.per='todo';ir('{v}')"); time.sleep(.9); t = w.inner_text("#app"); ok(f"{v}, {dn}", len(t) > 60 and "undefined" not in t and "Sub Coordinación Zonal de Seguridad Rural Tandil" not in t and w.evaluate("document.documentElement.scrollWidth<=innerWidth"), t[:300] if "undefined" in t else "")
+                if v in ("inicio", "ajustes", "localidades", "datos", "recursos"): w.screenshot(path=SAL / f"coord_{v}_{dn}.png")
+            for v in w.evaluate("(()=>{ir('control');return 0})()") or ["ranking", "evol", "semana", "patrulla", "km", "salidas", "efectivos", "carga", "donde", "limites", "campos", "zonas", "destinos", "especiales", "vehi"]: w.evaluate(f"S.ctl.v='{v}';ir('control')"); time.sleep(.8); t = w.inner_text("#vista"); ok(f"control {v}, {dn}", len(t) > 30 and "undefined" not in t and "NaN" not in t, t[:200])
+            for c in CORTO: w.evaluate(f"S.loc.c='{c}';S.loc.v='resu';ir('localidades')"); time.sleep(.25); t = w.inner_text("#vista"); "undefined" in t and ok(f"localidad {c}, {dn}", False, t[:300])
+            w.evaluate("S.ctl.v='alertas';ir('hechos')"); time.sleep(.5); w.evaluate("window.__g=guardarArchivo;window.__p=null;guardarArchivo=async(b,n)=>{const a=new Uint8Array(await b.arrayBuffer());let s='';for(const c of a)s+=String.fromCharCode(c);__p=btoa(s)};0"); w.click("#cabeza .cpdf"); hasta(lambda: w.evaluate("!!window.__p"), 20)
+            f = SAL / f"coord_{dn}.pdf"; f.write_bytes(base64.b64decode(w.evaluate("__p"))); t = subprocess.run(["pdftotext", "-layout", str(f), "-"], capture_output=True, text=True).stdout; ok("PDF con el nombre de la Coordinación, " + dn, "Coordinación Zonal de Seguridad Rural Olavarría" in t and "Superintendencia de Seguridad Rural Cañuelas" in t and "SIPRE Coordinación" in t and "Sub Coordinación" not in t, t[:400]); w.evaluate("guardarArchivo=__g;ir('inicio')")
+        w = pag(U + "/", 1280, 860); w.fill("[name=usuario]", "prueba"); w.fill("[name=clave]", "12345678"); w.screenshot(path=SAL / "coord_ingreso.png"); ok("portada", "Coordinación Zonal de Seguridad Rural Olavarría" in w.inner_text("#app") and "Coordinación" in w.title(), w.title()); w.keyboard.press("Enter"); w.wait_for_selector("#marco"); time.sleep(1.5); recorrer(w, "PC"); w.evaluate("ir('ajustes')"); ok("lista de casillas, PC", hasta(lambda: "personal@ejemplo.test" in w.inner_text("#vista") and "operaciones@ejemplo.test" in w.inner_text("#vista"), 8), w.inner_text("#vista")[:500])
+        m = pag("http://127.0.0.1:8201/", 390, 844, "window.__prueba=true"); m.wait_for_selector("text=Escanear el código"); m.screenshot(path=SAL / "coord_cel_portada.png"); ok("portada del celular", "Coordinación Zonal de Seguridad Rural Olavarría" in m.inner_text("#app")); m.click("text=Pegar el código"); m.fill("[name=codigo]", pu2); m.click("form .btn.p"); m.wait_for_selector("#marco", timeout=30000)
+        c = lambda: cuentas(m.evaluate("HECHOS.map(h=>({cpr:h.cpr}))")); ok("suma sin repetir, celular", hasta(lambda: c() == ESPERA and m.evaluate("SIN.estado") == "listo", 90), [c(), m.evaluate("[SIN,faltan(true).length,casillas()]")]); ok("la segunda guarda aparte por dónde va", m.evaluate("casillas().every(b=>BD.mem.meta.get(mtDe(b,'ultima')))"))
+        r = m.evaluate("(async()=>{const r=await api('mails','POST',{q:'\"P.U.\"'}),x=r.mails.find(m=>m.id.includes(':')),a=await api('adjunto','POST',{id:x.id,n:0});return [r.mails.length,new Set(r.mails.map(m=>m.asunto+m.de)).size,a.b64.length>50]})()"); ok("busca en las dos, celular", r[0] == r[1] and r[2], r); recorrer(m, "celular")
+        m.evaluate("ir('ajustes')"); time.sleep(.5); m.click("text=Agregar otra casilla"); m.wait_for_selector("dialog >> text=Copiar appsscript.json"); m.fill("dialog [name=oficina]", "Repetida"); m.fill("dialog [name=url]", B + "/exec"); m.click("dialog >> text=Probar y agregar"); ok("no suma dos veces la misma, celular", hasta(lambda: "ya está conectada" in m.inner_text("dialog .err"), 10)); m.evaluate("$('dialog').close()")
+        cc = m.evaluate("(async()=>{const b=await armarCopia(true,false,'ABCD-EFGH-JKLM');return aB64(new Uint8Array(await b.arrayBuffer()))})()"); k = pag("http://127.0.0.1:8201/", 390, 844, "window.__prueba=true"); k.wait_for_selector("text=Escanear el código"); r = k.evaluate("async x=>{await abrirCopia(deB64(x),'ABCD-EFGH-JKLM');return [casillas().length,HECHOS.length]}", cc); ok("la copia lleva las dos casillas", r == [2, 40], r)
+        ok("sin errores de JavaScript", not E, E[:5]); n.close()
+finally:
+    pc.kill(); [g.kill() for g in G]
+print("TODO BIEN" if not MAL else "MAL:", MAL); sys.exit(bool(MAL))

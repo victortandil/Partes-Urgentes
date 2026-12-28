@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
                 bien = n > 0;
             } catch (Exception e) { Log.w(TAG, "copia: " + e.getMessage()); }
             if (bien && f.renameTo(entrada())) js("copia", "");
-            else { f.delete(); runOnUiThread(() -> android.widget.Toast.makeText(this, "Ese archivo no es una copia de SIPRE Gestión", android.widget.Toast.LENGTH_LONG).show()); }
+            else { f.delete(); runOnUiThread(() -> android.widget.Toast.makeText(this, "Ese archivo no es una copia de " + getString(R.string.app_name), android.widget.Toast.LENGTH_LONG).show()); }
         });
     }
 
@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER); c.setBackgroundColor(getColor(R.color.marca)); c.setPadding((int) (32 * d), 0, (int) (32 * d), 0); c.setClickable(true);
         ImageView i = new ImageView(this); i.setImageResource(R.mipmap.ic_fg); c.addView(i, new LinearLayout.LayoutParams((int) (260 * d), (int) (260 * d)));
-        TextView t = new TextView(this); t.setText("SIPRE Gestión"); t.setTextColor(Color.WHITE); t.setTextSize(24); t.setGravity(Gravity.CENTER); c.addView(t);
+        TextView t = new TextView(this); t.setText(R.string.app_name); t.setTextColor(Color.WHITE); t.setTextSize(24); t.setGravity(Gravity.CENTER); c.addView(t);
         aviso = new TextView(this); aviso.setTextColor(0xCCFFFFFF); aviso.setTextSize(16); aviso.setGravity(Gravity.CENTER); aviso.setPadding(0, (int) (12 * d), 0, (int) (20 * d)); aviso.setText("Desbloquear para ver los partes"); c.addView(aviso);
         Button b = new Button(this); b.setText("Desbloquear"); b.setAllCaps(false); b.setTextSize(16); b.setOnClickListener(v -> desbloquear()); c.addView(b);
         return c;
@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
             startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
             return;
         }
-        BiometricPrompt.Builder p = new BiometricPrompt.Builder(this).setTitle("SIPRE Gestión").setSubtitle("Confirmar que es usted");
+        BiometricPrompt.Builder p = new BiometricPrompt.Builder(this).setTitle(getString(R.string.app_name)).setSubtitle("Confirmar que es usted");
         if (Build.VERSION.SDK_INT >= 30) p.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
         else p.setDeviceCredentialAllowed(true);
         preguntando = true;

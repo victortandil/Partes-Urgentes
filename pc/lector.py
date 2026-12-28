@@ -11,11 +11,16 @@ import zipfile
 from datetime import date
 from xml.etree import ElementTree as ET
 
-CPRS = ["Azul", "Tandil", "Juárez", "Rauch", "Las Flores"]
-_CPR_RE = {
+from perfil import PERFIL
+
+CPRS = PERFIL["cprs"]
+_CPR_RE_T = {
     "Azul": r"AZUL", "Tandil": r"TANDIL", "Juárez": r"(?:BENITO\s+|B\.?\s*)?JUAREZ",
     "Rauch": r"RAUCH", "Las Flores": r"(?:LAS\s+)?FLORES",
+    "Olavarría": r"OLAVARRIA", "Bolívar": r"(?:SAN\s+CARLOS\s+DE\s+)?BOLIVAR", "Laprida": r"LAPRIDA", "Lamadrid": r"(?:(?:GENERAL|GRAL)\.?\s*)?LA\s?MADRID",
+    "Tapalqué": r"TAPALQUE", "Alvear": r"(?:(?:GENERAL|GRAL)\.?\s*)?ALVEAR",
 }
+_CPR_RE = {k: v for k, v in _CPR_RE_T.items() if k in CPRS}
 MAX_XML = 30_000_000
 
 

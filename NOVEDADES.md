@@ -1,3 +1,6 @@
+- Nueva app SIPRE Coordinación, sobre la misma base: los once CPR de la Coordinación Zonal Olavarría, con su nombre en la portada, los PDF y los mails. Se instala aparte
+- SIPRE Coordinación lee varias casillas, una por oficina, y cuenta una sola vez el mail o el archivo que llegó a dos
+- Mucho más rápida con muchos datos, sobre todo Hechos, Control y los antecedentes
 - La función registrada de cada efectivo (oficial de servicio, chofer, disponible, ayudante de guardia, mantenimiento y demás) aparece en todos los lugares donde se lo nombra: listados, fichas, partes, radiogramas, planillas de móviles, control y PDF
 - PDF en todas las pantallas con datos: el botón está arriba, en la franja azul, y saca lo que se ve con los filtros puestos. En las ventanas de listados y fichas está abajo
 - Los PDF de personal llevan la insignia de cada jerarquía y los chips de situación y función

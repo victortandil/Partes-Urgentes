@@ -31,10 +31,11 @@ function quienEs(n, cpr) {
   const l = de.filter(x => x.w.some(b => b[0] === w[0])); return w[0].length > 3 && l.length === 1 ? l[0] : null;
 }
 // en su CPR o, si no está ahí, en cualquiera: puede estar en comisión. Hace falta nombre y apellido y que haya uno solo
-const quienSea = (n, cpr) => quienEs(n, cpr) || (palN(n).length > 1 ? quienEs(n, '') : null), TROZO = new RegExp(`\\b${GRADO}`), actuantesBase = actuantes;
+const QC = { g: null, m: new Map() }, quienCpr = (n, cpr) => { if (QC.g !== GENTE) { QC.g = GENTE; QC.m = new Map(); } const k = `${cpr || ''}|${n}`; let r = QC.m.get(k); if (r === undefined) QC.m.set(k, r = quienEs(n, cpr) || null); return r; };
+const QS = { g: null, m: new Map() }, quienSea = (n, cpr) => { if (QS.g !== GENTE) { QS.g = GENTE; QS.m = new Map(); } const k = `${cpr || ''}|${n}`; let r = QS.m.get(k); if (r === undefined) QS.m.set(k, r = quienEs(n, cpr) || (palN(n).length > 1 ? quienEs(n, '') : null) || null); return r; }, TROZO = new RegExp(`\\b${GRADO}`), actuantesBase = actuantes;
 actuantes = function (h) {
   if (h._u && h._ug === GENTE && GENTE) return h._u; const b = actuantesBase(h); if (!GENTE) return b; const r = new Map(); for (const [l, n] of b) { const g = GENTE.por.get(legC(l)); r.set(legC(l), g ? g.n : n); }
-  for (const p of mayus([h.personal, h.confeccion].filter(Boolean).join(' \n ')).replace(/\([^)]*\)/g, ' ').split(TROZO).slice(1)) { if (/\d{2,3}[.,]?\s?\d{3}/.test(p.slice(0, 40))) continue; const w = (p.split(/[\n;]| Y /)[0].match(/[A-ZÑ]{3,}/g) || []).filter(x => !RESTO.has(x) && !GRADOS_N.has(x)).slice(0, 3); if (w.length < 2) continue; const e = quienEs(w.join(' '), h.cpr) || w.length > 2 && quienEs(w.slice(0, 2).join(' '), h.cpr) || quienSea(w.join(' '), h.cpr) || w.length > 2 && quienSea(w.slice(0, 2).join(' '), h.cpr); if (e && !r.has(e.l)) r.set(e.l, e.n); }
+  for (const p of mayus([h.personal, h.confeccion].filter(Boolean).join(' \n ')).replace(/\([^)]*\)/g, ' ').split(TROZO).slice(1)) { if (/\d{2,3}[.,]?\s?\d{3}/.test(p.slice(0, 40))) continue; const w = (p.split(/[\n;]| Y /)[0].match(/[A-ZÑ]{3,}/g) || []).filter(x => !RESTO.has(x) && !GRADOS_N.has(x)).slice(0, 3); if (w.length < 2) continue; const e = quienCpr(w.join(' '), h.cpr) || w.length > 2 && quienCpr(w.slice(0, 2).join(' '), h.cpr) || quienSea(w.join(' '), h.cpr) || w.length > 2 && quienSea(w.slice(0, 2).join(' '), h.cpr); if (e && !r.has(e.l)) r.set(e.l, e.n); }
   h._ug = GENTE; return h._u = r;
 };
 const variantes = id => { const g = GENTE && GENTE.por.get(id); if (!g) return null; const v = []; for (const n of g.nombres) { const k = palN(n).sort().join(' '); if (!v.some(x => x.k === k)) v.push({ k, n }); } return { ...g, dist: v.length > 1 ? v.map(x => x.n) : [] }; };

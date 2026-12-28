@@ -4,7 +4,7 @@ let WEB = {}, CTX = null, MAILS = [], salida = new Map(), cuenta = { listar: 0, 
 const firmados = b => [...b].map(x => x > 127 ? x - 256 : x);
 const Gmail = { Users: {
   Threads: { get: (yo, h) => ({ messages: MAILS.filter(m => (m.hilo || m.id) === h).sort((a, b) => a.fecha - b.fecha).map(m => ({ id: m.id, internalDate: String(m.fecha), snippet: m.texto || '', payload: { headers: [{ name: 'From', value: m.de }] } })) }) },
-  getProfile: () => ({ emailAddress: 'casilla@ejemplo.test' }),
+  getProfile: () => ({ emailAddress: process.argv[3] || 'casilla@ejemplo.test' }),
   Messages: {
     list(yo, o) {
       if (/filename:dmpt|filename:vademecum|subject:"(?:cop|orden de servicio)"/.test(o.q)) { const rx = /dmpt/.test(o.q) ? /dmpt/i : /vademecum/.test(o.q) ? /vademecum/i : /"cop"/.test(o.q) ? /c\.? ?o\.? ?p\b/i : /orden (de )?(scio|servicio)/i, l = MAILS.filter(m => !m.env && m.adj.length && (rx.test(m.asunto) || m.adj.some(a => rx.test(a.nombre)))); return { messages: l.length ? l.map(m => ({ id: m.id })) : undefined }; }
@@ -15,7 +15,7 @@ const Gmail = { Users: {
     },
     get(yo, id, o) {
       const m = MAILS.find(x => x.id === id); if (!m) throw new Error('Requested entity was not found.');
-      const headers = [['From', m.de], ['Subject', m.asunto], ['Message-ID', `<${m.id}@ejemplo.test>`]].map(([name, value]) => ({ name, value }));
+      const headers = [['From', m.de], ['Subject', m.asunto], ['Message-ID', `<${m.mid || m.id}@ejemplo.test>`]].map(([name, value]) => ({ name, value }));
       if (o.format === 'metadata') return { id, threadId: m.hilo || id, internalDate: String(m.fecha), payload: { headers: [...headers, { name: 'To', value: m.para || '' }] } };
       return { id, snippet: m.texto || '', internalDate: String(m.fecha), payload: { mimeType: 'multipart/mixed', filename: '', headers, parts: [{ mimeType: 'text/plain', filename: '', body: { size: 3, data: firmados(Buffer.from(m.texto || 'hola')) } }, ...m.adj.map((a, i) => ({ mimeType: a.nombre.endsWith('pdf') ? 'application/pdf' : 'application/octet-stream', filename: a.nombre, body: { attachmentId: String(i), size: a.b64.length } }))] } };
     },

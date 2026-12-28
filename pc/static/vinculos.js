@@ -1,6 +1,7 @@
 'use strict';
 // Todo lo que tiene registro se puede tocar: personas, DNI, patentes, IPP, legajos, móviles, lugares y partes. Acá se reconocen y se arma lo vinculado.
-const mayus = s => (s || '').split('').map(c => { const b = c.normalize('NFD')[0].toUpperCase(); return b.length === 1 ? b : c; }).join('');
+// conserva el largo: las posiciones sirven para el texto original. Las letras con acento se resuelven una sola vez
+const SIN_T = new Map(), sinT = c => { let b = SIN_T.get(c); if (b === undefined) { b = c.normalize('NFD')[0].toUpperCase(); if (b.length !== 1) b = c; SIN_T.set(c, b); } return b; }, mayus = s => (s || '').replace(/[a-z]+/g, x => x.toUpperCase()).replace(/[^\x00-\x7f]/g, sinT);
 const soloNum = s => (s || '').replace(/\D/g, ''), nombreK = s => mayus(s).replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
 // clave de una persona: el DNI y, si no hay, el nombre completo. Los menores y los anónimos no se vinculan
 function personaK(p) { const d = soloNum(p.dni), n = nombreK(p.nombre); if (+p.edad && +p.edad < 18) return ''; return /^\d{6,9}$/.test(d) && !/^0+$/.test(d) ? d : n.length > 4 && n.includes(' ') && !ANON.test(n) ? n : ''; }

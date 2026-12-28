@@ -17,6 +17,7 @@ from pathlib import Path
 from correo import ErrorCorreo
 from excel import OMITIR
 from lector import norm
+from perfil import PERFIL, cpr_en
 
 PRUEBA = os.environ.get("PARTES_PRUEBA_LECTOR", "")  # solo para las pruebas automáticas
 DIRECCION = re.compile(r"https://script\.google\.com/(?:a/macros/[\w.-]+/|macros/(?:u/\d+/)?)s/[\w-]{20,}/exec")
@@ -39,7 +40,7 @@ def codigo(clave):
 
 def direccion(t):
     t = str(t or "").strip()
-    if PRUEBA and t == PRUEBA:
+    if PRUEBA and re.fullmatch(r"http://127\.0\.0\.1:\d+/exec", t):
         return t
     m = DIRECCION.search(t)
     if m:
@@ -52,10 +53,11 @@ def direccion(t):
 
 
 # Gmail permite 6000 unidades por minuto: listar gasta 5, los datos de un mail 20 y bajarlo con adjuntos unas 100. Se usa algo menos.
-TOPE, VENTANA, _usos = 4800, 1.2 if PRUEBA else 62, []
+TOPE, VENTANA, _USOS = 4800, 1.2 if PRUEBA else 62, {}  # el límite es por cuenta
 
 
-def _cupo(n):
+def _cupo(n, url=""):
+    _usos = _USOS.setdefault(url, [])
     while True:
         h = time.monotonic()
         _usos[:] = [x for x in _usos if h - x[0] < VENTANA]
@@ -79,7 +81,7 @@ class _MasDespacio(Exception):
 
 
 def _pedir(url, clave, tipo, **d):
-    _cupo({"datos": 20, "textos": 20, "hilos": 40, "buscar": 405, "adjunto": 45, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))))
+    _cupo({"datos": 20, "textos": 20, "hilos": 40, "buscar": 405, "adjunto": 45, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))), url)
     cuerpo = json.dumps({"k": clave, "t": tipo, **d}).encode()
     ultimo = "Google no responde. Se vuelve a intentar en la próxima lectura."
     for i in range(3):
@@ -122,12 +124,50 @@ def _pedir(url, clave, tipo, **d):
     raise ErrorCorreo(ultimo)
 
 
+def marca(direccion_):
+    """Con varias casillas, cada una lleva su marca adelante de los identificadores. La misma que arma el celular."""
+    h = 2166136261
+    for x in direccion_.lower():
+        h = ((h ^ ord(x)) * 16777619) & 0xFFFFFFFF
+    return f"k{h:08x}"
+
+
+def hablar(conf, tipo, **d):
+    """Pide a la casilla de conf. Si no es la principal, los identificadores entran y salen con su marca."""
+    t = conf.get("tag")
+    if not t:
+        return pedir(conf["url"], conf["clave"], tipo, **d)
+    n = len(t) + 1
+    if d.get("id"):
+        d["id"] = d["id"][n:]
+    if d.get("ids"):
+        d["ids"] = [i[n:] for i in d["ids"]]
+    j = pedir(conf["url"], conf["clave"], tipo, **d)
+    if j.get("ids"):
+        j["ids"] = [f"{t}:{i}" for i in j["ids"]]
+    for m in j.get("mails", ()):
+        m["id"] = f"{t}:{m['id']}"
+    for o in j.get("hilos", ()):
+        o["id"], o["hilo"] = f"{t}:{o['id']}", f"{t}:{o['hilo']}"
+    return j
+
+
+def propias(conf):
+    return {x.lower() for x in (conf.get("casilla", ""), *conf.get("todas", ())) if x}
+
+
 def cpr_de(de):
     """CPR que figura en el nombre o la dirección del remitente."""
     q = norm(" ".join(email.utils.parseaddr(de))).replace(".", "")
-    if "CPR" not in q and "PREVENCION RURAL" not in q:
+    if "CPR" not in q and "PREVENCION RURAL" not in q or "CZSR" in q or "COORDINACION" in q:
         return None
-    return next((c for k, c in (("AZUL", "Azul"), ("JUAREZ", "Juárez"), ("RAUCH", "Rauch"), ("FLORES", "Las Flores"), ("TANDIL", "Tandil")) if k in q), None)
+    return cpr_en(q)
+
+
+def superior(de):
+    """En la Coordinación también interesan los mails de las sub coordinaciones: el CPR sale del contenido."""
+    q = norm(de).replace(".", "")
+    return PERFIL["varias"] and bool(re.search(r"CZSR|COORDINACION|SUB ?COORD", q))
 
 
 def interesa(de, asunto, conocido, fecha=0):
@@ -147,19 +187,19 @@ def leer_agenda(conf, ya):
         desde = max(desde, int(conf["agenda"]) - 5 * 86400)
     empezo = int(time.time())
     while True:
-        j = pedir(conf["url"], conf["clave"], "listar", desde=desde, pag=pag, agenda=True)
+        j = hablar(conf, "listar", desde=desde, pag=pag, agenda=True)
         faltan += [i for i in j["ids"] if not ya(i)]
         pag = j.get("pag")
         if not pag:
             break
-    casilla = conf.get("casilla", "").lower()
+    casilla = propias(conf)
     for k in range(0, len(faltan), 20):
-        r += [m for m in pedir(conf["url"], conf["clave"], "textos", ids=faltan[k:k + 20])["mails"] if email.utils.parseaddr(m["de"])[1].lower() != casilla]
+        r += [m for m in hablar(conf, "textos", ids=faltan[k:k + 20])["mails"] if email.utils.parseaddr(m["de"])[1].lower() not in casilla]
     conf["agenda"] = empezo
     return r
 
 
-PROPIA = "Sub Coordinación"
+PROPIA = PERFIL["propia"]
 
 
 def leer_ordenes(conf, guardados):
@@ -172,17 +212,17 @@ def leer_ordenes(conf, guardados):
     for cual in ("env", "rec"):
         pag = None
         while True:
-            j = pedir(conf["url"], conf["clave"], "listar", desde=desde, pag=pag, ordenes=cual)
+            j = hablar(conf, "listar", desde=desde, pag=pag, ordenes=cual)
             ids += [i for i in j["ids"] if i not in vistos]
             pag = j.get("pag")
             if not pag:
                 break
     if empezo - int(conf.get("ordenes_repaso") or 0) > (0 if PRUEBA else 3000):  # las recientes se vuelven a mirar: pueden haber contestado
-        ids += [d["id"] for d in guardados.values() if d["fecha"] / 1000 > empezo - 21 * 86400]
+        ids += [d["id"] for d in guardados.values() if d["fecha"] / 1000 > empezo - 21 * 86400 and str(d["id"]).partition(":")[0] == (conf.get("tag") or str(d["id"]))]
         conf["ordenes_repaso"] = empezo
     ids = list(dict.fromkeys(ids))
     for k in range(0, len(ids), 20):
-        r += pedir(conf["url"], conf["clave"], "hilos", ids=ids[k:k + 20])["hilos"]
+        r += hablar(conf, "hilos", ids=ids[k:k + 20])["hilos"]
     conf["ordenes"] = empezo
     return r
 
@@ -194,15 +234,15 @@ def leer_enviados(conf, ya, procesar, anotar):
     empezo, faltan, pag, xls = int(time.time()), [], None, {"xls": True, "omitir": OMITIR.pattern}
     desde = max(empezo - DIAS_PLANILLAS * 86400, int(conf.get("enviados") or 0) - 3 * 86400)
     while True:
-        j = pedir(conf["url"], conf["clave"], "listar", desde=desde, pag=pag, enviados=True, **xls)
+        j = hablar(conf, "listar", desde=desde, pag=pag, enviados=True, **xls)
         faltan += [i for i in j["ids"] if not ya(i)]
         pag = j.get("pag")
         if not pag:
             break
     for k in range(0, len(faltan), 50):
-        cola = {m["id"]: m for m in pedir(conf["url"], conf["clave"], "datos", ids=faltan[k:k + 50])["mails"]}
+        cola = {m["id"]: m for m in hablar(conf, "datos", ids=faltan[k:k + 50])["mails"]}
         while cola:
-            r = pedir(conf["url"], conf["clave"], "bajar", ids=list(cola)[:8], **xls)["mails"]
+            r = hablar(conf, "bajar", ids=list(cola)[:8], **xls)["mails"]
             if not r:
                 raise ErrorCorreo("El lector no entregó los adjuntos enviados. Se reintenta en la próxima lectura.")
             for m in r:
@@ -217,13 +257,13 @@ def leer_enviados(conf, ya, procesar, anotar):
 
 def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
     """ya_leido(id), conocido(de) -> CPR o None, procesar(info, adjuntos), avanzar(ids, ultima). Devuelve cuántos mails nuevos leyó."""
-    def hablar(tipo, **d):
+    def pide(tipo, **d):
         if parar():
             raise ErrorCorreo("La lectura se detuvo para cambiar la configuración.")
-        return pedir(conf["url"], conf["clave"], tipo, **d)
+        return hablar(conf, tipo, **d)
     empezo = int(time.time())
     if conf.get("version", 1) < VERSION:
-        conf["version"] = hablar("quien").get("version", 1)
+        conf["version"] = pide("quien").get("version", 1)
     xls = {"xls": True, "omitir": OMITIR.pattern} if conf["version"] >= 2 else {}
     desde = int(datetime.combine(date.fromisoformat(conf["desde"]), datetime.min.time(), ARGENTINA).timestamp())
     desde_conf = desde
@@ -231,7 +271,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
         desde = max(desde, int(conf["ultima"]) - 3 * 86400)  # margen por si un mail entró tarde
     faltan, pag = [], None
     while True:
-        r = hablar("listar", desde=desde, pag=pag, **xls)
+        r = pide("listar", desde=desde, pag=pag, **xls)
         faltan += [i for i in r["ids"] if not ya_leido(i)]
         pag = r.get("pag")
         if not pag:
@@ -240,21 +280,21 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
         # primera lectura con esta versión: vuelve por lo que antes se salteaba (radiogramas y, con el lector nuevo, Excel)
         viejos, pag = [], None
         while True:
-            r = hablar("listar", desde=max(empezo - DIAS_PLANILLAS * 86400, desde_conf), pag=pag, **xls)
+            r = pide("listar", desde=max(empezo - DIAS_PLANILLAS * 86400, desde_conf), pag=pag, **xls)
             viejos += [i for i in r["ids"] if i not in faltan]
             pag = r.get("pag")
             if not pag:
                 break
         for k in range(0, len(viejos), 50):
-            faltan += [m["id"] for m in hablar("datos", ids=viejos[k:k + 50])["mails"] if conocido(m["de"]) and not SENAL.search(norm(m["asunto"]))]
+            faltan += [m["id"] for m in pide("datos", ids=viejos[k:k + 50])["mails"] if conocido(m["de"]) and not SENAL.search(norm(m["asunto"]))]
     conf["repaso"] = 3 if conf["version"] >= 2 else 1  # 3: también traslados y carrera del personal
-    casilla, cola = conf.get("casilla", "").lower(), []
+    casilla, cola = propias(conf), []
     for k in range(0, len(faltan), 50):
         ajenos = []
-        for m in hablar("datos", ids=faltan[k:k + 50])["mails"]:
+        for m in pide("datos", ids=faltan[k:k + 50])["mails"]:
             dir_ = email.utils.parseaddr(m["de"])[1].lower()
             cpr = conocido(m["de"])
-            if dir_ != casilla and interesa(m["de"], m["asunto"], cpr, m["fecha"]):
+            if dir_ not in casilla and interesa(m["de"], m["asunto"], cpr or superior(m["de"]), m["fecha"]):
                 cola.append((m["fecha"], m["id"], m, dir_, cpr))
             else:
                 ajenos.append(m["id"])
@@ -264,7 +304,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
     avance(0, total)
     while cola:
         g = {x[1]: x for x in cola[:8]}
-        r = hablar("bajar", ids=list(g), pdf=True, **xls)["mails"]
+        r = pide("bajar", ids=list(g), pdf=True, **xls)["mails"]
         if not r:
             raise ErrorCorreo("El lector no entregó los adjuntos. Se reintenta en la próxima lectura.")
         for m in r:

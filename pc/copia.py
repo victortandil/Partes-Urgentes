@@ -23,7 +23,7 @@ def abrir(gz):
         if not all(isinstance(j.get(k), list) for k in ("docs", "mails", "edits", "meta")):
             raise ValueError
     except (zlib.error, ValueError, AttributeError):
-        raise ErrorCorreo("La copia está incompleta o no es de SIPRE Gestión.") from None
+        raise ErrorCorreo("La copia está incompleta o no es de esta app.") from None
     return j
 
 
@@ -181,4 +181,22 @@ def cargar(m, c, j):
             if seg(de) and not malos:
                 conf[a] = seg(de)
         m.cfg_poner(c, "correo", conf)
+    # ---- las casillas de las otras oficinas, con el mismo lector
+    if conf.get("metodo") == "google":
+        l = m.cfg(c, "casillas", [])
+        hay = {str(conf.get("casilla", "")).lower(), *(x["casilla"].lower() for x in l)}
+        todo = not malos and all(v.get("listo") for v in mails.values()) and all(f"mes-{a}-{q}" in meta for a, q in meses_de(j))
+        for b in (j.get("mas") or [])[:14]:
+            try:
+                x = {"url": casilla.direccion(b.get("u")), "casilla": _t(b.get("c"), 200), "oficina": _t(b.get("o"), 40), "tag": casilla.marca(_t(b.get("c"), 200)), "version": 4}
+            except (ErrorCorreo, AttributeError):
+                continue
+            if not x["casilla"] or x["casilla"].lower() in hay:
+                continue
+            u = int((meta.get(x["tag"] + "~ultima") or 0) / 1000)
+            if u and todo and all(f"{x['tag']}~mes-{a}-{q}" in meta for a, q in meses_de(j)):
+                x.update(ultima=u, repaso=3)
+            l.append(x)
+            hay.add(x["casilla"].lower())
+        m.cfg_poner(c, "casillas", l)
     return n

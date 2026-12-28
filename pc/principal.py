@@ -9,7 +9,9 @@ import time
 import urllib.request
 import webbrowser
 
-PUERTO = 8011 if "--demo" in sys.argv else 8010
+from perfil import PERFIL
+
+PUERTO = PERFIL["puerto"] + (1 if "--demo" in sys.argv else 0)
 URL = f"http://localhost:{PUERTO}"
 
 
@@ -55,8 +57,8 @@ def main():
         threading.Event().wait()
     import pystray
     from PIL import Image
-    pystray.Icon("partes", Image.open(m.BASE / "static" / "icono.png"), "SIPRE Gestión", pystray.Menu(
-        pystray.MenuItem("Abrir SIPRE Gestión", lambda i, _: ventana(), default=True),
+    pystray.Icon("partes", Image.open(m.BASE / "static" / "icono.png"), PERFIL["app"], pystray.Menu(
+        pystray.MenuItem("Abrir " + PERFIL["app"], lambda i, _: ventana(), default=True),
         pystray.MenuItem("Salir (deja de leer mails)", lambda i, _: (i.stop(), os._exit(0))))).run()
 
 

@@ -67,7 +67,7 @@ const Papel = (() => {
   }
   return { orden, anexo, dmpt, vademecum, G };
 })();
-const Lector_CPRS = ['Azul', 'Tandil', 'Juárez', 'Rauch', 'Las Flores'];
+const Lector_CPRS = CPRS_P;
 
 // texto de un PDF hecho por computadora (los D.M.P.T. lo son); un PDF escaneado no tiene texto
 async function pdfTexto(b) {

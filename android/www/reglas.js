@@ -308,6 +308,12 @@ window.REGLAS = {
   "Tandil": "TANDIL",
   "Juárez": "(?:BENITO\\s+|B\\.?\\s*)?JUAREZ",
   "Rauch": "RAUCH",
-  "Las Flores": "(?:LAS\\s+)?FLORES"
+  "Las Flores": "(?:LAS\\s+)?FLORES",
+  "Olavarría": "OLAVARRIA",
+  "Bolívar": "(?:SAN\\s+CARLOS\\s+DE\\s+)?BOLIVAR",
+  "Laprida": "LAPRIDA",
+  "Lamadrid": "(?:(?:GENERAL|GRAL)\\.?\\s*)?LA\\s?MADRID",
+  "Tapalqué": "TAPALQUE",
+  "Alvear": "(?:(?:GENERAL|GRAL)\\.?\\s*)?ALVEAR"
  }
 };

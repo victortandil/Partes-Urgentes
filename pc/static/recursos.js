@@ -1,9 +1,9 @@
 'use strict';
 // Cumplimientos (planillas de Excel) y radiogramas de los CPR. La PC y el celular entregan las hojas como texto; acá se interpretan, igual en los dos.
-const PROPIA = 'Sub Coordinación', nomDep = c => c === PROPIA ? c : 'CPR ' + c;
+const PROPIA = PERFIL.propia, nomDep = c => c === PROPIA ? c : 'CPR ' + c;
 const Recursos = (() => {
   const N = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[°º]/g, '').replace(/\s+/g, ' ').trim(), titulo = s => (s || '').toLowerCase().replace(/(^|[\s.(\-])([a-zñáéíóúü])/g, (m, a, b) => a + b.toUpperCase());
-  const cprDe = t => { const q = N(t).replace(/\./g, ''); return /\bSC?ZSR|SUB ?-?(?:COORD|JEF)/.test(q) ? PROPIA : /JUAREZ/.test(q) ? 'Juárez' : /LAS FLORES/.test(q) ? 'Las Flores' : /RAUCH/.test(q) ? 'Rauch' : /\bAZUL\b/.test(q) ? 'Azul' : /TANDIL/.test(q) ? 'Tandil' : null; };
+  const cprDe = t => { const q = N(t).replace(/\./g, ''); if (RX_PROPIA.test(q)) return PROPIA; const c = cprHalla(q, true); return c === 'Las Flores' && !/LAS FLORES/.test(q) ? null : c; };
   const VACIO = /^(?:NO POSEEN?|NO CONSTA|NO LEGIBLE|NO|S\/?N|S\/?D|N\/?C|SIN DATOS?|-+|0)$/, val = s => VACIO.test(N(s)) ? '' : (s || '').trim(), leg = s => { const d = (s || '').replace(/[.\s]/g, ''); return /^\d{5,6}$/.test(d) ? d : ''; }, serieK = s => N(s).replace(/[^A-Z0-9]/g, '');
   // fechas como vienen: 2027-01-14, 14/01/2027, 13/08/2.026, 2027
   function fecha(s) {
@@ -47,7 +47,7 @@ const Recursos = (() => {
       if (cab && clase === 'fono' && cab.telefono === undefined) { const c = f.findIndex(x => /^CELULAR/.test(N(x))); if (c >= 0) { cab.telefono = c; continue; } }
       if (!cab) { if (ll.length) tit.push(ll.slice(0, 3).join(' ')); continue; }
       if (!clase) continue; const d = {}; for (const [k, c] of Object.entries(cab)) d[k] = k === 'dep' ? c.map(x => f[x] || '').find(cprDe) || '' : (f[c] || '').trim();
-      const cpr = libro.cpr === PROPIA && clase !== 'contacto' ? PROPIA : cprDe(d.dep) || libro.cpr, x = armar(clase, d, cpr); if (x) r.push(x);
+      const cpr = !ES_COORD && libro.cpr === PROPIA && clase !== 'contacto' ? PROPIA : cprDe(d.dep) || libro.cpr, x = armar(clase, d, cpr); if (x) r.push(x);
     }
     return r.length || cab && clase ? r : matriz(h, libro);
   }
@@ -136,7 +136,7 @@ const Recursos = (() => {
     const fuentes = new Map(), entregas = [], operHist = [], recHist = [], licHist = [], hist = [], dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5), radios = datos.radios.map(radio).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora) || b.recibido.localeCompare(a.recibido));
     for (const l of [...datos.libros].sort((a, b) => a.recibido.localeCompare(b.recibido))) {
       const c = l.cpr || l.hojas.map(h => h.f.slice(0, 40).map(f => cprDe(f.join(' '))).find(Boolean)).find(Boolean), lb = { ...l, cpr: c }, tipos = new Set(); if (!c) continue;
-      for (const h of l.hojas) { const xs = hoja(h, lb), g = new Map(); for (const x of xs) if (x.cpr) { if (x.t === 'recorrida') { recHist.push(x); continue; } if (x.t === 'operativo') operHist.push({ ...x, rec: l.recibido }); if (x.t === 'licencia') { licHist.push({ ...x }); if (/BIMESTRAL/.test(N(l.nombre))) continue; } g.has(x.t) ? g.get(x.t).push(x) : g.set(x.t, [x]); } for (const [t, v] of g) if (HIST.has(t)) hist.push({ cpr: c, t, rec: l.recibido, nombre: l.nombre, hoja: h.h, xs: v.filter(x => x.cpr === c) }); for (const [t, v] of g) { tipos.add(t); for (const cp of new Set(v.map(x => x.cpr))) { if (l.cpr && cp !== l.cpr && t !== 'contacto') continue; const cab = t === 'licencia' ? '' : N(h.h) + '|' + N((h.f.find(f => f.filter(Boolean).length > 4) || []).join('|')).slice(0, 200); fuentes.set([cp, t, cab].join('|'), { cpr: cp, t, rec: l.recibido, nombre: l.nombre, hoja: h.h, xs: v.filter(x => x.cpr === cp) }); } } }
+      for (const h of l.hojas) { const xs = hoja(h, lb), g = new Map(); for (const x of xs) if (x.cpr) { if (x.t === 'recorrida') { recHist.push(x); continue; } if (x.t === 'operativo') operHist.push({ ...x, rec: l.recibido }); if (x.t === 'licencia') { licHist.push({ ...x }); if (/BIMESTRAL/.test(N(l.nombre))) continue; } g.has(x.t) ? g.get(x.t).push(x) : g.set(x.t, [x]); } for (const [t, v] of g) if (HIST.has(t)) hist.push({ cpr: c, t, rec: l.recibido, nombre: l.nombre, hoja: h.h, xs: v.filter(x => x.cpr === c) }); for (const [t, v] of g) { tipos.add(t); for (const cp of new Set(v.map(x => x.cpr))) { if (l.cpr && cp !== l.cpr && t !== 'contacto' && !(ES_COORD && l.cpr === PROPIA)) continue; const cab = t === 'licencia' ? '' : N(h.h) + '|' + N((h.f.find(f => f.filter(Boolean).length > 4) || []).join('|')).slice(0, 200); fuentes.set([cp, t, cab].join('|'), { cpr: cp, t, rec: l.recibido, nombre: l.nombre, hoja: h.h, xs: v.filter(x => x.cpr === cp) }); } } }
       entregas.push({ cpr: c, recibido: l.recibido, nombre: l.nombre, tipos: [...tipos] });
     }
     const R = { personal: [], conducir: [], licencia: [], movil: [], chaleco: [], arma: [], equipo: [], total: [], operativo: [], contacto: [], fono: [], datos: [], auto: [], mant: [], carrera: [], traslado: [], junta: [] }, avisos = [], ojo = (cpr, tx, g) => { if (!avisos.some(a => a.cpr === cpr && a.tx === tx)) avisos.push({ cpr, tx, g: !!g }); }, sr = r => r.length === 5 ? r.slice(0, 2) + '.' + r.slice(2) : r, fc = f => f ? f.split('-').reverse().join('/') : '';
@@ -201,7 +201,7 @@ function vencimientos(R, cs) {
 }
 const enLicencia = (R, l) => R.licencia.find(x => x.legajo === l && !x.vencida && (!x.desde || x.desde <= iso(new Date())));
 // ---------------------------------------------------------------- lugares: todo abre en Google Maps
-const PARTIDO_G = { 'Juárez': 'Benito Juárez' };
+const PARTIDO_G = Object.fromEntries(CPRS_P.filter(c => CPR_T[c].g).map(c => [c, CPR_T[c].g]));
 const urlMapa = (lugar, cpr, lat, lon) => 'https://www.google.com/maps/search/?api=1&query=' + (lat && lon ? `${lat},${lon}` : encodeURIComponent([lugar, PARTIDO_G[cpr] || cpr, 'Buenos Aires, Argentina'].filter(Boolean).join(', ')));
 const enMapa = (txt, lugar, cpr, lat, lon, cl) => el('a' + (cl || '.vin'), { href: urlMapa(lugar, cpr, lat, lon), target: '_blank', rel: 'noopener noreferrer', title: lat && lon ? 'Abrir en Google Maps' : 'Buscar en Google Maps' }, txt);
 // coordenadas, QTH y rutas con kilómetro dentro de un texto corrido
@@ -323,7 +323,7 @@ function textoAviso(cpr, l) {
   const de = g => l.filter(x => x.g === g), it = (x, f) => `- ${x.t === 'conducir' ? `Licencia de conducir de ${x.a}, ${legT(x.id[1])}` : x.t === 'licencia' ? `${x.a}, ${legT(x.id[1])}, ${x.b.split(':')[0]} sin alta ni prórroga informada` : x.a}${f ? `: ${f}` : ''}`, r = [`Señor Jefe del C.P.R. ${PARTIDO_G[cpr] || cpr}:`, '', de('vencido').length || de('pronto').length ? 'Según los cumplimientos que envió esa dependencia, hay vencimientos para renovar. Se detallan para que puedan tramitarlos con tiempo.' : 'En los cumplimientos que envió esa dependencia faltan fechas de vencimiento. Se detallan para poder avisar con tiempo cuando haya que renovar.'], sec = (t, a, f) => { if (a.length) r.push('', t, ...a.map(x => it(x, f(x)))); };
   sec('VENCIDOS', de('vencido'), x => /^\d{4}$/.test(x.f) ? `venció en ${x.f}` : `venció el ${fch(x.f)}`); sec('POR VENCER', de('pronto'), x => `vence el ${fch(x.f)}`);
   for (const [g, t] of [['anio', 'SE INFORMÓ SOLO EL AÑO (indicar día y mes)'], ['sin', 'SIN VENCIMIENTO INFORMADO (indicar la fecha)']]) sec(t, de(g), x => g === 'anio' ? x.f : '');
-  r.push('', 'Se solicita informar a esta sub coordinación el trámite realizado y, si algún dato no es correcto, corregirlo en el próximo cumplimiento.', '', 'Sub Coordinación Zonal de Seguridad Rural Tandil'); return r.join('\n');
+  r.push('', 'Se solicita informar a esta ' + PROPIA_M + ' el trámite realizado y, si algún dato no es correcto, corregirlo en el próximo cumplimiento.', '', PERFIL.titulo); return r.join('\n');
 }
 function avisarPorMail(cpr, l, R) {
   const usa = new Set(['vencido', 'pronto']), para = el('input', { type: 'email', value: R.direcciones[cpr] || '', placeholder: 'mail de la dependencia', 'aria-label': 'Para' }), asunto = el('input', { value: `Vencimientos a renovar, C.P.R. ${PARTIDO_G[cpr] || cpr}`, 'aria-label': 'Asunto' }), txt = el('textarea', { rows: 14, 'aria-label': 'Mensaje' }), armar = () => { txt.value = textoAviso(cpr, l.filter(x => usa.has(x.g))); };

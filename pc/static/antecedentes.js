@@ -22,9 +22,10 @@ function ante() {
   }
   // también cuenta si el relato lo nombra aunque no figure entre las personas
   const T = S.hechos.map(h => [h, mayus(textoH(h)).replace(/(\d)[.,](?=\d{3})/g, '$1')]); const NP_ = new Map(); for (const p of menciones()) nombreK(p.nombre).split(' ').slice(1).forEach(x => NP_.set(x, (NP_.get(x) || new Set()).add(p.k)));
+  const PAL = new Map(), DIG = new Map(), mete = (m, k, i) => { const l = m.get(k); if (!l) m.set(k, [i]); else if (l[l.length - 1] !== i) l.push(i); }; T.forEach(([, t], i) => { for (const x of t.match(/\w+/g) || []) mete(PAL, x, i); for (const x of t.match(/\d+/g) || []) mete(DIG, x, i); }); // índice de palabras: no hace falta recorrer todos los partes por cada persona
   // alcanza con apellido y primer nombre; si lo primero parece un nombre de pila, hacen falta los tres
   for (const g of m.values()) { const w = nombreK(g.n).split(' ').filter(x => x.length > 2), pila_ = w.length > 2 && [...(NP_.get(w[0]) || [])].some(k => k !== g.k), rx = w.length < 2 ? null : pila_ ? new RegExp(`\\b${w[0]}\\W{1,3}${w[1]}\\W{1,3}${w[2]}\\b|\\b${w[2]}\\W{1,3}${w[0]}\\W{1,3}${w[1]}\\b`) : new RegExp(`\\b${w[0]}\\W{1,3}${w[1]}\\b|\\b${w[1]}\\b(?:\\W{1,3}${w[2] || w[1]})?\\W{1,3}${w[0]}\\b`), dn = /^\d+$/.test(g.k) ? new RegExp(`(?<!\\d)${g.k}(?!\\d)`) : null;
-    for (const [h, t] of T) if (!g.ap.has(h.id) && !g.mal.has(h.id)) { const d = dn && t.includes(g.k) && dn.test(t), i = rx && t.includes(w[0]) ? t.search(rx) : -1; if (d || i >= 0) g.ap.set(h.id, { h, rol: '', nom: !d, visto: RX_VISTO.test(t.slice(Math.max(0, (i >= 0 ? i : t.search(dn)) - 160), (i >= 0 ? i : t.search(dn)) + 200)) }); } }
+    for (const [h, t] of [...new Set([...(rx && PAL.get(w[0]) || []), ...(dn && DIG.get(g.k) || [])])].sort((a, b) => a - b).map(i => T[i])) if (!g.ap.has(h.id) && !g.mal.has(h.id)) { const d = dn && t.includes(g.k) && dn.test(t), i = rx && t.includes(w[0]) ? t.search(rx) : -1; if (d || i >= 0) g.ap.set(h.id, { h, rol: '', nom: !d, visto: RX_VISTO.test(t.slice(Math.max(0, (i >= 0 ? i : t.search(dn)) - 160), (i >= 0 ? i : t.search(dn)) + 200)) }); } }
   ANTE = { de: S.hechos, p: PERS, f: ANTE_F, m, por: new Map() }; return ANTE;
 }
 const cuandoH = h => +dia(h.fecha) + (/^\d\d?:\d\d/.test(h.hora || '') ? (+h.hora.split(':')[0] * 60 + +h.hora.split(':')[1].slice(0, 2)) * 6e4 : 0);
@@ -32,7 +33,9 @@ const mismaZona = (a, b) => { if (a.lat !== null && b.lat !== null) { const d = 
 // lo que hubo antes de un hecho
 function previosA(h) {
   const A = ante(); if (!A || !h || !h.fecha || !esDelito(h)) return []; if (A.por.has(h.id)) return A.por.get(h.id); const rep = kH(h), r = [];
-  for (const g of A.m.values()) for (const a of g.ap.values()) { const x = a.h; if (x.id === h.id || !x.fecha || kH(x) === rep) continue; const n = Math.round((dia(h.fecha) - dia(x.fecha)) / D1); if (n < 0 || n > DIAS_P || n === 0 && !(/^\d/.test(h.hora || '') && /^\d/.test(x.hora || '') && cuandoH(x) < cuandoH(h))) continue; const z = mismaZona(h, x); if (!z) continue;
+  if (!A.dias) { A.dias = new Map(); for (const g of A.m.values()) for (const a of g.ap.values()) if (a.h.fecha) { const l = A.dias.get(a.h.fecha) || []; if (!l.length) A.dias.set(a.h.fecha, l); l.push([g, a]); } } // por día, para mirar solo los que cuentan
+  const d0 = dia(h.fecha), cerca = []; for (let i = 0; i <= DIAS_P; i++) { const l = A.dias.get(iso(mas(d0, -i))); if (l) cerca.push(...l); }
+  for (const [g, a] of cerca) { const x = a.h; if (x.id === h.id || !x.fecha || kH(x) === rep) continue; const n = Math.round((dia(h.fecha) - dia(x.fecha)) / D1); if (n < 0 || n > DIAS_P || n === 0 && !(/^\d/.test(h.hora || '') && /^\d/.test(x.hora || '') && cuandoH(x) < cuandoH(h))) continue; const z = mismaZona(h, x); if (!z) continue;
     const c = g.c.filter(y => !y.h || y.h.id !== h.id); if (!c.length) continue; r.push({ g, x, n, d: z.d, c, nom: a.nom, propio: g.ap.has(h.id) && g.ap.get(h.id).rol === 'Imputado', q: contrav(x) ? a.rol ? 'se le labró una infracción' : a.visto ? 'fue visto, según una infracción' : 'aparece nombrado en una infracción' : a.rol === 'Imputado' ? esDelito(x) ? 'fue imputado en otro hecho' : 'fue identificado' : a.visto ? 'fue visto, según el parte' : 'aparece nombrado en el parte' }); }
   r.sort((a, b) => b.propio - a.propio || a.n - b.n || (a.d ?? 99) - (b.d ?? 99)); A.por.set(h.id, r); return r;
 }

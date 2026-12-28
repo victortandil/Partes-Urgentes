@@ -1,19 +1,32 @@
 ﻿; Instalador por usuario: no pide permisos de administrador y no toca los datos guardados
 ; La carpeta y el programa conservan el nombre anterior para que se actualice encima y no se pierdan los datos
-#define Nombre "SIPRE Gestión"
+; Con /DCoord se arma SIPRE Coordinación: otro programa, otra carpeta y otros datos
+#ifdef Coord
+  #define Nombre "SIPRE Coordinación"
+  #define Id "{{C4E0B7D2-8A15-4F3E-B6A9-51D7F20C6E83}"
+  #define Exe "SipreCoordinacion"
+  #define Carpeta "SIPRE Coordinacion"
+  #define Salida "SIPRE-Coordinacion-instalador"
+#else
+  #define Nombre "SIPRE Gestión"
+  #define Id "{{7B1E5C0A-52C6-4C5B-9F0E-3A6B6E0D9C41}"
+  #define Exe "PartesUrgentes"
+  #define Carpeta "Partes Urgentes"
+  #define Salida "Partes-Urgentes-instalador"
+#endif
 [Setup]
-AppId={{7B1E5C0A-52C6-4C5B-9F0E-3A6B6E0D9C41}
+AppId={#Id}
 AppName={#Nombre}
 AppVersion={#Version}
 AppPublisher=victortandil
-DefaultDirName={localappdata}\Programs\Partes Urgentes
+DefaultDirName={localappdata}\Programs\{#Carpeta}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=Partes-Urgentes-instalador
+OutputBaseFilename={#Salida}
 SetupIconFile=icono.ico
-UninstallDisplayIcon={app}\PartesUrgentes.exe
+UninstallDisplayIcon={app}\{#Exe}.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -24,21 +37,23 @@ CloseApplications=no
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
+#ifndef Coord
 ; accesos directos con el nombre anterior
 Type: files; Name: "{userdesktop}\Partes Urgentes.lnk"
 Type: files; Name: "{userprograms}\Partes Urgentes.lnk"
 Type: files; Name: "{userstartup}\Partes Urgentes.lnk"
+#endif
 [Files]
-Source: "..\dist\PartesUrgentes\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\dist\{#Exe}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 [Icons]
-Name: "{userdesktop}\{#Nombre}"; Filename: "{app}\PartesUrgentes.exe"
-Name: "{userprograms}\{#Nombre}"; Filename: "{app}\PartesUrgentes.exe"
-Name: "{userstartup}\{#Nombre}"; Filename: "{app}\PartesUrgentes.exe"; Parameters: "--fondo"
+Name: "{userdesktop}\{#Nombre}"; Filename: "{app}\{#Exe}.exe"
+Name: "{userprograms}\{#Nombre}"; Filename: "{app}\{#Exe}.exe"
+Name: "{userstartup}\{#Nombre}"; Filename: "{app}\{#Exe}.exe"; Parameters: "--fondo"
 [Run]
-Filename: "{app}\PartesUrgentes.exe"; Description: "Abrir {#Nombre}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\PartesUrgentes.exe"; Parameters: "--fondo"; Flags: nowait; Check: Reabrir
+Filename: "{app}\{#Exe}.exe"; Description: "Abrir {#Nombre}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#Exe}.exe"; Parameters: "--fondo"; Flags: nowait; Check: Reabrir
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM PartesUrgentes.exe"; Flags: runhidden; RunOnceId: "Cerrar"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#Exe}.exe"; Flags: runhidden; RunOnceId: "Cerrar"
 [Code]
 function Reabrir: Boolean;
 begin
@@ -47,7 +62,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var R: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM PartesUrgentes.exe', '', SW_HIDE, ewWaitUntilTerminated, R);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#Exe}.exe', '', SW_HIDE, ewWaitUntilTerminated, R);
   Sleep(1200);
   Result := '';
 end;
