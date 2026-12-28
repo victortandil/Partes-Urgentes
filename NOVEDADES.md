@@ -1,3 +1,8 @@
+- Operativos especiales (Sol a Sol, fines de semana largos y otros), en Control y en Agenda: días, horarios, turnos, puestos, cantidad pedida, efectivos designados con su destino, licencias que se superponen y partes que hicieron
+- Comisiones y refuerzos: la app lee los listados de personal afectado que manda Operaciones (Sol a Sol, fines de semana largos y otros) y muestra en la ficha del efectivo dónde está y hasta cuándo. También se puede cargar a mano
+- Corregido: un efectivo en comisión, en un operativo o en recorrida sin operativo aparecía como sin actividad
+- Se reconoce al efectivo que firma un parte en un CPR que no es el suyo
+- Corregido: algunas licencias mostraban el día de inicio igual al de finalización, y algunos nombres sumaban palabras que no eran del nombre
 - Aspecto nuevo: cada hecho con su ícono y color, agrupados por día; cada CPR con su color y la silueta de su partido
 - Cada sección tiene un encabezado con el número principal y su tendencia
 - Las ventanas suben desde abajo y se cierran arrastrándolas; las pestañas se cambian deslizando

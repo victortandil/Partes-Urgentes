@@ -33,7 +33,7 @@ const Agenda = (() => {
     for (const [k, d] of Object.entries(marcas)) if (k.startsWith('E|')) { let j; try { j = JSON.parse(d.campo || 'null'); } catch { continue; } if (!j) continue; if (k.startsWith('E|mano|')) { if (!j.borrado) m.set(k, { id: k, mano: true, tit: j.tit, f: j.f, h: j.h || '', lug: j.lug || '', org: j.org || '', texto: '', adj: [], mids: [], est: j.est || '', quien: j.quien || '', nota: d.nota || '' }); } else if (m.has(k)) Object.assign(m.get(k), { est: j.est || '', quien: j.quien || '', nota: d.nota || '', ...(j.f ? { f: j.f } : {}), ...(j.h ? { h: j.h } : {}), ...(j.lug ? { lug: j.lug } : {}), oculto: !!j.borrado }); }
     return [...m.values()].filter(x => !x.oculto).sort((a, b) => (a.f + a.h).localeCompare(b.f + b.h));
   }
-  return { leer, armar, fechas };
+  return { leer, armar, fechas, hora };
 })();
 async function traerAgenda() { const [l, f] = await Promise.all([api('agenda'), api('fichas')]); return Agenda.armar(l, f); }
 const cuandoE = e => e.f ? `${dia(e.f).toLocaleDateString('es-AR', { weekday: 'long' }).replace(/^./, c => c.toUpperCase())} ${fch(e.f)}${e.h ? ', ' + e.h + ' hs' : ''}` : 'Sin fecha en el mail', EST_E = { va: 'Se va a ir', si: 'Se asistió', no: 'No se asistió' };
