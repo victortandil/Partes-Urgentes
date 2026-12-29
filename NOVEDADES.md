@@ -1,3 +1,7 @@
+- Corregido en Android: faltaba el personal de la propia dependencia en Vencimientos, Cumplimientos y el buscador. El celular vuelve a leer, una sola vez, los mails enviados de los últimos 100 días y completa lo que falte. Si uno falla, sigue con los demás y reintenta. En Ajustes se ve cuántas planillas enviadas tiene cargadas
+- Insignia y enlace también cuando el parte escribe la jerarquía, el escalafón y el legajo antes del nombre: "Oficial (E.G) Leg. ... Apellido, Nombre". "Oficial" solo se toma como Oficial de Policía
+- Autoridad que interviene: si el parte dice oficina de SENASA o juzgado de faltas local, se agregan dirección con mapa, teléfono, mail, horario y quién está a cargo, con la fuente. También lo que dice el vademécum del CPR. Está además en el resumen de cada localidad
+- Dependencias: dirección, coordenadas, Google Maps, cómo llegar, teléfono y mail de cada CPR, de la planilla que manda. Corregido: en algunos CPR aparecía el mail en lugar de la dirección
 - Delitos en el relato: cada parte se lee oración por oración y se avisa si cuenta un posible delito que no nombra (por ejemplo, romper un alambrado para entrar a cazar). Trae el artículo, la pena, la frase del parte y qué conviene agregar
 - Distintivo Posible delito en las listas cuando el relato es claro y no figura ninguna fiscalía. Si es solo un indicio, se ve en la ficha
 - Control: vista nueva Delitos sin mencionar. También entra en el informe mensual y en el pedido por mail al CPR

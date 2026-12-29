@@ -14,9 +14,9 @@ function rangosEn(t) {
   const q = mayus(t || ''), W = [...q.matchAll(/[A-Z0-9]+/g)].map(m => ({ s: m[0], i: m.index, f: m.index + m[0].length })), pega = (a, b) => /^[ \t.°º\-]{0,4}$/.test(q.slice(a.f, b.i)), r = [];
   for (let n = 0; n < W.length; n++) {
     let k = '', z = 0; for (let c = 5; c > 0 && !k; c--) { const s = W.slice(n, n + c); if (s.length < c || s.some((w, j) => j && !pega(s[j - 1], w))) continue; k = jerK(s.map(w => w.s).join(' ')); if (k) z = n + c; } if (!k) continue;
-    let j = z; while (j < W.length && j < z + 5 && (/^(?:LEG|LEGAJO|LP|N|NRO|EG|CDO)$/.test(W[j].s) || /^\d+$/.test(W[j].s)) && /^[^\n;,]{0,5}$/.test(q.slice(W[j - 1].f, W[j].i))) j++;
+    let j = z; while (j < W.length && j < z + 9 && (/^(?:LEG|LEGAJO|LEGAJOS|LP|N|NRO|RO|EG|E|G|C|D|O|CDO|COMANDO|GENERAL|ESC)$/.test(W[j].s) || /^\d+$/.test(W[j].s)) && /^[^\n;,]{0,5}$/.test(q.slice(W[j - 1].f, W[j].i))) j++;
     const w = []; for (; j < W.length && w.length < 4; j++) { const x = W[j], sep = w.length || j > z ? q.slice(W[j - 1].f, x.i) : q.slice(W[z - 1].f, x.i); if (!/^[A-Z]{2,}$/.test(x.s) || NO_NOM.has(x.s) || GRADOS_N.has(x.s) || jerK(x.s)) break; if (w.length ? !(/^[ \t]{1,3}$/.test(sep) || w.length === 1 && /^,[ \t]?$/.test(sep)) : !/^[ \t.:()\-°º]{1,5}$/.test(sep)) break; w.push(x); }
-    if (w.filter(x => x.s.length > 2).length > 1) r.push({ i: w[0].i, f: w[w.length - 1].f, k, w: w.map(x => x.s) }); n = z - 1;
+    if (w.filter(x => x.s.length > 2).length > 1) { const m = /(?<![\d.,])(\d{2,3})[.,]?(\d{3})(?![.,]?\d)/.exec(q.slice(W[z - 1].f, w[0].i)); r.push({ i: w[0].i, f: w[w.length - 1].f, k, w: w.map(x => x.s), leg: m ? m[1] + m[2] : '' }); } n = z - 1;
   } return r;
 }
 const casiN = (a, b) => { if (a === b) return true; if (a.length < 6 || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1); };

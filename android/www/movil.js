@@ -156,6 +156,7 @@ async function anotar(mid, m, adj) {
     const nom = a.nombre, rot = Lector.norm(m.asunto + ' ' + nom), x = { mid, i: Math.min(i, 7), archivo: nom, asunto: m.asunto, de: m.de, cprMail: m.cpr, url: '', recibido: +new Date(m.fecha) || 0, fecha: iso(new Date(m.fecha)), importa: /\bP\.?\s?U\b|PARTE\s+URG/.test(rot) && !RUIDO.test(rot) };
     if (a.pdf) x.error = 'Llegó en PDF: hay que cargarlo a mano'; else if (a.error) x.error = a.error;
     else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (varias()) { const z = await repetido(b, m, `${mid}#${i}`); if (z.rep) { i++; continue; } x.h = z.h; HUE.set(z.h, `${mid}#${i}`); } if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } if (m.env) { i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
+    if (m.env && x.error) Registro.anotar('lectura', 'planilla enviada por la ' + PROPIA_M, x.error);
     if (m.env) { i++; continue; }
     if (!x.error || x.importa) BD.poner('docs', `${mid}#${i}`, x); i++;
   }
@@ -163,7 +164,7 @@ async function anotar(mid, m, adj) {
 }
 const deLEE = k => !LEE || (LEE.t ? k.startsWith(LEE.t + ':') : !/^k[0-9a-f]{8}:/.test(k)), faltan = todas => [...BD.mem.mails].filter(([k, m]) => !m.listo && (todas || deLEE(k))).sort((a, b) => a[1].fecha < b[1].fecha ? 1 : -1);
 async function vaciarCola() {
-  const cola = faltan(), libre = new Map(cola); let t = Date.now(), n = 0;
+  const cola = faltan().filter(([, m]) => !m.env), libre = new Map(cola); let t = Date.now(), n = 0;
   const obrero = async () => {
     for (let g; (g = [...libre.keys()].filter(i => !BD.mem.mails.get(i).listo || libre.delete(i) && 0).slice(0, 6)).length;) {
       const m = new Map(g.map(i => [i, libre.get(i)])); g.forEach(i => libre.delete(i));
@@ -174,11 +175,17 @@ async function vaciarCola() {
   };
   await Promise.all([obrero(), obrero(), obrero()]);
 }
-// cumplimientos y radiogramas que mandó la propia sub coordinación
+// cumplimientos y radiogramas que mandó la propia sub coordinación. Son mails pesados: se bajan de a uno, y si uno falla se anota y se sigue con los demás
 async function leerEnviados() {
-  const u = BD.mem.meta.get(MT('envUlt')), h = Date.now(), faltan = []; let pag; do { const p = await pedir('listar', { ...xls(), enviados: true, desde: seg(Math.max(h - 100 * 864e5, u ? u - 3 * 864e5 : 0)), pag }); faltan.push(...p.ids.filter(i => !BD.mem.mails.has(i))); pag = p.pag; } while (pag);
-  for (let i = 0; i < faltan.length; i += 50) for (const m of (await pedir('datos', { ids: faltan.slice(i, i + 50) })).mails) BD.poner('mails', m.id, { listo: false, env: true, cpr: PROPIA, asunto: m.asunto, de: '', fecha: new Date(m.fecha).toISOString() });
-  await vaciarCola(); BD.poner('meta', MT('envUlt'), h);
+  const u = BD.mem.meta.get(MT('envUlt')), h = Date.now(), rep = !BD.mem.meta.get(MT('envRep')), con = rep ? new Set([...BD.mem.docs.values()].map(x => x.mid)) : null, falta = i => { const m = BD.mem.mails.get(i); return !m || rep && (m.env ? m.listo && (!con.has(i) || /PERSONAL|LOGIST|MENSUAL|BIMESTRAL|CUMPL/.test(Lector.norm(m.asunto || ''))) : !!m.nada && !m.rep); }, ids = []; // rep: una sola vez, vuelve por los enviados que quedaron marcados sin haberse cargado
+  let pag; do { const p = await pedir('listar', { ...xls(), enviados: true, desde: seg(Math.max(h - 100 * 864e5, u && !rep ? u - 3 * 864e5 : 0)), pag }); ids.push(...p.ids.filter(falta)); pag = p.pag; } while (pag);
+  for (let i = 0; i < ids.length; i += 50) for (const m of (await pedir('datos', { ids: ids.slice(i, i + 50) })).mails) BD.poner('mails', m.id, { listo: false, env: true, cpr: PROPIA, asunto: m.asunto, de: '', fecha: new Date(m.fecha).toISOString() });
+  BD.poner('meta', MT('envUlt'), h); BD.poner('meta', MT('envRep'), 1);
+  let t = Date.now(); for (const [id, m] of [...BD.mem.mails].filter(([k, x]) => x.env && !x.listo && deLEE(k)).sort((a, b) => a[1].fecha < b[1].fecha ? 1 : -1)) {
+    try { const r = (await pedir('bajar', { ids: [id], ...xls() })).mails; if (!r.length) throw new Corte('El lector no entregó los adjuntos.'); await anotar(id, m, r[0].adj); }
+    catch (e) { if (!VIN || e.tipo) throw e; const n = (m.falla || 0) + 1; Registro.anotar('lectura', 'planilla enviada por la ' + PROPIA_M, `${e.message} Intento ${n} de 6.`); BD.poner('mails', id, { ...m, falla: n, listo: n >= 6 }); }
+    if (Date.now() - t > 8000) { t = Date.now(); mostrar(); }
+  }
 }
 // órdenes y radiogramas de los últimos 90 días y quién los contestó
 async function leerOrdenes() {
@@ -497,7 +504,7 @@ window.__volver = atrasDeTodo;
 verAjustes = () => {
   const sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h), dos = (t, t2, f) => { const b = el('button.btn.peligro', { onclick: intentar(async () => { if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = t2; return; } await f(); }) }, t); return b; };
   const u = BD.mem.meta.get('ultima'), cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length;
-  $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la ' + PROPIA_M, el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. ${N && N.minutos ? `Se lee cada ${N.minutos()} minutos, aunque la app esté minimizada.` : 'Se actualiza cada vez que se abre la app.'}` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'), S.est.lector_viejo ? el('button.btn', { onclick: intentar(actualizarLector) }, 'Actualizar el lector') : null), elegirMeses(async () => { avisar(mesesLeer().some(faltaMes) ? 'Guardado. Se leen los meses que faltan.' : 'Guardado. Lo ya cargado no se borra.', 7000); if (corriendo) await corriendo; sincronizar(); }), el('p.sub', {}, `Se lee desde el 1 de ${MESN[mesesLeer().pop().getMonth()]}. Con menos de 3 meses, Control y Estadísticas tienen poco para comparar.`)),
+  $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la ' + PROPIA_M, el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), (() => { const l = [...RECURSOS.libros, ...RECURSOS.radios].filter(x => x.cpr === PROPIA), f = [...BD.mem.mails.values()].filter(m => m.env && !m.listo).length; return el('p.sub', {}, `Planillas y radiogramas enviados por la ${PROPIA_M}: ${l.length}${l.length ? `, el último del ${fch(l.map(x => x.recibido.slice(0, 10)).sort().pop())}` : ''}.${f ? ` Faltan bajar ${f}.` : ''}`); })(), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. ${N && N.minutos ? `Se lee cada ${N.minutos()} minutos, aunque la app esté minimizada.` : 'Se actualiza cada vez que se abre la app.'}` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'), S.est.lector_viejo ? el('button.btn', { onclick: intentar(actualizarLector) }, 'Actualizar el lector') : null), elegirMeses(async () => { avisar(mesesLeer().some(faltaMes) ? 'Guardado. Se leen los meses que faltan.' : 'Guardado. Lo ya cargado no se borra.', 7000); if (corriendo) await corriendo; sincronizar(); }), el('p.sub', {}, `Se lee desde el 1 de ${MESN[mesesLeer().pop().getMonth()]}. Con menos de 3 meses, Control y Estadísticas tienen poco para comparar.`)),
     PERFIL.varias || varias() ? sec('Casillas de las oficinas', el('p', {}, 'Se leen una después de otra. El mail que llegó a dos oficinas se cuenta una sola vez.'), ...listaCasillas(), el('p', { style: 'margin:12px 0 0' }, el('button.btn', { onclick: intentar(agregarCasilla) }, 'Agregar otra casilla'))) : null,
     NP && N.minutos ? sec('En segundo plano', el('p', {}, 'La app queda en memoria y sigue leyendo la casilla. En la barra de notificaciones se ve qué está haciendo.'),
       el('label.c', {}, 'Leer cada', el('select', { onchange: e => { N.ponerMinutos(+e.target.value); avisar('Guardado.'); setTimeout(verAjustes, 300); } }, opciones([['5', '5 minutos'], ['15', '15 minutos'], ['30', '30 minutos'], ['60', '1 hora'], ['120', '2 horas']], String(N.minutos())))),
