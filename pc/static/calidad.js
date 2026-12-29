@@ -63,7 +63,7 @@ const Calidad = (() => {
 })();
 const firmesQ = h => Calidad.de(h).filter(p => !p.dud);
 // segundo distintivo de las listas: el parte tiene algo para corregir además de la norma
-const distQ = h => { const l = regla(firmesQ, h) || []; return l.length ? el('span.et.norma.falt', { title: l.map(p => p.c).join('. ') }, l.every(p => p.q === 'dato') ? 'Faltan datos' : 'Dato a corregir') : null; };
+const distQ = h => { const l = regla(firmesQ, h) || [], s = l.length ? [] : regla(firmesC, h) || []; if (s.length) return el('span.et.norma.falt', { title: s.map(Cotejo.titC).join('. ') }, 'Dato a corregir'); return l.length ? el('span.et.norma.falt', { title: l.map(p => p.c).join('. ') }, l.every(p => p.q === 'dato') ? 'Faltan datos' : 'Dato a corregir') : null; };
 function bloqueCalidad(h) {
   const l = Calidad.de(h); if (!l.length) return null; const orden = l.slice().sort((a, b) => a.dud - b.dud);
   return [el('h3', {}, 'Control del parte'), el('div.enc' + (l.some(p => !p.dud) ? '.mal' : '.dud'), {}, orden.map(p => el('div.encp', {}, el('p', {}, el('b', {}, p.dud ? 'Para confirmar. ' : TIPO_Q[p.q] + '. '), p.t), el('p.sub', {}, `Por qué: ${p.porque}.`), p.o ? el('p', {}, el('button.vin', { type: 'button', onclick: () => ficha(p.o.id) }, `Ver el ${pu(p.o)}`)) : null)), el('p.sub', {}, 'Es una revisión automática del texto. Puede que el dato esté en el acta y no en el parte.'))];

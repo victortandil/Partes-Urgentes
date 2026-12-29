@@ -1,3 +1,8 @@
+- Sugerencias de corrección: cada móvil, legajo, nombre, chaleco, arma, patente, DNI, fecha, hora, ley y orden se compara con todas las fuentes. Muestra lo que figura, lo que puede ser correcto y en qué se basa. Está en Control y en el detalle de cada parte
+- Informe de correcciones por dependencia, también de la propia, agrupado por oficina: Guardia, Judiciales, Operaciones, Personal y Logística. En pantalla, en PDF y por mail al CPR
+- Está bien así: marca un dato como correcto y no se vuelve a sugerir
+- Infracciones: una palabra clave con un error de tipeo ya no hace perder la falta
+- Siglas: MDA, Ministerio de Desarrollo Agrario, y AGAI, Auditoría General de Asuntos Internos
 - Vademécum: se lee completo en PDF y en Word, sin tocar nada si llega por mail, o con el botón Cargar vademécum, en CPR, Entidades
 - Cuarteles de cada partido, con quién los recorre y los partes de cada uno. También en el detalle del parte y en el informe mensual
 - Para corregir en el vademécum: datos repetidos, cuentas que no cierran, cuarteles que no coinciden y faltantes, con el botón para pedirlo por mail al CPR
