@@ -9,6 +9,7 @@ import excel
 import lector
 import secreto
 from correo import ErrorCorreo
+from perfil import PERFIL
 
 TOPE = 400_000_000
 
@@ -24,6 +25,8 @@ def abrir(gz):
             raise ValueError
     except (zlib.error, ValueError, AttributeError):
         raise ErrorCorreo("La copia está incompleta o no es de esta app.") from None
+    if j.get("app", "tandil") != PERFIL["id"]:
+        raise ErrorCorreo(f"Esa copia es de otra app SIPRE. En {PERFIL['app']} se abren solo las suyas.")
     return j
 
 

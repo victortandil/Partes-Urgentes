@@ -18,6 +18,7 @@ jobs:
       - run: pip install -r pc/requirements.txt playwright && playwright install --with-deps chromium && sudo apt-get install -y poppler-utils
       - run: python pruebas/correo_clave.py
       - run: python pruebas/reglas.py --ver
+      - run: python pruebas/paridad.py
       - run: python pruebas/lectura.py
       - run: python pruebas/coordinacion.py
       - uses: actions/upload-artifact@v4
@@ -25,7 +26,7 @@ jobs:
         with: { name: capturas-navegador, path: salida }
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,6 +59,9 @@ jobs:
       - name: Instalar, usar y actualizar
         env: { PYTHONUTF8: '1' }
         run: python pruebas/windows.py
+      - name: Instalar y usar SIPRE Coordinación, con la otra instalada
+        env: { PYTHONUTF8: '1' }
+        run: python pruebas/windows.py coord
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: 'dist/*-instalador.exe' }
   android:
@@ -85,6 +89,8 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk ../Partes-Urgentes.apk; ls -la ../Partes-Urgentes.apk
           gradle --no-daemon assembleRelease -Pperfil=coordinacion; cp app/build/outputs/apk/release/app-release.apk ../SIPRE-Coordinacion.apk; ls -la ../SIPRE-Coordinacion.apk
           unzip -p ../SIPRE-Coordinacion.apk assets/www/static/perfil.js | grep -q '"coordinacion"'; unzip -p ../Partes-Urgentes.apk assets/www/static/perfil.js | grep -q '"tandil"'
+          python3 ../pruebas/paridad.py ../Partes-Urgentes.apk,../SIPRE-Coordinacion.apk
+          gradle --no-daemon assembleDebug -Pperfil=coordinacion; cp app/build/outputs/apk/debug/app-debug.apk ../coord-debug.apk
           gradle --no-daemon assembleDebug
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs ../Partes-Urgentes.apk | grep SHA-256
       - name: Preparar emulador
@@ -96,17 +102,17 @@ jobs:
         id: emu1
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 12414864, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 12414864, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app coord }
       - name: Segundo intento si se cerró el emulador
         id: emu2
         continue-on-error: true
         if: steps.emu1.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 10696886, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, emulator-build: 10696886, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app coord }
       - name: Tercer intento si se cerró el emulador
         if: steps.emu2.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: python pruebas/emulador.py app coord }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas-android, path: salida }
@@ -114,7 +120,7 @@ jobs:
         if: always()
         run: cd salida && git init -q -b capturas-android && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$GITHUB_SHA" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" capturas-android
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: '*.apk' }
+        with: { name: android, path: "Partes-Urgentes.apk\nSIPRE-Coordinacion.apk" }
   publicar:
     needs: [datos, windows, android]
     runs-on: ubuntu-latest

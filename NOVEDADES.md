@@ -1,3 +1,8 @@
+- Las noticias se ven con su foto. Primero van, remarcadas, las del campo, las que nombran a la patrulla rural y las que se parecen a un parte registrado
+- La prensa busca también en los medios locales de los once partidos. En los partidos chicos suma el último mes
+- Los seis partidos nuevos de la Coordinación tienen rutas, fiestas y datos de seguridad, con su fuente. Corregido el intendente de Bolívar
+- Las dos apps SIPRE pueden estar en el mismo equipo sin cerrarse la sesión una a la otra, y una copia de datos se abre solo en la app que corresponde
+- Se reconocen las casillas de los CPR escritas "crp"
 - Comparar CPR tiene cinco vistas: Resumen con tortas de infracciones y delitos, En el tiempo con líneas y proyección, Horarios, Vehículos y Trabajo
 - Las infracciones distinguen camión de hacienda con animales, de cereales o semillas, otros camiones, autos y camionetas, y otros. Se ve en cada parte y se puede buscar
 - Al tocar un partido en el mapa de Inicio se abren sus hechos de los últimos 30 días

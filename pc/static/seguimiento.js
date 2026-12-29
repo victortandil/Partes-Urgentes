@@ -1,7 +1,7 @@
 'use strict';
 // Más control: ranking mensual, órdenes sin respuesta, infracciones por efectivo, seguimiento de causas y vehículos, y zonas con delitos sin operativos
 const kH = h => h.nro ? `${h.cpr}${h.nro}-${h.anio}` : 'h' + h.id, unaVez = l => [...new Map(l.map(h => [kH(h) + h.fecha, h])).values()], leeJ = d => { try { return JSON.parse(d && d.campo || 'null') || {}; } catch { return {}; } };
-const cprMail = s => { const q = mayus(s).replace(/\./g, ''); if (/SCZSR|SUB ?-?COORD|CZSR/.test(q) || ES_COORD && /COORD/.test(q)) return null; const c = cprHalla(q); return c === 'Tandil' || c && CPR_T[c].sub === 'Olavarría' ? /CPR|COMANDO|RURAL|OFICIALES|PREVENCION/.test(q) ? c : null : c; };
+const cprMail = s => { const q = mayus(s).replace(/\./g, ''); if (/SCZSR|SUB ?-?COORD|CZSR/.test(q) || ES_COORD && /COORD/.test(q)) return null; const c = cprHalla(q); return c === 'Tandil' || c && CPR_T[c].sub === 'Olavarría' ? /CPR|CRP|COMANDO|RURAL|OFICIALES|PREVENCION/.test(q) ? c : null : c; };
 const mediana = l => { if (!l.length) return null; const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }, enHoras = h => h === null ? 'Sin dato' : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${h.toFixed(1).replace('.', ',')} hs` : `${(h / 24).toFixed(1).replace('.', ',')} días`;
 
 // ---------------------------------------------------------------- órdenes y radiogramas: quién contestó en el mismo mail

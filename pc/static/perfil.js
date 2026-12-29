@@ -8,6 +8,7 @@ window.PERFIL = {
  "corto": "Seguridad Rural Tandil",
  "propia": "Sub Coordinación",
  "vecinos": "Sub Coordinación Zonal Olavarría",
+ "ordenan": "czsro coordinacion",
  "varias": false,
  "cprs": [
   "Azul",

@@ -20,7 +20,7 @@ def propias():  # en el emulador también se ven las pantallas web de otras apps
 class Web:
     def __init__(s):
         for i in range(130):
-            if i in (30, 65, 100): log('no responde, se vuelve a abrir', sh('cat /proc/net/unix | grep webview_devtools')); foto(f'sinrespuesta{i}'); sh('input keyevent 224; input keyevent 82'); time.sleep(2); sh('input text 1234; input keyevent 66'); time.sleep(3); sh(f'am force-stop {PKG}; am start -n {PKG}/.MainActivity'); pin()
+            if i in (30, 65, 100): log('no responde, se vuelve a abrir', sh('cat /proc/net/unix | grep webview_devtools')); foto(f'sinrespuesta{i}'); sh('input keyevent 224; input keyevent 82'); time.sleep(2); sh('input text 1234; input keyevent 66'); time.sleep(3); sh(f'am force-stop {PKG}; am start -n {PKG}/com.victortandil.partesurgentes.MainActivity'); pin()
             m = propias()
             for q in reversed(m):
                 adb("forward", "tcp:9222", "localabstract:" + q)
@@ -39,20 +39,20 @@ class Web:
                 if "exceptionDetails" in q: raise RuntimeError(json.dumps(q["exceptionDetails"])[:900])
                 return q["result"].get("value")
 def pin(): time.sleep(4); sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); time.sleep(3)
-def abrir(): sh(f"am start -n {PKG}/.MainActivity"); pin(); return Web()
+def abrir(): sh(f"am start -n {PKG}/com.victortandil.partesurgentes.MainActivity"); pin(); return Web()
 def app():
     sys.path[:0] = [str(R / "pruebas"), str(R / "pc")]; import base64, casilla, partes_inventados as P
     G = subprocess.Popen(["node", str(R / "pruebas/google_falso.js"), "9400"]); gf = lambda ruta, b="": json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:9400" + ruta, b.encode())))
     try:
         k = casilla.clave_nueva(); hasta(lambda: gf("/codigo", casilla.codigo(k)["codigo"]) == {}); gf("/mails", json.dumps(P.casilla())); cod = "PU2." + base64.urlsafe_b64encode(json.dumps(dict(u="http://127.0.0.1:9400/exec", k=k, n="Jefe", c="casilla@ejemplo.test")).encode()).decode().rstrip("=")
         log(adb("install", "-r", APK, t=300)); sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); adb("reverse", "tcp:9400", "tcp:9400"); log(sh("dumpsys webviewupdate | grep -i 'current webview'").strip())
-        sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5); ok("no abre sin el PIN", not propias())
+        sh(f"am start -n {PKG}/com.victortandil.partesurgentes.MainActivity"); time.sleep(5); ok("no abre sin el PIN", not propias())
         sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); w = Web(); time.sleep(3); foto("a2_vincular"); ok("pide vincular", "Escanear el código" in w.js("return document.body.innerText")); w.js("await conectarAca()"); time.sleep(1); foto("a2_conectar"); ok("arma el código del lector en el teléfono", w.js("return /const HUELLA = '[0-9a-f]{64}'/.test((await codigoLector(guardado.leer('clavenueva'))).codigo)")); w.js("bienvenida('')")
         n = lambda: w.js("return HECHOS.length"); w.js(f"vincularCon({json.dumps(cod)}).catch(e=>console.error(e.message))"); ok("se vincula y lee la casilla solo", hasta(lambda: n() == 40 and w.js("return SIN.estado") == "listo", 120), w.js("return [HECHOS.length,SIN.estado,SIN.error]")); time.sleep(3); foto("a3_inicio")
         ok("deja lugar a la barra de estado", w.js("return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st'))") > 10)
         w.js("ir('mapa')"); time.sleep(12); foto("a4_mapa"); log("mapas de internet cargados", w.js("return document.querySelectorAll('.leaflet-tile-loaded').length")); w.js("ir('prevencion')"); time.sleep(6); foto("a5_prevencion"); w.js("ir('personas')"); time.sleep(3); foto("a6_personas"); w.js("ficha(S.hechos[0].id)"); time.sleep(2); foto("a7_ficha")
         for k in ("24449", "11179", "23737", "14346", "8031", "10081", "8785", "11922", "13982", "D1050/09", "R503/2022", "R723/2025", "R806/2025"): log("ley", k, w.js("const a={'24449':'40','11179':'164','23737':'5','14346':'3','8031':'61','10081':'266','8785':'3','11922':'60','13982':'3','D1050/09':'196','R503/2022':'10','R723/2025':'5','R806/2025':'15'};try{const t=await textoLey('%s');return t.length+' '+Ley.articulo(t,a['%s']).slice(0,110)}catch(e){return e.message}" % (k, k)))
-        log("prensa", w.js("const r={};for(const c of Object.keys(Prensa.LUG))try{r[c]=(await Prensa.traer(c)).l.map(n=>n.t.slice(0,60))}catch(e){r[c]=e.message}return JSON.stringify(r)"))
+        log("prensa", w.js("const r={};for(const c of Object.keys(Prensa.LUG))try{const x=await Prensa.traer(c);r[c]=[x.l.length,x.mes.length,[...x.l,...x.mes].filter(n=>n.i).length,...x.l.map(n=>n.t.slice(0,60)),'| MES',...x.mes.map(n=>n.t.slice(0,60))]}catch(e){r[c]=e.message}return JSON.stringify(r)"))
         log("fuentes", w.js("const r=[];for(const u of [Prensa.url('policiales Tandil'),Prensa.url2('policiales Tandil')])try{const t=new TextDecoder().decode(Uint8Array.from(atob((await api('web','POST',{u})).b64),x=>x.charCodeAt(0)));r.push(t.length+' '+t.replace(/\\s+/g,' ').slice(0,260)+' ... items '+(t.match(/<item>/g)||[]).length)}catch(e){r.push(e.message)}return r.join(' ## ')"))
         sh("input keyevent 4"); time.sleep(1); ok("atrás cierra la ficha", w.js("return !document.querySelector('dialog')&&S.vista==='personas'")); esp = w.js("return PASOS.map(p=>p.vista).reverse()"); vio = []
         for _ in esp: sh("input keyevent 4"); time.sleep(1.2); vio.append(w.js("return S.vista"))
@@ -70,18 +70,32 @@ def app():
         t = re.search(r"taskId=(\d+): " + re.escape(PKG), sh("am stack list")); log("tarea", t and t[1]); sh(f"am stack remove {t[1]}"); time.sleep(6); ok("cerrada desde recientes, sigue el servicio", serv() and not arriba()); w = Web(); nuevo(503); ok("lee sin pantalla", hasta(lambda: n() == 43, 150), n()); w = abrir(); ok("al abrir está todo", hasta(lambda: n() == 43, 40), n()); foto("b4_reabierta")
         w.js("setTimeout(()=>NP.salir(),200)"); ok("salir corta todo", hasta(lambda: not serv() and not nota() and not arriba(), 20), nota()); time.sleep(75); ok("no vuelve sola", not serv()); w = abrir(); ok("al abrir vuelve a leer", hasta(lambda: serv() and n() == 43, 60)); w.js("ir('ajustes')"); time.sleep(1); foto("b5_segundoplano")
         w.js("N.alerta('Alerta de control','CPR Inventado: prueba de aviso')"); time.sleep(3); x = sh("dumpsys notification --noredact"); ok("aviso de alerta grave", "channel=alertas" in x and "prueba de aviso" in x); sh("cmd statusbar expand-notifications"); time.sleep(3); foto("b8_alerta"); sh("cmd statusbar collapse"); time.sleep(1)
-        sh(f"am start -n {PKG}/.MainActivity --es ir control"); ok("el aviso abre Control", hasta(lambda: w.js("return S.vista") == "control", 20)); time.sleep(3); foto("b9_control"); w.js("ir('inicio')")
+        sh(f"am start -n {PKG}/com.victortandil.partesurgentes.MainActivity --es ir control"); ok("el aviso abre Control", hasta(lambda: w.js("return S.vista") == "control", 20)); time.sleep(3); foto("b9_control"); w.js("ir('inicio')")
         w.js("compartirApp()"); time.sleep(2); foto("b6_compartir"); w.js("document.querySelector('dialog').close()"); h = w.js("await ficha(HECHOS.find(h=>h.nro===501).id);const b=document.querySelector('dialog h3 + p button');return b&&b.textContent"); ok("el original se ofrece como botón", h, h)
         w.js("location.href='/api/hechos/1'"); time.sleep(2); ok("ningún enlace saca de la app", w.js("return location.pathname==='/index.html'&&!!document.querySelector('#marco')")); w.js("document.querySelector('dialog')?.close()")
         # copia: se arma, se borra todo y se vuelve a abrir tocando el archivo
         b = w.js("return aB64(new Uint8Array(await (await armarCopia(true)).arrayBuffer()))"); (OUT / "x.sipre").write_bytes(base64.b64decode(b)); adb("push", str(OUT / "x.sipre"), "/sdcard/Download/x.sipre"); (OUT / "x.sipre").unlink(); w.js("BD.mem.docs.clear();BD.mem.meta.delete('ultima');await BD.vaciar('docs');armar()"); ok("quedó vacío", n() == 0)
         sh("content call --uri content://media --method scan_file --arg /sdcard/Download/x.sipre 2>&1"); time.sleep(3); q = sh("content query --uri content://media/external/file --projection _id:_data 2>&1 | grep x.sipre"); m = re.search(r"_id=(\d+)", q); log("archivo", q.strip()[:120])
-        r = sh(f"am start --grant-read-uri-permission -a android.intent.action.VIEW -t application/octet-stream -d content://media/external/file/{m[1] if m else 0} -n {PKG}/.MainActivity 2>&1"); log(r.strip()[:500]); si = hasta(lambda: n() == 43, 30)
+        r = sh(f"am start --grant-read-uri-permission -a android.intent.action.VIEW -t application/octet-stream -d content://media/external/file/{m[1] if m else 0} -n {PKG}/com.victortandil.partesurgentes.MainActivity 2>&1"); log(r.strip()[:500]); si = hasta(lambda: n() == 43, 30)
         if not si and "ecurityException" in r: log("la herramienta no pudo dar permiso al archivo: se prueba solo la carga"); w.js(f"await abrirCopia(deB64('{b}'))"); si = hasta(lambda: n() == 43, 30)
         ok("abre la copia al tocar el archivo", si, [n(), w.js("return document.querySelector('#avisos').innerText")]); foto("b7_copia")
         gf("/codigo", casilla.codigo(casilla.clave_nueva())["codigo"]); time.sleep(5); w.js("sincronizar()"); ok("con la clave cambiada deja de mostrar", hasta(lambda: w.js("return document.body.innerText.includes('desvinculado')&&!document.querySelector('#marco')"), 60)); time.sleep(3); foto("b2_baja")
         e = [l for l in adb("logcat", "-d", "-s", "Partes:*", "AndroidRuntime:E").decode(errors="replace").splitlines() if " ERROR " in l or f"Process: {PKG}" in l]; ok("sin errores", not e, e[:6])
     finally: G.kill()
+def coord():  # SIPRE Coordinación en el mismo teléfono que SIPRE Gestión
+    global PKG, APK
+    otra = PKG; PKG, APK = "com.victortandil.sipre.coordinacion", str(R / "coord-debug.apk"); sys.path[:0] = [str(R / "pruebas"), str(R / "pc")]; import base64, casilla, partes_inventados as P
+    G = [subprocess.Popen(["node", str(R / "pruebas/google_falso.js"), *x]) for x in (["9400"], ["9401", "otra@ejemplo.test"])]; gf = lambda ruta, b="", p=9400: json.load(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{p}" + ruta, b.encode())))
+    try:
+        C = ["Azul", "Tandil", "Benito Juárez", "Rauch", "Las Flores", "Olavarría", "Bolívar", "Laprida", "General La Madrid", "Tapalqué", "General Alvear"]; M = [P.mail(i, f'"CPR {C[i % 11]}" <cpr{i % 11}@ejemplo.test>', f"P.U. {i + 1}", P.HOY - P.timedelta(days=i + 1), [(f"PU {i + 1}.docx", P.parte(C[i % 11], i + 1, P.HOY - P.timedelta(days=i + 2), i + 1))]) for i in range(22)]
+        k = casilla.clave_nueva(); [hasta(lambda: gf("/codigo", casilla.codigo(k)["codigo"], p) == {}) for p in (9400, 9401)]; gf("/mails", json.dumps(M[:11])); gf("/mails", json.dumps(M), 9401); cod = "PU2." + base64.urlsafe_b64encode(json.dumps(dict(u="http://127.0.0.1:9400/exec", k=k, n="Jefe", c="casilla@ejemplo.test", mas=[dict(u="http://127.0.0.1:9401/exec", c="otra@ejemplo.test", o="Otra")])).encode()).decode().rstrip("=")
+        x = adb("install", "-r", APK, t=300); ok("se instala junto a la otra", b"Success" in x and otra in sh("pm list packages") and PKG in sh("pm list packages"), x); sh(f"am force-stop {otra}"); sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); [adb("reverse", f"tcp:{p}", f"tcp:{p}") for p in (9400, 9401)]
+        w = abrir(); time.sleep(3); foto("d1_portada"); ok("portada de la Coordinación", "Coordinación Zonal de Seguridad Rural Olavarría" in w.js("return document.body.innerText")); w.js(f"vincularCon({json.dumps(cod)}).catch(e=>console.error(e.message))")
+        ok("lee las dos casillas sin repetir", hasta(lambda: w.js("return HECHOS.length") == 22 and w.js("return SIN.estado") == "listo", 150), w.js("return [HECHOS.length,SIN.estado,SIN.error,casillas().length]")); ok("once CPR", w.js("return new Set(HECHOS.map(h=>h.cpr)).size") == 11); time.sleep(3); foto("d2_inicio")
+        for v in ("mapa", "hechos", "datos", "localidades", "control", "recursos", "ajustes"): w.js(f"ir('{v}')"); time.sleep(4); foto("d3_" + v); t = w.js("return document.querySelector('#vista').innerText"); ok("pantalla " + v, len(t) > 40 and "undefined" not in t, t[:200])
+        w.js("S.loc.c='Laprida';S.loc.v='prensa';ir('localidades')"); time.sleep(25); foto("d4_prensa"); log("noticias con foto", w.js("return [document.querySelectorAll('.noti').length,document.querySelectorAll('.nfoto img').length]")); ok("busca su propia versión", "SIPRE-Coordinacion.apk" in w.js("return PERFIL.apk")); log("versión publicada", w.js("try{await buscarVersion();return 'ok'}catch(e){return e.message}"))
+        e = [l for l in adb("logcat", "-d", "-s", "Partes:*", "AndroidRuntime:E").decode(errors="replace").splitlines() if " ERROR " in l or f"Process: {PKG}" in l]; ok("sin errores en la Coordinación", not e, e[:6])
+    finally: [g.kill() for g in G]; PKG = otra
 def actualizar():
     adb("uninstall", PKG); log(adb("install", APK, t=300)); sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); sh(f"appops set {PKG} REQUEST_INSTALL_PACKAGES allow"); ver = lambda: (re.search(r"versionName=(\S+)", sh(f"dumpsys package {PKG}")) or [0, ""])[1]; log("antes", ver()); w = abrir(); time.sleep(4)
     ok("ve la versión nueva", hasta(lambda: w.js("try{const n=await buscarVersion();return n&&n.v}catch(e){window.__ultimo=e.message;return ''}") or time.sleep(12), 240), w.js("return NUEVA?NUEVA.url:window.__ultimo")); log("instalación", w.js("return NP.callada()")); ok("empieza sola", hasta(lambda: w.js("ABRIO=Date.now();vigilarVersion();return !!BAJA") or ver() not in ("", "0.0.1"), 45), w.js("return [VIN&&1,!!NUEVA,NP.callada(),desocupada(),Date.now()-ABRIO]")) or w.js("NP.instalar(NUEVA.url)")
@@ -92,6 +106,7 @@ def actualizar():
     ok("se actualizó", ver() not in ("", "0.0.1"), ver()); time.sleep(6); foto("c2_final"); log("al frente", sh("dumpsys activity activities | grep -m1 topResumedActivity").strip()); log("aviso", "se actualiz" in sh("dumpsys notification --noredact"))
 sh("echo '_ --disable-gpu-rasterization' > /data/local/tmp/webview-command-line")  # el dibujado por GPU del WebView voltea al emulador
 sh("wm size 540x1200; wm density 210; settings put global hide_error_dialogs 1; settings put global heads_up_notifications_enabled 0; pm disable-user --user 0 com.google.android.gms; locksettings set-pin 1234; svc power stayon true"); time.sleep(20); sh("input keyevent 224; input keyevent 82"); time.sleep(2); sh("input text 1234; input keyevent 66"); time.sleep(3)
-try: globals()[sys.argv[1]]()
+try:
+    for f in sys.argv[1:]: globals()[f]()
 except BaseException: MAL.append("falla"); log(traceback.format_exc()); log("emulador vivo" if b"device" in adb("get-state") else "SE CERRÓ EL EMULADOR"); foto("falla")
 (OUT / f"{sys.argv[1]}.txt").write_text("\n".join(LOG + [f"MAL {MAL}" if MAL else "TODO BIEN"])); (OUT / f"{sys.argv[1]}_logcat.txt").write_text("\n".join(l for l in adb("logcat", "-d").decode(errors="replace").splitlines() if re.search("Partes|AndroidRuntime|chromium|PackageInst|Biometric", l))[-80000:]); sys.exit(bool(MAL))

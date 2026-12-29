@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
                     for (int i = 0; i < 5; i++) {
                         if (!"https".equals(u.getProtocol()) || !SITIOS.contains(u.getHost()) || u.getPort() != -1) throw new IOException("dirección no permitida");
                         HttpURLConnection c = (HttpURLConnection) u.openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(25000); c.setInstanceFollowRedirects(false);
-                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) SIPRE-Gestion"); c.setRequestProperty("Accept-Language", "es-AR,es"); int q = c.getResponseCode();
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 SIPRE-Gestion"); c.setRequestProperty("Accept-Language", "es-AR,es"); int q = c.getResponseCode();
                         if (q >= 300 && q < 400) { u = new URL(u, c.getHeaderField("Location")); c.disconnect(); continue; }
                         if (q != 200) throw new IOException("respuesta " + q);
                         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] z = new byte[16384]; int k;

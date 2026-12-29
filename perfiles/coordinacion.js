@@ -8,6 +8,7 @@ window.PERFIL = {
  "corto": "Seguridad Rural Olavarría",
  "propia": "Coordinación",
  "vecinos": "",
+ "ordenan": "superintendencia superintendente canuelas seguridadrural ssr",
  "varias": true,
  "cprs": [
   "Azul",

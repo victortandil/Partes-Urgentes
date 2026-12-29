@@ -120,7 +120,7 @@ with abrir() as _c:
 app = Flask(__name__, static_folder=None)
 app.secret_key = _SECRETO
 app.config.update(MAX_CONTENT_LENGTH=60_000_000, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                  SESSION_COOKIE_NAME="partes_demo" if DEMO else "partes", PERMANENT_SESSION_LIFETIME=timedelta(days=7))
+                  SESSION_COOKIE_NAME="partes" + ("_demo" if DEMO else "") + ("" if PERFIL["id"] == "tandil" else "_" + PERFIL["id"]), PERMANENT_SESSION_LIFETIME=timedelta(days=7))
 OCIO = int(os.environ.get("PARTES_PRUEBA_OCIO") or 300)
 candado = threading.Lock()  # una sola importación por vez
 LECTURA, PARAR, AVANCE = threading.Lock(), threading.Event(), {}  # una sola lectura de la casilla por vez

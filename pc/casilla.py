@@ -34,7 +34,7 @@ def clave_nueva():
 
 def codigo(clave):
     base = Path(__file__).resolve().parent
-    return {"codigo": (base / "lector_google.gs").read_text("utf-8").replace("__HUELLA__", hashlib.sha256(clave.encode()).hexdigest()),
+    return {"codigo": (base / "lector_google.gs").read_text("utf-8").replace("__HUELLA__", hashlib.sha256(clave.encode()).hexdigest()).replace("SIPRE Gestión", PERFIL["app"]).replace("de la sub coordinación", "de la " + PERFIL["propia"].lower()).replace("czsro coordinacion", PERFIL["ordenan"]),
             "manifiesto": (base / "lector_google.json").read_text("utf-8")}
 
 
@@ -159,7 +159,7 @@ def propias(conf):
 def cpr_de(de):
     """CPR que figura en el nombre o la dirección del remitente."""
     q = norm(" ".join(email.utils.parseaddr(de))).replace(".", "")
-    if "CPR" not in q and "PREVENCION RURAL" not in q or "CZSR" in q or "COORDINACION" in q:
+    if not re.search(r"CPR|CRP|(?:PREVENCION|PATRULLA) RURAL", q) or "CZSR" in q or "COORDINACION" in q:
         return None
     return cpr_en(q)
 
