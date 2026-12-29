@@ -454,7 +454,7 @@ def _persona_libre(rol, texto):
     m = re.search(r"\(?(\d{1,2})\)?\s*ANOS|\((\d{1,2})\)", n)
     if m:
         p["edad"] = m[1] or m[2]
-    m = re.search(r"DOMICILI\w*\s*(?:REAL\s*)?(?:EN|:)?\s*([^,;\n]+)", n)
+    m = re.search(r"(?:DOMICILI\w*|\bDD[OA]\b\.?|\bDOMIC\.)\s*(?:REAL\s*)?(?:EN\b|:)?\s*([^,;\n]+)", n)
     if m:
         p["domicilio"] = _limpiar(t[m.start(1):m.end(1)])
     m = re.match(r"[^,;(\d\n]+", t)

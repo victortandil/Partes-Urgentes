@@ -90,11 +90,11 @@ const Encuadre = (() => {
   const VEN = new Map();
   // el pedazo del relato donde se lee la falta, para que se pueda comprobar de un vistazo
   function trozo(h, f) {
-    for (const o of [h.sintesis, h.modalidad, h.extracto, h.calificacion]) { if (!o) continue; let v = null; for (const fr of o.split(/[;\n]|\.\s/)) { if (!f.si(mayus(fr).replace(/[ \t]+/g, ' '))) continue; const w = fr.trim().split(/\s+/); let a = 0, b = w.length; const da = (i, j) => f.si(mayus(w.slice(i, j).join(' '))); while (b - a > 3 && da(a + 1, b)) a++; while (b - a > 3 && da(a, b - 1)) b--; a = Math.max(0, a - 2); b = Math.min(w.length, b + 3); const z = w.slice(a, b).join(' '); if (!v || z.length < v.length) v = z; } if (v) return v.length > 150 ? v.slice(0, 147) + '...' : v; }
+    for (const o of [h.sintesis, h.modalidad, h.extracto, h.calificacion]) { if (!o) continue; let v = null; for (const fr of o.split(/[;\n]|\.\s/)) { if (!f.si(largo(mayus(fr).replace(/[ \t]+/g, ' ')))) continue; const w = fr.trim().split(/\s+/); let a = 0, b = w.length; const da = (i, j) => f.si(largo(mayus(w.slice(i, j).join(' ')))); while (b - a > 3 && da(a + 1, b)) a++; while (b - a > 3 && da(a, b - 1)) b--; a = Math.max(0, a - 2); b = Math.min(w.length, b + 3); const z = w.slice(a, b).join(' '); if (!v || z.length < v.length) v = z; } if (v) return v.length > 150 ? v.slice(0, 147) + '...' : v; }
     return '';
   }
   function de(h) { // qué dice, qué cita y qué surge
-    const kv = h.id ?? h, sv = [h.tipo, h.fecha, h.calificacion, h.extracto, h.modalidad, h.sintesis].join('|'), an = VEN.get(kv); if (an && an.s === sv) return an; if (VEN.size > 20000) VEN.clear(); const t = mayus([h.modalidad, h.extracto, h.calificacion, h.sintesis, h.secuestrados].filter(Boolean).join('\n')).replace(/[“”"´]/g, '"').replace(/[ \t]+/g, ' ');
+    const kv = h.id ?? h, sv = [h.tipo, h.fecha, h.calificacion, h.extracto, h.modalidad, h.sintesis].join('|'), an = VEN.get(kv); if (an && an.s === sv) return an; if (VEN.size > 20000) VEN.clear(); const t = largo(mayus([h.modalidad, h.extracto, h.calificacion, h.sintesis, h.secuestrados].filter(Boolean).join('\n')).replace(/[“”"´]/g, '"').replace(/[ \t]+/g, ' '));
     const cita = [], ya = new Set(); let q = t; if (/tránsito/.test(h.tipo) && !Citas.leyDe(t)) q = t.replace(/\bART(?:\b|ICULO)[^;\n]*/g, x => x + ' LEY 24.449 '); // "art. 40 inc. A" a secas, en un parte de tránsito
     for (const a of Citas.articulos(q)) { const k = [a.k, a.n + (a.b ? ' ' + a.b : ''), a.inc]; if (!ya.has(k.join('|'))) { ya.add(k.join('|')); cita.push(k); } } const leyes = [...new Set([...cita.map(c => c[0]), ...Citas.leyesDe(t)])];
     const faltas = FALTAS.filter(f => { try { return f.si(t); } catch { return false; } }).map(f => {

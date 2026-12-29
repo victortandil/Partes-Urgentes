@@ -15,7 +15,7 @@ function* patentesEn(t) {
 const textoH = h => h._x || (h._x = [h.extracto, h.calificacion, h.sustraidos, h.secuestrados, h.sintesis, h.personal, h.confeccion, h.firma].filter(Boolean).join('\n'));
 const patentesH = h => h._p || (h._p = [...new Set([...patentesEn(textoH(h))].map(x => x.k))]);
 // texto corrido con todo lo reconocible convertido en enlaces. ps: personas de ese parte
-function conVinculos(t, cpr, ps) {
+function conVinculos(t, cpr, ps, per) {
   t = t || ''; const q = mayus(t), c = [], pon = (i, f, h) => { if (i >= 0 && f > i && !c.some(x => i < x.f && f > x.i)) c.push({ i, f, h }); }, cada = (rx, g, f) => { for (const m of q.matchAll(rx)) { const i = m.index + m[0].lastIndexOf(m[g]); f(i, i + m[g].length, m[g], m); } };
   for (const x of Citas.todas(q)) { const h = vin(x.t, x.id, t.slice(x.i, x.f)); if (x.t === 'l') h.classList.add('arti'); pon(x.i, x.f, h); }
   { let p = 0; for (const x of conLugares(t, cpr)) { const l = typeof x === 'string' ? x.length : x.textContent.length; if (typeof x !== 'string') pon(p, p + l, x); p += l; } }
@@ -27,7 +27,9 @@ function conVinculos(t, cpr, ps) {
   cada(/\bD\.?\s?N\.?\s?I\b\.?\s*(?:N[°ºRO.]*)?\s*:?\s*(\d{1,2}[.,]?\d{3}[.,]?\d{3})\b/g, 1, (i, f, v) => pon(i, f, vin('d', soloNum(v), t.slice(i, f))));
   cada(/(?:\bR\.?\s?O\b\.?|\bMOVIL(?:ES)?\b|\bORDEN\b)[^\d\n]{0,12}(\d{2}\.?\d{3})\b(?!\/)/g, 1, (i, f, v) => pon(i, f, vin('m', soloNum(v), t.slice(i, f))));
   for (const p of ps || []) { const k = personaK(p), n = mayus(p.nombre || '').trim(); if (k && n.length > 5) for (let i = q.indexOf(n); i >= 0; i = q.indexOf(n, i + n.length)) pon(i, i + n.length, vin('d', k, t.slice(i, i + n.length))); }
-  for (const e of efectivos()) if (q.includes(e.a) && q.includes(e.b)) for (const m of q.matchAll(e.rx)) pon(m.index, m.index + m[0].length, vin('p', e.l, t.slice(m.index, m.index + m[0].length)));
+  for (const e of efectivos()) if (!e.dup && q.includes(e.a) && q.includes(e.b)) for (const m of q.matchAll(e.rx)) pon(m.index, m.index + m[0].length, vin('p', e.l, t.slice(m.index, m.index + m[0].length)));
+  const ran = regla(rangosEn, t) || []; for (const x of ran) { const l = regla(legNombre, x.w, cpr); if (l) pon(x.i, x.f, vin('p', l, t.slice(x.i, x.f))); else if (per) pon(x.i, x.f, vin('n', x.k + '|' + t.slice(x.i, x.f), t.slice(x.i, x.f))); }
+  for (const x of c) if (x.h.dataset && (x.h.dataset.leg || per)) { const y = ran.find(r => r.i < x.f && x.i < r.f), k = x.h.dataset.leg && !/^(?:leg|\d)/i.test(x.h.textContent) && regla(deLeg, x.h.dataset.leg) || y && y.k; if (k && !x.h.querySelector('.ins')) x.h.prepend(insignia(k)); }
   c.sort((a, b) => a.i - b.i);
   { const ya = new Set(), v = c.filter(x => x.h.dataset && x.h.dataset.fn).map(x => [x.h, soloNum(x.h.dataset.leg)]); for (const [h, l] of [...v.filter(x => !/^(?:leg|\d)/i.test(x[0].textContent)), ...v.filter(x => /^(?:leg|\d)/i.test(x[0].textContent))]) { if (ya.has(l)) h.removeAttribute('data-fn'); else { ya.add(l); h.classList.add('vt'); } } } // la función, una vez por efectivo
   const r = []; let p = 0; for (const x of c) { r.push(t.slice(p, x.i), x.h); p = x.f; } r.push(t.slice(p)); return r;
@@ -37,7 +39,7 @@ let EFE = null;
 function efectivos() {
   if (!REC) return []; if (EFE && EFE.de === REC) return EFE; const m = new Map(), pon = (l, n, cpr) => { const w = nombreK(n).split(' ').filter(x => x.length > 2).slice(0, 2); if (l && w.length === 2 && !m.has(l)) m.set(l, { l, n, cpr, a: w[0], b: w[1], rx: new RegExp(`\\b${w[0]}\\b[^\\n,;:.]{0,22}\\b${w[1]}\\b|\\b${w[1]}\\b[^\\n,;:.]{0,22}\\b${w[0]}\\b`, 'g') }); };
   for (const x of [...REC.personal, ...REC.conducir, ...REC.licencia, ...REC.arma, ...REC.chaleco]) pon(x.legajo, x.nombre, x.cpr); for (const p of PLAN || []) for (const v of p.moviles) for (const c of [...v.choferes, ...v.antes]) pon(c.legajo, c.nombre, p.cpr);
-  EFE = [...m.values()]; EFE.de = REC; return EFE;
+  EFE = [...m.values()]; EFE.de = REC; { const c = new Map(); for (const e of EFE) { const k = [e.a, e.b].sort().join(' '); c.set(k, (c.get(k) || new Set()).add(legC(e.l))); } for (const e of EFE) e.dup = c.get([e.a, e.b].sort().join(' ')).size > 1; } return EFE; // dos personas con el mismo apellido y primer nombre: no se adivina cuál es
 }
 async function precargar() { try { await Promise.all([traerRecursos(), traerPersonas()]); } catch (e) { console.warn(e); } }
 const menciones = () => PERS && PERS.todas || [];
@@ -91,7 +93,7 @@ function vinculadoCon(h, ps) {
   const pt = patentesH(h); if (pt.length) pon('Partes con la misma patente', otros.filter(x => patentesH(x).some(k => pt.includes(k))), x => patentesH(x).filter(k => pt.includes(k)).join(', '));
   if (h.lat !== null) { const rep = repetidas(), aca = [h.lat, h.lon]; if (!rep.has(h.lat + '|' + h.lon)) pon('Partes a menos de 2 km, últimos 12 meses', otros.filter(x => x.lat !== null && !rep.has(x.lat + '|' + x.lon) && x.fecha >= iso(mas(new Date(), -365)) && km(aca, [x.lat, x.lon]) < 2), x => { const d = km(aca, [x.lat, x.lon]); return d < .1 ? 'en el mismo lugar' : `a ${d.toFixed(1).replace('.', ',')} km`; }); }
   const pa = parecidosA(h.id), mp = new Map(pa.map(x => [x.h, x.mot])); pon('Hechos parecidos, posiblemente relacionados', pa.map(x => x.h), x => 'coincide: ' + mp.get(x).join(', '));
-  const ro = new Set(), t = mayus(textoH(h)); for (const x of t.matchAll(/(?:\bR\.?\s?O\b\.?|\bMOVIL(?:ES)?\b|\bORDEN\b)[^\d\n]{0,12}(\d{2}\.?\d{3})\b(?!\/)/g)) ro.add(soloNum(x[1])); const le = new Map(); for (const x of t.matchAll(/\bLEG(?:AJO)?S?\b\.?\s*(?:N[°ºRO.]*)?\s*:?\s*(\d{2,3}[.,]?\d{3})\b/g)) le.set(soloNum(x[1]), ''); for (const e of efectivos()) if (le.has(e.l) || t.includes(e.a) && t.includes(e.b) && t.search(e.rx) >= 0) le.set(e.l, e.n);
+  const ro = new Set(), t = mayus(textoH(h)); for (const x of t.matchAll(/(?:\bR\.?\s?O\b\.?|\bMOVIL(?:ES)?\b|\bORDEN\b)[^\d\n]{0,12}(\d{2}\.?\d{3})\b(?!\/)/g)) ro.add(soloNum(x[1])); const le = new Map(); for (const x of t.matchAll(/\bLEG(?:AJO)?S?\b\.?\s*(?:N[°ºRO.]*)?\s*:?\s*(\d{2,3}[.,]?\d{3})\b/g)) le.set(soloNum(x[1]), ''); for (const y of regla(rangosEn, textoH(h)) || []) { const l = regla(legNombre, y.w, h.cpr), g = l && (GENTE || []).find(z => legC(z.l) === l); if (l && ![...le.keys()].some(z => legC(z) === l)) le.set(l, g ? g.n : ''); } for (const e of efectivos()) if (le.has(e.l) || !e.dup && t.includes(e.a) && t.includes(e.b) && t.search(e.rx) >= 0) le.set(e.l, e.n);
   r.push(secV('Efectivos y móviles que intervinieron', [...[...le].map(([l, n]) => renglon(n || legT(l), n ? legT(l) : '', null, () => informe('p', l))), ...[...ro].map(x => renglon(roTxt(x), 'Móvil', null, () => informe('m', x)))]), patentesV([h]));
   return r.filter(Boolean);
 }

@@ -165,7 +165,7 @@ window.Lector = (() => {
     const t = limpiar(tx); if (t.length < 5) return null; const n = norm(t), p = { rol };
     let m = /D\.?\s?N\.?\s?I\.?\D{0,8}(\d{1,2}\.?\d{3}\.?\d{3})/.exec(n); if (m) p.dni = m[1].replaceAll('.', '');
     m = /\(?(\d{1,2})\)?\s*ANOS|\((\d{1,2})\)/.exec(n); if (m) p.edad = m[1] || m[2];
-    m = /DOMICILI\w*\s*(?:REAL\s*)?(?:EN|:)?\s*([^,;\n]+)/.exec(n); if (m) { const k = m.index + m[0].length; p.domicilio = limpiar(t.slice(k - m[1].length, k)); }
+    m = /(?:DOMICILI\w*|\bDD[OA]\b\.?|\bDOMIC\.)\s*(?:REAL\s*)?(?:EN\b|:)?\s*([^,;\n]+)/.exec(n); if (m) { const k = m.index + m[0].length; p.domicilio = limpiar(t.slice(k - m[1].length, k)); }
     m = /^[^,;(\d\n]+/.exec(t); p.nombre = limpiar(m ? m[0].split(/\bD\.?N\.?I/i)[0] : '');
     return p.nombre.length > 4 && p.nombre.length < 80 ? p : null;
   }

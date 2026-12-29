@@ -1,3 +1,7 @@
+- Vehículos: cuando el parte pone solo la marca (Scania, Iveco, MB, Toyota) se reconoce qué tipo de vehículo es, en las fichas y en las estadísticas
+- Efectivos: se reconocen por la jerarquía escrita adelante del nombre (OSI, OSA, SGTO, SUBTTE, TTE 1RO, CAP, CRIO, SUBCRIO, CRIO INSP y otras) y llevan su insignia aunque falten en las planillas. También cuando el parte pone solo el segundo nombre
+- Si dos efectivos tienen igual apellido y primer nombre, ya no se elige uno al azar
+- Abreviaturas: debajo de la síntesis se explica qué quiere decir cada una (cca, ddo, arg, inst, emp y otras), y también se tienen en cuenta para analizar la falta y el domicilio
 - Cada infracción trae Datos para verificar: tipo y año aproximado de cada patente, si ese vehículo o esa empresa ya figuran en otras infracciones, y avisos cuando un DNI no condice con la edad, un CUIT está mal escrito o el modelo no existía para esa chapa
 - Ficha técnica orientativa del vehículo cuando el parte dice marca y modelo: tipo, peso, potencia y qué licencia hace falta
 - Guías y DT-e: se reconocen los números, se avisa si el mismo documento aparece en más de un parte y se abre la consulta oficial con el número copiado
