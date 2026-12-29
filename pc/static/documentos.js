@@ -10,12 +10,37 @@ const Citas = (() => {
   const LEYES = [[new RegExp(L_NOR, 'g'), m => m[1].replace(/\D/g, '')], [new RegExp(`\\bRES(?:OLUCION|OLUC|OL)?\\b[.\\s]*(?:DEL?\\s+)?(?:SE\\.?NA\\.?SA\\.?)?\\s*${NUM}(\\d{2,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b`, 'g'), anioR], [new RegExp(`\\bSE\\.?NA\\.?SA\\.?\\s+${NUM}(\\d{2,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b`, 'g'), anioR], [new RegExp(`\\b(?:DECRETO|DTO|DEC)\\b\\.?\\s*(?:REGLAMENTARIO|REG\\.?|SENASA|NACIONAL|PROVINCIAL)?\\s*${NUM}(\\d{1,2}\\.?\\d{3}|\\d{2,4})\\s*/\\s*(\\d{2,4})\\b`, 'g'), m => `D${m[1].replace(/\D/g, '')}/${a2(m[2])}`], [/\bC\.? ?P\.? ?P\b|CODIGO PROCESAL|CODIGO DE PROCEDIMIENTO/g, () => '11922'], [/\bC\.? ?P\b(?!\.? ?[RP0-9])|CODIGO PENAL/g, () => '11179'], [/CODIGO RURAL/g, () => '10081'], [/CODIGO DE FALTAS/g, () => '8031'], [/LEY DE TRANSITO/g, () => '24449']];
   const leyEn = (q, ult) => { let r = null; for (const [rx, f] of LEYES) for (const m of q.matchAll(rx)) if (!r || (ult ? m.index > r.i : m.index < r.i)) r = { i: m.index, k: f(m) }; return r && r.k; };
   const leyesDe = q => LEYES.flatMap(([rx, f]) => [...q.matchAll(rx)].map(f));
+  // Incisos: se escriben de muchas formas ("A""C", A y C, A-C, AC, A C, con o sin comillas ni la palabra inciso). Devuelve cada letra con su lugar
+  const QI = '["“”\'´)(]', RX_INC = /\s*,?\s*(?:INC(?:ISO)?S?|INCIS|INSC|ICN)\b[.:\s-]*/y, NO_PEG = /^(?:DEL?|EL|EN|AL|AP|ART|ES|LO|LOS|NO|SU|DR|SR|IPP|LEY|RES|DEC|MOD|AMP|INF|CP|CPR)$/;
+  const finL = (q, f) => !/^(?:\.[A-Z]\b|\.\s[A-Z]\b[.\s]{1,2}[A-Z]\b|[°º]|\/(?!\s*["“”'´(]?[A-ZÑ]\b))/.test(q.slice(f, f + 6)); // no es C.P.R., N° ni S/
+  function letras(q, p, con) { // con: ya se leyó la palabra inciso
+    const l = []; let conj = false;
+    for (;;) {
+      const r = q.slice(p, p + 60), k = new RegExp(`^(${QI}*)\\s*(?:([A-ZÑ]{1,4})|(\\d{1,2}))(?![A-ZÑ\\d])\\s?(${QI}*)`).exec(r); if (!k) break;
+      const ab = /["“”'´(]/.test(k[1]), cierra = /["“”'´)]/.test(k[4]), f = p + k[0].replace(/\s+$/, '').length, sig = q.slice(f, f + 14), t = k[2];
+      if (k[3]) { if (l.length ? !ab : !con) break; l.push({ x: k[3], i: p, f }); if (!ab) break; p = f; }
+      else if (t.length === 1) {
+        if (!finL(q, f) && !(con && !l.length && q[f] === '.')) break; const pal = /^[AEYO]$/.test(t), suelta = !(ab || cierra);
+        if (suelta && l.length && pal && !(t === 'A' && conj && !/^\s+(?:LAS?|LOS|EL|UN|SU|SUS|CARGO)\b/.test(sig))) break;
+        if (!l.length && !con && suelta && (/^[EYO]$/.test(t) || t === 'A' && /^\s+(?:LA|DE)\b/.test(sig) || !/^\s*(?:[,;]|Y\s+["“]?[A-ZÑ]\b|(?:DE\s+)?(?:LA\s+)?(?:LEY|RES|DEC))/.test(sig))) break; l.push({ x: t, i: p + k[0].indexOf(k[1] || t), f }); p = f;
+      } else { // letras pegadas: AC, ABC. "AY 289" es A y el artículo 289
+        if (!con && !ab) break; const y = /Y$/.test(t) && /^\s*(?:\d|ART)/.test(sig) && !cierra, z = y ? t.slice(0, -1) : t; if (NO_PEG.test(t) || !finL(q, f) || [...z].some((c, j) => j && c <= z[j - 1])) break;
+        const i0 = p + k[0].indexOf(t); [...z].forEach((c, j) => l.push({ x: c, i: j ? i0 + j : p, f: j === z.length - 1 && !y ? f : i0 + j + 1 })); p = l[l.length - 1].f; if (y) break;
+      }
+      const s = /^(?:\s*,?\s*AP(?:ARTADO)?S?\b[.\s]*\d+(?:\s*(?:,|Y)\s*\d+)*(?=[\s,;\/Y-]*INC))?([\s,;.\/&-]*(?:\b[YE]\b(?=\s*["“”'´(]?\s*(?:INC(?:ISO)?S?\b|[A-ZÑ]{1,3}\b)))?\s*)((?:INC(?:ISO)?S?\b[.:\s-]*)?)/.exec(q.slice(p, p + 60)); if (/\n/.test(s[1]) && !s[2]) break; conj = /[,;\/&YE-]/.test(s[1]) || !!s[2]; if (/^\.\s*$/.test(s[1]) && !s[2] && !/^\s*[A-ZÑ]\.?\s*(?:,|Y\b|(?:DE\s+)?(?:LA\s+)?(?:LEY|RES|DEC))/.test(q.slice(p + s[0].length, p + s[0].length + 20))) break; if (s[2]) con = true; p += s[0].length;
+    } return l;
+  }
   // artículos citados, con la ley a la que pertenecen: la que se nombra enseguida o, si no, la anterior
   function* articulos(q) {
-    const n = '(\\d{1,3})(?:[.,]\\d{1,2})?\\s?[°º]?(?:\\s*(BIS|TER|QUATER))?\\b(?!\\s*/)', inc = '(?:\\s*,?\\s*INC(?:ISO)?S?\\b[.\\s]*["“”\'´]?\\s*([A-ZÑ]|\\d{1,2})\\b["“”\'´)]*)?';
+    const n = '(\\d{1,3})(?:[.,]\\d{1,2})?\\s?[°º]?(?:\\s*(BIS|TER|QUATER))?\\b(?!\\s*/)';
     for (const m of q.matchAll(/\bART(?:ICULOS?|S)?\b[.\s]*(?:N(?:RO)?[.°º ]*)?(?=\d)/g)) {
-      let p = m.index + m[0].length, ini = m.index; const l = []; for (const rx = new RegExp(n + inc, 'y'); ;) { rx.lastIndex = p; const x = rx.exec(q); if (!x) break; l.push({ i: ini, f: p + x[0].replace(/\s+$/, '').length, n: x[1], b: x[2] || '', inc: x[3] || '' }); p += x[0].length; const s = /^\s*(?:,|;|\/|\bY\b|\bE\b|-)\s*(?=\d)/.exec(q.slice(p, p + 8)); if (!s) break; p += s[0].length; ini = p; }
-      if (!l.length) continue; const sig = q.slice(p, p + 170).split(/\.\s*\n|\bIPP\b/)[0], k = leyEn(sig) || leyEn(q.slice(Math.max(0, m.index - 70), m.index), true); if (k) for (const x of l) yield { ...x, k };
+      let p = m.index + m[0].length, ini = m.index; const l = []; for (const rx = new RegExp(n, 'y'); ;) {
+        rx.lastIndex = p; const x = rx.exec(q); if (!x) break; p += x[0].length; RX_INC.lastIndex = p; const w = RX_INC.exec(q), sep = w ? w[0] : /^\s*,?\s*/.exec(q.slice(p, p + 6))[0], ls = letras(q, p + sep.length, !!w), o = { n: x[1], b: x[2] || '' }; // uno por inciso
+        if (!ls.length) l.push({ ...o, i: ini, f: p - (/\s*$/.exec(x[0])[0].length), inc: '' }); ls.forEach((y, j) => l.push({ ...o, i: j ? y.i : ini, f: y.f, inc: y.x })); if (ls.length) p = ls[ls.length - 1].f;
+        const s = /^\s*(?:,|;|\/|\bY\b|\bE\b|-|Y(?=\s*\d))\s*(?=\d)/.exec(q.slice(p, p + 8)); if (!s) break; p += s[0].length; ini = p;
+      }
+      if (!l.length) continue; if (!l[0].inc) { const a = /(\d[\s,]*)?\b(INC(?:ISO)?S?\b[.:\s-]*)([^\n]{1,40}?)\s+DEL?\s+(?:EL\s+)?$/.exec(q.slice(Math.max(0, m.index - 60), m.index)); if (a && !a[1]) { const z = letras(a[3] + ' ', 0, true); if (z.length && z[z.length - 1].f >= a[3].trim().length) l.splice(0, 1, ...z.map(y => ({ ...l[0], inc: y.x }))); } } // "incisos A y C del art. 40"
+      const sig = q.slice(p, p + 170).split(/\.\s*\n|\bIPP\b/)[0], k = leyEn(sig) || leyEn(q.slice(Math.max(0, m.index - 70), m.index), true); if (k) for (const x of l) yield { ...x, k };
     }
   }
   function* todas(q) {

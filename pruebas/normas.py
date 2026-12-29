@@ -33,11 +33,18 @@ C = [
  (T, "INF. ART. 34 LEY 24.449", "Se constata que circula sin VTV.", "ok", "tvtv", ""),
  (T, "INF. ART. 34 LEY 24.449", "Transitaba en una camioneta por la ruta y se labra infracción.", "corto", "", ""),
  (T, 'ART. 40 INC. "A"; ART. 40 INC. "B"', "Conducía sin licencia de conducir y sin seguro.", "inciso", "tlic tseg", "40 inc. c"),
+ (T, "Art. 34; 40 inc. “A”“C” ley de tránsito N° 24.449", "Al solicitarle la documentación se constató que carecía de licencia de conducir, seguro obligatorio y V.T.V. vigente.", "ok", "tlic tseg tvtv", ""),
+ (T, "ART 34, 40 INC AC LEY 24.449", "Carecía de licencia de conducir, seguro obligatorio y V.T.V. vigente.", "ok", "tlic tseg tvtv", ""),
+ (T, "ART. 34 Y 40 INC. A, B y C LEY 24.449", "No posee V.T.V., cédula de identificación del vehículo, comprobante de seguro obligatorio ni licencia de conducir.", "ok", "tced tlic tseg tvtv", ""),
+ (T, "ART. 40 INC. A LEY 24.449", "Carecía de licencia de conducir, exhibiendo seguro obligatorio y V.T.V. vigente.", "ok", "tlic", ""),
  (T, "ART. 29 INC. F LEY 24.449", "Remolcaba carro de un eje y carecía de cadena de seguro en enganche.", "ok", "tcad", ""),
  (T, "ART. 40 INC. D LEY 24.449", "Circula sin chapa patente colocada y sin luces reglamentarias encendidas.", "otras", "tpat tlus", "47"),
  (T, "ART. 48 INC. S LEY 24.449", "Constata un vacuno suelto en la vía pública sin cuidador.", "ok", "suel", ""),
  (T, "Infracción Ley 24.449", "Circulaba por camino rural enlodado dentro de las 72 horas posteriores a las lluvias.", "no", "tbar", "ordenanza"),
 ]
+# incisos escritos de cualquier forma: pegados, sin comas, sin comillas
+I = [('Art. 34; 40 inc. “A”“C” ley de tránsito N° 24.449','34 40a 40c'),('ART 40 INC "A""C" LEY 24.449','40a 40c'),('ART 40 INC A C LEY 24.449','40a 40c'),('ART 40 INC AC LEY 24.449','40a 40c'),('ART 40 INC. ABC LEY 24.449','40a 40b 40c'),('ART 40 INC A,C Y D LEY 24.449','40a 40c 40d'),('ART 40 INC A-C LEY 24.449','40a 40c'),('ART 40 INC A/C LEY 24.449','40a 40c'),('ART. 40 INC. “A Y B” LEY 24.449','40a 40b'),('ART 40 INCISO A) C) LEY 24.449','40a 40c'),('ART 40 "A" "C" LEY 24.449','40a 40c'),('ART 40 A Y C LEY 24.449','40a 40c'),('ART. 40 INC A INC C LEY 24.449','40a 40c'),('INCISOS A Y C DEL ART. 40 LEY 24.449','40a 40c'),('ART 40 INC C Y A LEY 24.449','40c 40a'),('ART 40 INC. A. C. LEY 24.449','40a 40c'),
+('ART 40 INC A Y 34 LEY 24.449','40a 34'),('ART 268 Y 277 INC AY 289 LEY 10.081/83','268 277a 289'),('ART 40 INC. DE LEY DE TRANSITO 24449','40'),('ART. 40 INC. A E INFRACCION ART 34 LEY 24.449','40a 34'),('ART 40 INC A DE LA LEY 24.449','40a'),('ART 40 INC A C.P.R. LEY 24.449','40a'),('ART 40 INC A N° 24.449 LEY 24.449','40a'),('ART. 10 INC. "A" AP. 1 Y 6 / INC. "B" AP. 1 Y 3 RES 503/22','10a 10b'),('ART. 10 INC. A AP. 9/ ART. 10 INC. B AP. 6 RES. SENASA 503/22','10a 10b'),('ART. 6 INC. “J”-RES. SENASA 723/25','6j'),('ART 40 A LA LEY 24.449','40'),('ART 34 Y 40 LEY 24.449','34 40'),('ART 273 INCISO K) DE LEY 10.081','273k'),('ART 40 INC A S/ LEY 24.449','40a'),('ART 5 INC 2 Y 12 LEY 24.449','52 12'),('ART. 40 INC. A Y ART. 77 INC. C Y 40 LEY 24.449','40a 77c 40')]
 N = [ # noticia, parte, ¿se vinculan?
  ("Detectaron un murciélago con rabia y realizarán un operativo de vacunación en el centro", "Abigeato", "Faenaron un vacuno en el campo", "Camino al centro", False),
  ("Investigan un abigeato en un campo de Tandil", "Abigeato", "Faenaron un ternero", "Camino a La Pastora", False),
@@ -52,6 +59,7 @@ with sync_playwright() as p:
     for t, cita, rel, res, fal, dice in C:
         r = g.evaluate("h=>{const x=Encuadre.de(h);return [x.r,x.faltas.filter(f=>!f.leve).map(f=>f.k).sort().join(' '),textoEnc(h).join(' '),!!bloqueEncuadre(h)]}", dict(id=1, tipo=t, calificacion=cita, sintesis=rel, extracto="", modalidad="", fecha=HOY, cpr="Tandil"))
         ok(f"{cita[:44]} | {rel[:50]}", r[0] == res and r[1] == " ".join(sorted(fal.split())) and dice in r[2] and r[3], (res, fal, r))
+    for tx, e in I: r = g.evaluate("s=>[...Citas.articulos(mayus(s))].map(a=>a.n+a.inc.toLowerCase()).join(' ')", tx); ok(f"incisos: {tx}", r == e, r)
     ok("antes de la abrogación la norma valía", g.evaluate("h=>Encuadre.de(h).vieja.length", dict(tipo=S, calificacion="art. 10 Res. SENASA 503/22", sintesis="carece de certificado de lavado", fecha="2025-08-01")) == 0)
     niv = lambda **k: g.evaluate("h=>[Encuadre.de(h).nivel,(distEnc(h)||{}).textContent||'',puntosParte({personas:[],avisos:[],id:1,nro:1,anio:2026,cpr:'Tandil',...h}).filter(p=>/encuadre/.test(p.tit)).length]", dict(id=str(k), tipo=S, extracto="", modalidad="", fecha=HOY) | k)
     r = niv(calificacion="Art. 11 Res. SENASA 134/21", sintesis="Carece de certificado de lavado y desinfección."); ok("norma derogada: distintivo firme y se puede pedir la rectificación", r == ["mal", "Norma a corregir", 1], r)

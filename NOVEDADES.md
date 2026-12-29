@@ -1,3 +1,5 @@
+- Encuadre: se entienden las faltas puestas en lista ("carecía de licencia, seguro obligatorio y V.T.V.") y no se marca lo que el parte dice que sí exhibió
+- Encuadre: se leen todos los incisos aunque estén pegados, sin comas o sin comillas ("A""C", A C, AC, A-C, A y C). Antes se tomaba solo el primero y podía marcar un error que no existía
 - Vehículos: cuando el parte pone solo la marca (Scania, Iveco, MB, Toyota) se reconoce qué tipo de vehículo es, en las fichas y en las estadísticas
 - Efectivos: se reconocen por la jerarquía escrita adelante del nombre (OSI, OSA, SGTO, SUBTTE, TTE 1RO, CAP, CRIO, SUBCRIO, CRIO INSP y otras) y llevan su insignia aunque falten en las planillas. También cuando el parte pone solo el segundo nombre
 - Si dos efectivos tienen igual apellido y primer nombre, ya no se elige uno al azar

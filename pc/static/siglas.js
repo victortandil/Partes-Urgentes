@@ -6,7 +6,7 @@ function siglasEn(t) { const r = new Map(); for (const m of (t || '').matchAll(/
 const notaSiglas = t => { const l = siglasEn(t); return l.length ? el('p.sub', {}, 'Abreviaturas: ' + l.map(([k, v]) => `${k}, ${v}`).join('; ') + '.') : null; };
 // el mismo texto en mayúsculas con las abreviaturas que importan para saber qué falta se cometió
 const LARGAS = [['CERT', 'CERTIFICADO'], ['DESINF', 'DESINFECCION'], ['HABIL', 'HABILITACION'], ['SANIT', 'SANITARIA'], ['VENC', 'VENCIDO'], ['VTO', 'VENCIMIENTO'], ['LIC', 'LICENCIA'], ['COND', 'CONDUCIR'], ['ACOPL', 'ACOPLADO'], ['REGL', 'REGLAMENTARIAS'], ['ANIM', 'ANIMALES'], ['VAC', 'VACUNOS'], ['TRANSP', 'TRANSPORTE'], ['VEH', 'VEHICULO'], ['AUT', 'AUTORIZACION'], ['PROP', 'PROPIETARIO']], LARGA_M = new Map(LARGAS), RX_LARGA = new RegExp(`\\b(${LARGAS.map(x => x[0]).join('|')})\\b\\.?(?=\\s|,|;|$)`, 'g');
-const largo = q => q.replace(RX_LARGA, (_, k) => LARGA_M.get(k));
+const largo = q => q.replace(/\b(V|R|D)\.\s?(T|N)\.\s?(V|O|I)\b\.?(?=\s*(?:[,;:)]|\S))/g, (x, a, b, c) => /^(?:VTV|RTO|DNI)$/.test(a + b + c) ? a + b + c : x).replace(RX_LARGA, (_, k) => LARGA_M.get(k));
 // ---------------------------------------------------------------- jerarquía y nombre
 const NO_NOM = new Set('DE DEL LA LAS LOS EL EN Y E A AL CON POR QUE QUIEN SR SRA DR DRA JEFE JEFA CARGO CPR RO MOVIL ORDEN NRO SERVICIO GUARDIA ACTUANTE INTERVINIENTE INSTRUCTOR SECRETARIO ENCARGADO ENCARGADA NUMERARIO DESTINO TURNO OFICINA CHOFER ACOMPANANTE FIRMA FIRMADO FDO SELLO TITULAR INTERINO COMANDO PATRULLA RURAL SUPERINTENDENCIA COORDINADOR SUBCOORDINADOR DNI LEGAJO LEG CUARTO OPERATIVO'.split(' '));
 // cada rango seguido de un nombre: { i, f, k (jerarquía), w (palabras del nombre) }
