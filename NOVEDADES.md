@@ -1,3 +1,9 @@
+- Encuadre de las infracciones, más preciso: distingue el transporte de alimentos (Decreto 4238/68: leyenda en el 28.8, habilitación en el 28.2) del de hacienda en pie (Resolución SENASA 723/2025). Si el parte no dice qué llevaba el camión, lo avisa
+- Ya no confunde lo que el parte dice que estaba bien ("sin hacienda, con certificado vigente", "sin novedad", "exhibe licencia") con una falta
+- Reconoce más faltas: DT-e vencido, equinos sin libreta sanitaria, menor al volante, matafuego vencido, carga por encima de la capacidad, diferencia de animales con la guía
+- Cuando se cita un artículo que el relato no cuenta, dice qué hecho falta contar
+- Estadísticas, Comparar CPR: vista nueva Cada CPR. Muestra en qué está mejor que la mayoría, qué conviene mejorar y qué error se repite, con su PDF
+- PDF: los cuadros con los once CPR se parten para que se puedan leer
 - Corregido en el encuadre: la falta del carnet de manipulador de alimentos se confundía con la licencia de conducir. Ahora se reconoce aparte, con el Código Alimentario (art. 21 y art. 9 de la Ley 18.284). Tampoco se confunden los carnets de caza, pesca u otros
 - Aviso si se infracciona por un carnet de manipulador vencido: desde el 3/8/2026 no vence (Decreto 697/2026)
 - Corregido en Android: faltaba el personal de la propia dependencia en Vencimientos, Cumplimientos y el buscador. El celular vuelve a leer, una sola vez, los mails enviados de los últimos 100 días y completa lo que falte. Si uno falla, sigue con los demás y reintenta. En Ajustes se ve cuántas planillas enviadas tiene cargadas
