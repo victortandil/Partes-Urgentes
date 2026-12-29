@@ -117,6 +117,47 @@ with sync_playwright() as p:
      (dict(sintesis="En el parque se infracciona a una persona que vendía aves sin habilitación de SENASA.", tipo=S), "")]
     g.evaluate("PERS=null;S.est.cprs=Lector.cprs")
     for d, e in Q: r = g.evaluate("h=>{S.hechos=[h];return firmesQ(h).map(p=>p.c)}", dict(BQ, id=1, nro=5, **d)); ok(f"control del parte: {d['sintesis'][:55]} -> {e or 'nada'}", (e in r) if e else not r, r)
+    # delitos que surgen del relato: qué tiene que ver y qué no (firme: sin signo; indicio: con ?)
+    CZ = "Caza o pesca ilegal"
+    DL = [
+     (CZ, "Interceptan a dos masculinos con cinco perros galgos en el interior del campo, quienes rompieron un alambrado para ingresar.", "dano"),
+     (CZ, "Masculinos cazando con galgos dentro del establecimiento, no poseen permiso del propietario. Se observa el alambrado perimetral cortado por los mismos.", "dano caza?"),
+     (CZ, "Tres masculinos con galgos en el interior del campo. No poseen permiso del propietario.", "caza?"),
+     (CZ, "Personas cazando en camino vecinal sin licencia de caza.", ""),
+     (CZ, "Observan que forzaron el candado de la tranquera para ingresar.", "dano"),
+     (CZ, "Ingresaron al campo sin cortar alambrados ni forzar tranqueras.", ""),
+     (CZ, "Se constata que el alambrado se encuentra en buen estado, sin daños.", ""),
+     (CZ, "En el vehículo se halla una carabina calibre 22, sin poseer credencial de legítimo usuario.", "arma"),
+     (CZ, "Llevaban un rifle de aire comprimido 5,5.", ""),
+     (CZ, "Llevaban una escopeta calibre 16.", "arma?"),
+     (CZ, "Exhiben escopeta calibre 16 con credencial CLU vigente.", ""),
+     (CZ, "Se encontraban realizando una carrera de galgos en una pista improvisada.", "cane"),
+     (CZ, "Al notar al personal policial emprenden la fuga a campo traviesa.", "resi?"),
+     (CZ, "Los galgos salieron a la carrera detrás de una liebre.", ""),
+     (T, "Al momento de controlar, exhibe cédula de identificación apócrifa.", "docf"),
+     (T, "Se observa la numeración de chasis limada.", "nume"),
+     (T, "Consultado el dominio, no registra pedido de secuestro.", ""),
+     (T, "Consultado el dominio, registra pedido de secuestro activo por robo.", "encu?"),
+     (T, "El conductor ofreció una suma de dinero al personal para evitar la infracción.", "coim"),
+     (T, "Circulaba haciendo caso omiso a la cartelería de peso máximo.", ""),
+     (T, "Hizo caso omiso a la voz de alto del personal.", "resi"),
+     (T, "Se produjo un vuelco y el acompañante sufrió fractura de brazo.", "lesc?"),
+     (T, "Tras la colisión los ocupantes resultaron ilesos, con daños materiales en ambos rodados.", ""),
+     (T, "Vehículo con luces rotas y paragolpes dañado.", ""),
+     (T, "Interviene personal en la rotonda de Ruta 226. Conducido por Roberto Corte, domiciliado cerca de la ruta.", ""),
+     (S, "Transportaba 20 vacunos con marca que no corresponde al titular de la guía.", "abig"),
+     (S, "Se hallan animales en estado de desnutrición, sin agua ni alimento.", "malt?"),
+     (S, "Exhibe certificado de lavado y desinfección falsificado.", "docf"),
+     (S, "Exhibe certificado de lavado no avalado por SENASA.", ""),
+     (S, "Transportaba hacienda con destino a planta de faena.", ""),
+     ("Contravención Ley 8031", "El masculino amenaza de muerte al personal actuante.", "amen"),
+     ("Contravención Ley 8031", "Se tornó agresivo verbalmente, incitando a la pelea.", ""),
+     ("Averiguación de ilícito", "Constata que cortaron el alambrado y sustrajeron cuatro terneras. Interviene UFI 11.", "dano abig"),
+     ("Abigeato", "Sustrajeron cuatro terneras cortando el alambrado.", ""),
+     ("Daño", "Rompieron el alambrado perimetral.", "")]
+    for tp, tx, e in DL: r = g.evaluate("h=>Delitos.de(h).map(x=>x.r.k+(x.dud?'?':'')).join(' ')", dict(BQ, id=1, nro=5, tipo=tp, sintesis=tx)); ok(f"delito en el relato: {tx[:62]} -> {e or 'nada'}", sorted(r.split()) == sorted(e.split()), r)
+    r = g.evaluate("hs=>hs.map(h=>(distDel(h)||{}).textContent||'')", [dict(BQ, id=1, nro=5, tipo=CZ, sintesis=DL[0][1]), dict(BQ, id=2, nro=6, tipo=CZ, sintesis=DL[0][1] + " Interviene UFI 11."), dict(BQ, id=3, nro=7, tipo=CZ, sintesis=DL[8][1])]); ok("distintivo solo si es claro y no hay fiscalía", r == ["Posible delito", "", ""], r)
+    r = g.evaluate("h=>{const d=el('div',{},bloqueDelitos(h));document.body.append(d);const t=d.innerText;d.remove();return t}", dict(BQ, id=1, nro=5, tipo=CZ, sintesis="Tres masculinos con galgos rompieron un alambrado para ingresar al campo.")); ok("ficha: artículo, motivo, prueba y agravante", all(x in r for x in ("art. 183, Código Penal", "rompieron un alambrado", "184 inc. 4", "fiscalía")), r)
     LAR = "personal de este elemento en operativo de control bajo orden de servicio en el acceso a la ciudad procede a interceptar un automóvil dominio %s conducido por el ciudadano %s, DNI %s, quien circulaba sin el seguro obligatorio, por lo que se labra acta con intervención del juzgado local"
     r = g.evaluate("hs=>{S.hechos=hs;return hs.map(h=>Calidad.de(h).filter(p=>p.q==='copia').map(p=>p.c+(p.o?p.o.nro:'')).join())}", [dict(BQ, id=1, nro=5, sintesis=LAR % ("HAB123", "Prueba Uno", "30.111.222"), **{"fecha": "2026-12-01"} if False else {}), dict(BQ, id=2, nro=6, sintesis=LAR % ("HAB123", "Prueba Dos", "31.222.333")), dict(BQ, id=3, nro=7, sintesis=LAR % ("JKL456", "Prueba Tres", "32.333.444"))]); ok("resto de otro parte: patente repetida con otra persona, y no por usar el mismo texto", r == ["", "Una patente que viene de otro parte5", ""], r)
     h = dict(BQ, id=1, nro=5, sintesis=LAR % ("HAB123", "Prueba Uno", "30.111.222"), hora="10:30", lugar="Ruta 3 km 401", cuartel="II"); r = g.evaluate("h=>{S.hechos=[h];return textoModelo(h,['tseg','tvtv'])}", h); ok("texto modelo: usa lo que hay y deja entre corchetes lo que falta", all(x in r for x in ("10:30", "HAB123", "[MARCA]", "art. 40 inc. c", "34", "[APELLIDO Y NOMBRE]")) and "undefined" not in r and "null" not in r, r)

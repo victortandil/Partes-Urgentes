@@ -1,3 +1,6 @@
+- Delitos en el relato: cada parte se lee oración por oración y se avisa si cuenta un posible delito que no nombra (por ejemplo, romper un alambrado para entrar a cazar). Trae el artículo, la pena, la frase del parte y qué conviene agregar
+- Distintivo Posible delito en las listas cuando el relato es claro y no figura ninguna fiscalía. Si es solo un indicio, se ve en la ficha
+- Control: vista nueva Delitos sin mencionar. También entra en el informe mensual y en el pedido por mail al CPR
 - Corregido en la PC: un parte podía quedar sin cargar si la base estaba ocupada en ese instante. Ahora espera y reintenta, y lo que haya quedado sin cargar por eso se recupera solo
 - Control del parte: en cada infracción se marca lo que falta (fecha de vencimiento, cantidad de animales, dónde quedó lo secuestrado, patente, DNI, autoridad), si el epígrafe y la síntesis no dicen lo mismo, las fechas o lugares imposibles y los posibles restos de otro parte
 - Las infracciones con algo de eso llevan un segundo distintivo en las listas: Faltan datos o Dato a corregir
