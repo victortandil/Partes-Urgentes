@@ -288,6 +288,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   if (ruta === 'revisados') { const s = new Set(d.ids); for (const h of HECHOS) if (s.has(h.id)) { const e = BD.mem.edits.get(h.clave) || { datos: {} }; BD.poner('edits', h.clave, { ...e, visto: Math.max(0, h.archivos.length - 1) }); } armar(); marca++; return {}; }
   if (ruta === 'visitas') { if (metodo === 'GET') return [...BD.mem.meta].filter(([k, x]) => k.startsWith('vis|') && x).map(([, x]) => JSON.parse(JSON.stringify(x))); BD.poner('meta', 'vis|' + d.id, d.datos); return {}; }
   if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
+  if (ruta === 'chip') return { hay: !(N && N.telefono) || N.telefono() };
   if (ruta === 'recursos') return RECURSOS;
   if (ruta === 'asuntos') return [...BD.mem.mails.values()].filter(m => m.cpr && !m.env && !m.nada).map(m => ({ c: m.cpr, a: m.asunto || '', f: horaMail(m.fecha) }));
   if (ruta === 'registro') return { l: [], eq: { 'Versión': VERSION_APP, Equipo: N && N.equipo ? N.equipo() : 'navegador', 'Última lectura': horaDe(BD.mem.meta.get('ultima')) || 'ninguna', Casillas: casillas().length, Partes: HECHOS.length } };

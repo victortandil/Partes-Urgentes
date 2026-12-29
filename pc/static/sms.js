@@ -8,7 +8,7 @@ const Sms = (() => {
   const formatos = s => { const y = leer(s); return !y ? [] : y.t === 'ctg' ? ['CPE ' + y.x] : ['CPE ' + y.x, 'PATENTE ' + y.x]; };
   const enlace = m => window.MOVIL ? `smsto:${SMS_ARCA}?body=${encodeURIComponent(m)}` : `sms:${SMS_ARCA}${/iPhone|iPad/.test(navigator.userAgent) ? '?&' : '?'}body=${encodeURIComponent(m)}`;
   let CHIP = null; // solo donde se puede mandar un mensaje: celular con chip, o computadora con chip propio
-  const puede = async () => { if (CHIP === null) CHIP = window.MOVIL ? !(window.Nativo && Nativo.telefono) || Nativo.telefono() : /Android|iPhone/.test(navigator.userAgent) ? true : await api('chip').then(r => !!r.hay, () => false); return CHIP; };
+  const puede = async () => { if (CHIP === null) CHIP = !window.MOVIL && /Android|iPhone/.test(navigator.userAgent) ? true : await api('chip').then(r => !!r.hay, () => false); return CHIP; };
   const ctgEn = t => { const m = /(?:C\.?T\.?G|TRAZABILIDAD|\bCPE\b|CARTA DE PORTE)[^\d\n]{0,40}(\d{12})(?!\d)/.exec(mayus(t || '')); return m ? m[1] : ''; };
   return { leer, formatos, enlace, puede, ctgEn };
 })();
