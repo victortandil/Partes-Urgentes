@@ -24,13 +24,13 @@ window.Lector = (() => {
     c = c.map(x => x.trim()).filter(Boolean); if (!c.length) return '';
     return c.slice(1).reduce((r, x) => r + (r.includes(':') ? ' ' : ': ') + x, c[0]);
   }
-  function bloques(el, sal) {
+  function bloques(el, sal, unir = unirCeldas) {
     for (const h of el.children) {
       const t = h.localName;
       if (t === 'Fallback') continue;
       if (t === 'p') { const pa = [], ca = []; parrafo(h, pa, ca); sal.push(pa.join(''), ...ca); }
-      else if (t === 'tbl') for (const f of h.getElementsByTagNameNS('*', 'tr')) sal.push(unirCeldas([...f.children].filter(x => x.localName === 'tc').map(tc => { const s = []; bloques(tc, s); return s.filter(x => x.trim()).join('\n'); })));
-      else bloques(h, sal);
+      else if (t === 'tbl') for (const f of h.getElementsByTagNameNS('*', 'tr')) sal.push(unir([...f.children].filter(x => x.localName === 'tc').map(tc => { const s = []; bloques(tc, s); return s.filter(x => x.trim()).join('\n'); })));
+      else bloques(h, sal, unir);
     }
   }
   function parrafo(el, pa, ca) {
@@ -287,5 +287,6 @@ window.Lector = (() => {
     let fe = fs.find(cerca) || null; if (fe && fe !== fs[0]) av.push('La fecha de inicio es de otra planilla: se usó la de cierre'); else if (!fe) { fe = recibido ? recibido.slice(0, 10) : null; av.push(fs.length && fe ? 'La fecha de la planilla no es la del mail: se usó la del mail' : 'La planilla no tiene fecha: se usó la del mail'); }
     return fe ? { cpr, fecha: fe, efectivos, superficie: sup, recorren: rec, total: tot || mv.size, km, moviles: [...mv.values()], avisos: av } : null;
   }
-  return { texto, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
+  const tablas = async b => { if (b[0] !== 0x50 || b[1] !== 0x4b) return ''; const z = await zip(b), s = []; if (!z['word/document.xml']) return ''; bloques(new DOMParser().parseFromString(new TextDecoder().decode(await z['word/document.xml']()), 'application/xml').documentElement, s, c => c.map(x => x.replace(/\s+/g, ' ').trim()).join('\t')); return s.join('\n'); };
+  return { texto, tablas, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
 })();

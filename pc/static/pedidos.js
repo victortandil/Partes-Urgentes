@@ -30,6 +30,7 @@ const PIDE = {
   planillas: ['Verificar el dato y remitir la planilla corregida.', '196g', '207k'],
   falta: ['Remitir las planillas que faltan o informar el motivo por el que no se confeccionaron.', '196g', '193c', '207k'],
   vencidos: ['Informar la renovación o el trámite iniciado, con la fecha nueva.', '196g', '196d', '197h'],
+  vademecum: ['Verificar los datos señalados y remitir el vademécum corregido.', '196g'],
   parte: ['Remitir el parte ampliado con los datos que faltan.', '196g', '207k']
 };
 const PLAZOS = [['24', '24 horas'], ['48', '48 horas'], ['72', '72 horas'], ['120', '5 días']];

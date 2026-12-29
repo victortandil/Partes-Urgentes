@@ -1,3 +1,7 @@
+- Vademécum: se lee completo en PDF y en Word, sin tocar nada si llega por mail, o con el botón Cargar vademécum, en CPR, Entidades
+- Cuarteles de cada partido, con quién los recorre y los partes de cada uno. También en el detalle del parte y en el informe mensual
+- Para corregir en el vademécum: datos repetidos, cuentas que no cierran, cuarteles que no coinciden y faltantes, con el botón para pedirlo por mail al CPR
+- Entidades: se busca también por rubro, y los resultados van primero
 - Informe mensual por CPR completo: hechos por tipo, esclarecidos, infracciones por tipo y por falta, operativos y suspendidos, allanamientos, personal, móviles por día, kilómetros, salidas de jurisdicción y comparación con el mes anterior, en pantalla y en PDF
 - Veda de camiones: aviso en el inicio y en la guía de control cuando rige o está por empezar, con fechas, rutas y exceptuados. Se pueden cargar otras
 - Guía de control: trabajadores rurales, con explotación laboral, servidumbre, trabajo infantil, vivienda, traslado y registro

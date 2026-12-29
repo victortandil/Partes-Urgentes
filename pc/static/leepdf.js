@@ -1,0 +1,63 @@
+'use strict';
+// Lee un PDF hecho por computadora: cada renglón y cada fila de tabla, con sus celdas. Un PDF escaneado no trae texto y devuelve vacío.
+const LeePdf = (() => {
+  const lat = new TextDecoder('latin1'), win = new TextDecoder('windows-1252'), mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+  async function infla(b) { const l = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), r = []; let n = 0; for (;;) { let x; try { x = await l.read(); } catch { break; } if (x.done || (n += x.value.length) > 4e7) break; r.push(x.value); } return new Uint8Array(await new Blob(r).arrayBuffer()); }
+  function sub(d, k, O) { // el diccionario que sigue a una clave, esté ahí mismo o en otro objeto
+    const m = new RegExp('/' + k + '\\s*(?:(\\d+)\\s+\\d+\\s+R|<<)').exec(d); if (!m) return ''; if (m[1]) return (O.get(+m[1]) || { d: '' }).d; let n = 0; const i = m.index + m[0].length - 2; for (let j = i; j < d.length - 1; j++) { if (d[j] === '<' && d[j + 1] === '<') { n++; j++; } else if (d[j] === '>' && d[j + 1] === '>') { n--; j++; if (!n) return d.slice(i, j + 1); } } return d.slice(i);
+  }
+  async function objetos(b) {
+    const s = lat.decode(b), O = new Map(), rx = /(\d+)\s+\d+\s+obj\b/g; let m;
+    while (m = rx.exec(s)) { const i = m.index + m[0].length, e = s.indexOf('endobj', i), t = s.indexOf('stream', i); if (t > 0 && (e < 0 || t < e)) { let a = t + 6; if (s[a] === '\r') a++; if (s[a] === '\n') a++; const d = s.slice(i, t), lg = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(d); let f = lg && /^\s*endstream/.test(s.slice(a + +lg[1], a + +lg[1] + 14)) ? a + +lg[1] : s.indexOf('endstream', a); if (f < 0) break; O.set(+m[1], { d, b: b.subarray(a, f) }); rx.lastIndex = f; } else { O.set(+m[1], { d: s.slice(i, e < 0 ? i + 5000 : e) }); if (e > 0) rx.lastIndex = e; } }
+    for (const o of O.values()) if (o.b) { const r = /\/Length\s+(\d+)\s+\d+\s+R/.exec(o.d), n = r && +((O.get(+r[1]) || { d: '' }).d.match(/\d+/) || [0])[0]; if (n && n <= o.b.length) o.b = o.b.subarray(0, n); } // un byte de más corta la lectura en el navegador
+    for (const o of [...O.values()]) if (o.b && /\/Type\s*\/ObjStm/.test(o.d)) { const t = lat.decode(await flujo(o)), f = +(/\/First\s+(\d+)/.exec(o.d) || [0, 0])[1], n = (t.slice(0, f).match(/\d+/g) || []).map(Number); for (let i = 0; i < n.length; i += 2) if (!O.has(n[i])) O.set(n[i], { d: t.slice(f + n[i + 1], i + 3 < n.length ? f + n[i + 3] : undefined) }); }
+    return O;
+  }
+  const flujo = async o => !o || !o.b ? new Uint8Array() : /FlateDecode/.test(o.d) ? infla(o.b) : o.b, uni = h => { let r = ''; for (let i = 0; i + 3 < h.length; i += 4) r += String.fromCharCode(parseInt(h.substr(i, 4), 16)); return r; };
+  async function fuente(n, O) {
+    const o = O.get(n); if (!o) return null; if (o.fu) return o.fu; const F = { dos: /\/Subtype\s*\/Type0/.test(o.d), m: null, w: new Map(), dw: 500, b: /Bold|Black|Heavy/i.test((/\/BaseFont\s*\/([^\s/]+)/.exec(o.d) || ['', ''])[1]) }, tu = /\/ToUnicode\s+(\d+)/.exec(o.d);
+    if (tu) { const t = lat.decode(await flujo(O.get(+tu[1]))); F.m = new Map(); for (const z of t.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const q of z[1].matchAll(/<([\dA-Fa-f]+)>\s*<([\dA-Fa-f\s]+)>/g)) F.m.set(parseInt(q[1], 16), uni(q[2].replace(/\s/g, ''))); for (const z of t.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) for (const q of z[1].matchAll(/<([\dA-Fa-f]+)>\s*<([\dA-Fa-f]+)>\s*(?:<([\dA-Fa-f]+)>|\[([^\]]*)\])/g)) { const a = parseInt(q[1], 16), b = Math.min(parseInt(q[2], 16), a + 65535), l = q[4] && [...q[4].matchAll(/<([\dA-Fa-f]+)>/g)].map(u => uni(u[1])); for (let c = a; c <= b; c++) F.m.set(c, l ? l[c - a] || '' : uni(q[3].slice(0, -4)) + String.fromCharCode(parseInt(q[3].slice(-4), 16) + c - a)); } }
+    const lista = (d, k) => { const m = new RegExp('/' + k + '\\s*(?:(\\d+)\\s+\\d+\\s+R|(\\[))').exec(d); if (!m) return ''; if (m[1]) return (O.get(+m[1]) || { d: '' }).d; let n = 0; for (let j = m.index + m[0].length - 1; j < d.length; j++) { if (d[j] === '[') n++; else if (d[j] === ']' && !--n) return d.slice(m.index + m[0].length - 1, j + 1); } return ''; };
+    if (F.dos) { const de = /\/DescendantFonts\s*(?:\[\s*)?(\d+)/.exec(o.d); let x = de && O.get(+de[1]); if (x && /^\s*\[/.test(x.d)) x = O.get(+(/(\d+)/.exec(x.d) || [])[1]); if (x) { F.dw = +(/\/DW\s+(\d+)/.exec(x.d) || [0, 1000])[1]; for (const q of lista(x.d, 'W').slice(1, -1).matchAll(/(\d+)\s*(?:\[([^\]]*)\]|(\d+)\s+([\d.]+))/g)) if (q[2] !== undefined) (q[2].match(/[\d.]+/g) || []).forEach((v, i) => F.w.set(+q[1] + i, +v)); else for (let c = +q[1]; c <= Math.min(+q[3], +q[1] + 9999); c++) F.w.set(c, +q[4]); } }
+    else { const f = +(/\/FirstChar\s+(\d+)/.exec(o.d) || [0, 0])[1]; (lista(o.d, 'Widths').match(/[\d.]+/g) || []).forEach((v, i) => F.w.set(f + i, +v)); }
+    return o.fu = F;
+  }
+  const RX = /\((?:\\[\s\S]|[^\\()]|\((?:\\[\s\S]|[^\\()])*\))*\)|<<|>>|<[\dA-Fa-f\s]*>|\[|\]|\/[^\s<>[\]()/%]+|[-+]?(?:\d+\.?\d*|\.\d+)|[A-Za-z'"][A-Za-z0-9*]*/g;
+  function codigos(t, dos) { let b; if (t[0] === '<') { const h = t.slice(1, -1).replace(/\s/g, ''); b = []; for (let i = 0; i < h.length; i += 2) b.push(parseInt(h.substr(i, 2).padEnd(2, '0'), 16)); } else b = [...t.slice(1, -1).replace(/\\(\d{1,3}|\r?\n|[\s\S])/g, (q, d) => /^\d/.test(d) ? String.fromCharCode(parseInt(d, 8) & 255) : { n: '\n', r: '\r', t: '\t', b: '', f: '' }[d] ?? (/\n/.test(d) ? '' : d))].map(c => c.charCodeAt(0) & 255); if (!dos) return b; const r = []; for (let i = 0; i + 1 < b.length; i += 2) r.push(b[i] * 256 + b[i + 1]); return r; }
+  async function correr(cont, res, O, P, M0, hondo) {
+    const c = lat.decode(cont), fs = sub(res, 'Font', O), xs = sub(res, 'XObject', O), pila = []; let M = M0, T = [1, 0, 0, 1, 0, 0], L = T, F = null, z = 1, lead = 0, tc = 0, tw = 0, a = [], re = [], pt = null, seg = [], q;
+    const pinta = (l, w, cs) => { let t = '', an = 0; for (const x of cs) { t += F && F.m ? F.m.get(x) ?? (F.dos ? '' : win.decode(Uint8Array.of(x))) : F && F.dos ? '' : win.decode(Uint8Array.of(x & 255)); an += ((F && F.w.get(x) || (F ? F.dw : 500)) / 1000) * z + tc + (x === 32 ? tw : 0); } const U = mul(T, M), e = Math.hypot(U[0], U[1]); if (t && Math.abs(U[1]) < Math.abs(U[0]) * .3) P.t.push({ x: U[4], y: U[5], s: z * Math.hypot(U[2], U[3]), w: an * e, t, b: !!(F && F.b) }); T = mul([1, 0, 0, 1, an, 0], T); };
+    RX.lastIndex = 0; const rx = new RegExp(RX.source, 'g'); while (q = rx.exec(c)) {
+      const k = q[0]; if (!/^[A-Za-z'"]/.test(k)) { a.push(k); if (a.length > 4000) a = []; continue; } const n = i => +a[a.length + i] || 0;
+      if (k === 'q') pila.push([M, F, z, tc, tw]); else if (k === 'Q') { if (pila.length) [M, F, z, tc, tw] = pila.pop(); } else if (k === 'cm') M = mul([n(-6), n(-5), n(-4), n(-3), n(-2), n(-1)], M);
+      else if (k === 'BT') T = L = [1, 0, 0, 1, 0, 0]; else if (k === 'Tf') { z = n(-1); const f = new RegExp((a[a.length - 2] || '/x').replace(/[+.*?^$()[\]{}|\\]/g, '\\$&') + '\\s+(\\d+)\\s+\\d+\\s+R').exec(fs); F = f ? await fuente(+f[1], O) : null; } else if (k === 'Tc') tc = n(-1); else if (k === 'Tw') tw = n(-1); else if (k === 'TL') lead = n(-1);
+      else if (k === 'Td' || k === 'TD') { if (k === 'TD') lead = -n(-1); T = L = mul([1, 0, 0, 1, n(-2), n(-1)], L); } else if (k === 'Tm') T = L = [n(-6), n(-5), n(-4), n(-3), n(-2), n(-1)]; else if (k === 'T*') T = L = mul([1, 0, 0, 1, 0, -lead], L);
+      else if (k === 'Tj' || k === "'" || k === '"') { if (k !== 'Tj') T = L = mul([1, 0, 0, 1, 0, -lead], L); const s = a[a.length - 1] || ''; if (/^[(<]/.test(s)) pinta(0, 0, codigos(s, F && F.dos)); }
+      else if (k === 'TJ') { const i = a.lastIndexOf('['); for (const s of a.slice(i + 1)) if (/^[(<]/.test(s)) pinta(0, 0, codigos(s, F && F.dos)); else if (s !== ']') T = mul([1, 0, 0, 1, -(+s || 0) / 1000 * z, 0], T); }
+      else if (k === 're') { const [x, y] = [n(-4), n(-3)], p = (u, v) => [u * M[0] + v * M[2] + M[4], u * M[1] + v * M[3] + M[5]], A = p(x, y), B = p(x + n(-2), y + n(-1)); re.push([Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[0], B[0]), Math.max(A[1], B[1])]); }
+      else if (k === 'm' || k === 'l') { const p = [n(-2) * M[0] + n(-1) * M[2] + M[4], n(-2) * M[1] + n(-1) * M[3] + M[5]]; if (k === 'l' && pt) seg.push([Math.min(p[0], pt[0]), Math.min(p[1], pt[1]), Math.max(p[0], pt[0]), Math.max(p[1], pt[1])]); pt = p; }
+      else if (/^(?:f|F|B|b|S|s|n)\*?$/.test(k)) { if (k !== 'n') { P.r.push(...re); if (/^[Ss]/.test(k)) P.r.push(...seg); } re = []; seg = []; pt = null; }
+      else if (k === 'Do' && hondo < 3) { const f = new RegExp((a[a.length - 1] || '/x').replace(/[+.*?^$()[\]{}|\\]/g, '\\$&') + '\\s+(\\d+)\\s+\\d+\\s+R').exec(xs), o = f && O.get(+f[1]); if (o && /\/Subtype\s*\/Form/.test(o.d)) { const mt = /\/Matrix\s*\[([^\]]+)\]/.exec(o.d); await correr(await flujo(o), sub(o.d, 'Resources', O) || res, O, P, mt ? mul(mt[1].trim().split(/\s+/).map(Number), M) : M, hondo + 1); } }
+      a = [];
+    }
+  }
+  function renglones(P) { // junta las letras en celdas y en renglones, de arriba hacia abajo
+    const fin = [], cel = P.r.filter(r => r[2] - r[0] > 14 && r[3] - r[1] > 8 && r[3] - r[1] < 170), ve = P.r.filter(r => r[2] - r[0] < 2.5 && r[3] - r[1] > 5), ho = P.r.filter(r => r[3] - r[1] < 2.5 && r[2] - r[0] > 8), C = new Map(), sueltos = [];
+    for (const t of P.t) {
+      const x = t.x + Math.min(t.w, 6) / 2, y = t.y + t.s * .3; let c = null; for (const r of cel) if (r[0] <= x && x <= r[2] && r[1] <= y && y <= r[3] && (!c || (r[2] - r[0]) * (r[3] - r[1]) <= (c[2] - c[0]) * (c[3] - c[1]))) c = r;
+      if (!c) { let a = -1, b = 1e9, d = -1, e = 1e9; for (const r of ve) if (r[1] - 1 <= y && y <= r[3] + 1) { if (r[0] <= x + 1) a = Math.max(a, r[0]); else b = Math.min(b, r[0]); } if (a >= 0 && b < 1e9) { for (const r of ho) if (r[0] - 1 <= x && x <= r[2] + 1) { if (r[1] <= y) d = Math.max(d, r[1]); else e = Math.min(e, r[1]); } if (d >= 0 && e < 1e9 && e - d < 170) c = [a, d, b, e]; } }
+      if (c) { const k = c.map(v => Math.round(v / 2)).join(); C.has(k) || C.set(k, { c, l: [] }); C.get(k).l.push(t); } else sueltos.push(t);
+    }
+    const unir = l => { const g = []; for (const t of [...l].sort((a, b) => b.y - a.y || a.x - b.x)) { const u = g.find(q => Math.abs(q.y - t.y) < Math.max(2, t.s * .35)); if (u) u.l.push(t); else g.push({ y: t.y, l: [t] }); } return g.map(u => { u.l.sort((a, b) => a.x - b.x); let s = '', f = null; for (const t of u.l) { if (f !== null && t.x - f > t.s * .16 && !/\s$/.test(s) && !/^\s/.test(t.t)) s += t.x - f > t.s * 2.5 ? '   ' : ' '; s += t.t; f = t.x + t.w; } return { y: u.y, x: u.l[0].x, b: u.l.every(t => t.b || !t.t.trim()), t: s.replace(/\u00a0/g, ' ') }; }); };
+    const filas = []; for (const { c, l } of C.values()) { const t = unir(l).map(u => u.t.trim()).join(' ').replace(/\s+/g, ' ').trim(), b = l.every(u => u.b || !u.t.trim()), f = filas.find(q => Math.abs(q.a - c[1]) < 3 && Math.abs(q.z - c[3]) < 3); if (f) f.c.push({ x: c[0], t, b }); else filas.push({ a: c[1], z: c[3], c: [{ x: c[0], t, b }] }); }
+    for (const f of filas) { f.c.sort((a, b) => a.x - b.x); const l = f.c.filter(x => x.t); if (l.length) fin.push(l.length > 1 ? { y: f.z, c: f.c.map(x => x.t), x: f.c.map(x => x.x) } : { y: f.z, t: l[0].t, b: l[0].b, u: 1 }); }
+    fin.push(...unir(sueltos).filter(u => u.t.trim()).map(u => ({ y: u.y, t: u.t.trim(), b: u.b }))); return fin.sort((a, b) => b.y - a.y);
+  }
+  async function leer(b) {
+    const O = await objetos(b), pags = [], ya = new Set(), rama = (n, res) => { const o = O.get(n); if (!o || ya.has(n)) return; ya.add(n); const r = sub(o.d, 'Resources', O) || res, k = /\/Kids\s*\[([^\]]*)\]/.exec(o.d); if (k) for (const z of k[1].matchAll(/(\d+)\s+\d+\s+R/g)) rama(+z[1], r); else pags.push([o, r]); }, cat = [...O.values()].find(o => /\/Type\s*\/Catalog/.test(o.d)), rz = cat && /\/Pages\s+(\d+)/.exec(cat.d);
+    if (rz) rama(+rz[1], ''); if (!pags.length) for (const o of O.values()) if (/\/Type\s*\/Page(?![s\w])/.test(o.d)) pags.push([o, sub(o.d, 'Resources', O)]); const r = [];
+    for (const [o, res] of pags.slice(0, 120)) { const m = /\/Contents\s*(?:\[([^\]]*)\]|(\d+)\s+\d+\s+R)/.exec(o.d); if (!m) continue; const ids = m[1] ? [...m[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(z => +z[1]) : [+m[2]], tr = []; for (const i of ids) tr.push(await flujo(O.get(i)), new Uint8Array([10])); const P = { t: [], r: [] }; await correr(new Uint8Array(await new Blob(tr).arrayBuffer()), res, O, P, [1, 0, 0, 1, 0, 0], 0); r.push(...renglones(P)); }
+    return r;
+  }
+  return { leer };
+})();

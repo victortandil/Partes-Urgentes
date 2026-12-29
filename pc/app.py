@@ -946,10 +946,13 @@ def bajar_adjunto():
 def texto_adjunto():
     """Texto de un Word, hojas de un Excel o el PDF tal cual, para leer órdenes, C.O.P., D.M.P.T. y vademécum."""
     j = cuerpo()
-    r = _al_lector("adjunto", id=str(j.get("id", ""))[:30], n=int(j.get("n") or 0))
-    if isinstance(r, tuple):
-        return r
-    x = r.get_json()
+    if j.get("b64"):  # un vademécum elegido en este equipo
+        x = {"nombre": str(j.get("nombre", ""))[:200], "b64": str(j["b64"])}
+    else:
+        r = _al_lector("adjunto", id=str(j.get("id", ""))[:30], n=int(j.get("n") or 0))
+        if isinstance(r, tuple):
+            return r
+        x = r.get_json()
     if not x.get("b64"):
         return jsonify(nombre=x.get("nombre", ""), error=x.get("error") or "No se pudo bajar")
     d = base64.b64decode(x["b64"])
@@ -958,7 +961,7 @@ def texto_adjunto():
     try:
         if excel.es_excel(d):
             return jsonify(nombre=x["nombre"], hojas=excel.leer(d))
-        return jsonify(nombre=x["nombre"], texto=lector.texto_de_archivo(d)[0])
+        return jsonify(nombre=x["nombre"], texto=lector.texto_de_archivo(d)[0], tablas=lector.texto_con_tablas(d))
     except lector.NoLegible as e:
         return jsonify(nombre=x["nombre"], error=str(e))
 

@@ -52,7 +52,7 @@ def _unir_celdas(celdas):
     return r
 
 
-def _docx_bloques(el, salida):
+def _docx_bloques(el, salida, unir=_unir_celdas):
     for h in el:
         if h.tag == _MC_FALLBACK:
             continue
@@ -68,9 +68,9 @@ def _docx_bloques(el, salida):
                     sub = []
                     _docx_bloques(tc, sub)
                     celdas.append("\n".join(x for x in sub if x.strip()))
-                salida.append(_unir_celdas(celdas))
+                salida.append(unir(celdas))
         else:
-            _docx_bloques(h, salida)
+            _docx_bloques(h, salida, unir)
 
 
 def _docx_parrafo(el, partes, cajas):
@@ -89,7 +89,14 @@ def _docx_parrafo(el, partes, cajas):
             _docx_parrafo(h, partes, cajas)
 
 
-def _leer_docx(datos):
+def texto_con_tablas(datos):
+    """El texto de un .docx con las celdas de cada fila separadas por tabulaciones; vacío si no es un .docx."""
+    if datos[:4] != b"PK\x03\x04":
+        return ""
+    return _leer_docx(datos, lambda c: "\t".join(" ".join(x.split()) for x in c))[0]
+
+
+def _leer_docx(datos, unir=_unir_celdas):
     try:
         z = zipfile.ZipFile(io.BytesIO(datos))
         nombres = z.namelist()
@@ -103,7 +110,7 @@ def _leer_docx(datos):
             return ET.fromstring(crudo)
 
         cuerpo, cab = [], []
-        _docx_bloques(xml("word/document.xml"), cuerpo)
+        _docx_bloques(xml("word/document.xml"), cuerpo, unir)
         for n in nombres:
             if re.fullmatch(r"word/header\d*\.xml", n):
                 _docx_bloques(xml(n), cab)
