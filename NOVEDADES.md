@@ -1,3 +1,8 @@
+- Control del parte: en cada infracción se marca lo que falta (fecha de vencimiento, cantidad de animales, dónde quedó lo secuestrado, patente, DNI, autoridad), si el epígrafe y la síntesis no dicen lo mismo, las fechas o lugares imposibles y los posibles restos de otro parte
+- Las infracciones con algo de eso llevan un segundo distintivo en las listas: Faltan datos o Dato a corregir
+- Control: vista nueva Errores en las infracciones, por CPR y por tipo de error
+- Informe mensual por CPR en PDF: los errores que más se repiten, con un ejemplo y cómo corresponde, sin nombres ni DNI
+- Textos modelo: redacción sugerida según la falta. Se completa con los datos del parte y deja entre corchetes lo que falta
 - Encuadre: se entienden las faltas puestas en lista ("carecía de licencia, seguro obligatorio y V.T.V.") y no se marca lo que el parte dice que sí exhibió
 - Encuadre: se leen todos los incisos aunque estén pegados, sin comas o sin comillas ("A""C", A C, AC, A-C, A y C). Antes se tomaba solo el primero y podía marcar un error que no existía
 - Vehículos: cuando el parte pone solo la marca (Scania, Iveco, MB, Toyota) se reconoce qué tipo de vehículo es, en las fichas y en las estadísticas

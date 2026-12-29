@@ -483,7 +483,7 @@ async function ficha(id) {
     h.secuestrados ? [el('h3', {}, 'Elementos secuestrados'), el('div.rel', {}, T(h.secuestrados))] : null,
     bloqueSecuestro(h),
     h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, T(h.sintesis)), regla(notaSiglas, h.sintesis)] : null,
-    regla(bloqueEncuadre, h), regla(bloquePenal, h), regla(bloqueVerificar, h, h.personas || []), regla(bloqueGuias, h), regla(bloqueCatastro, h),
+    regla(bloqueEncuadre, h), regla(bloquePenal, h), regla(bloqueCalidad, h), regla(bloqueModelo, h), regla(bloqueVerificar, h, h.personas || []), regla(bloqueGuias, h), regla(bloqueCatastro, h),
     [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp && (ippK(h.ipp) ? vin('i', ippK(h.ipp), h.ipp) : h.ipp)], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal && conVinculos(h.personal, h.cpr, h.personas, true)], ['Confeccionó', h.confeccion && conVinculos(h.confeccion, h.cpr, h.personas, true)], ['Firma', h.firma && conVinculos(h.firma, h.cpr, h.personas, true)]]),
     h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${encodeURIComponent(a.hash)}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null,
     regla(bloqueInvestigar, S.hechos.find(x => x.id === h.id)),

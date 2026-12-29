@@ -345,3 +345,5 @@ body[data-vista=hechos] .hbar{padding:8px 12px 10px}body[data-vista=hechos] .hba
 
 a.rfila,a.rfila:hover{text-decoration:none;color:inherit}
 details>summary+p.sub{margin-top:8px}
+.et.falt{background:color-mix(in srgb,var(--oro) 24%,var(--sup));color:var(--tinta)}
+.et.norma{margin-right:6px}
