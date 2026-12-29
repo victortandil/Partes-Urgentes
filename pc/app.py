@@ -16,6 +16,7 @@ import secrets
 import shutil
 import socket
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -838,6 +839,24 @@ def personas():
     auditar(bd(), g.u["usuario"], "Consulta del registro de personas")
     bd().commit()
     return jsonify(r)
+
+
+@app.get("/api/chip")
+@requiere()
+def chip():
+    """Si esta PC tiene chip de telefonía propio. Solo lo mira la misma PC: a otro equipo no le sirve el chip de esta."""
+    if os.name != "nt" or not es_local():
+        return jsonify(hay=False)
+    try:
+        r = subprocess.run(["netsh", "mbn", "show", "interfaces"], capture_output=True, timeout=5, creationflags=0x08000000)
+        return jsonify(hay=con_chip(r.stdout.decode("cp850", "replace")))
+    except (OSError, subprocess.SubprocessError):
+        return jsonify(hay=False)
+
+
+def con_chip(salida):
+    """Windows contesta en su idioma: lo que no cambia es el número de equipo (IMEI), de 15 cifras."""
+    return bool(re.search(r"(?<!\d)\d{15}(?!\d)", salida or ""))
 
 
 @app.get("/api/agenda")

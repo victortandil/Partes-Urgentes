@@ -264,6 +264,11 @@ public class MainActivity extends Activity {
             Uri u = r.getUrl();
             if (HOST.equals(u.getHost())) return !"/index.html".equals(u.getPath()); // la app es una sola página: nunca se va a otra
             String s = u.getScheme();
+            if (r.isForMainFrame() && "smsto".equals(s)) { // abre la app de mensajes con el texto escrito; enviarlo lo decide la persona
+                String p = u.getSchemeSpecificPart(), e = u.getEncodedSchemeSpecificPart(); int i = e.indexOf("?body="); String n = i < 0 ? p : Uri.decode(e.substring(0, i));
+                try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", n, null)).putExtra("sms_body", i < 0 ? "" : Uri.decode(e.substring(i + 6)))); } catch (ActivityNotFoundException x) { js("error", "No hay una app de mensajes en este equipo"); }
+                return true;
+            }
             if (r.isForMainFrame() && ("https".equals(s) || "tel".equals(s) || "geo".equals(s) || "mailto".equals(s))) // tel abre el marcador, no llama; mailto abre el borrador, no envía
                 try { startActivity(new Intent("tel".equals(s) ? Intent.ACTION_DIAL : "mailto".equals(s) ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { js("error", "No hay una app para abrir ese enlace"); }
             return true;
@@ -313,6 +318,8 @@ public class MainActivity extends Activity {
         private final Context c;
         Puente(Context c) { this.c = c; }
         @JavascriptInterface public boolean prueba() { return BuildConfig.DEBUG; }
+        /** Si el equipo puede mandar mensajes de texto: una tableta sin chip no puede. */
+        @JavascriptInterface public boolean telefono() { android.telephony.TelephonyManager t = c.getSystemService(android.telephony.TelephonyManager.class); return c.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY) && t != null && t.getPhoneType() != android.telephony.TelephonyManager.PHONE_TYPE_NONE; }
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
         @JavascriptInterface public String equipo() { return Build.MANUFACTURER + " " + Build.MODEL; }
         /** Lo que Android anotó con la app cerrada o trabada. Se entrega una sola vez. */

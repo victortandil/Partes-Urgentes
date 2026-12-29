@@ -63,6 +63,11 @@ def app():
         i = w.js("return S.hechos[0].id"); w.js(f"await api('hechos/{i}','PUT',{{lugar:'Desde Android'}});await BD.cola")
         g = sh(f"run-as {PKG} cat shared_prefs/guardado.xml"); ok("clave guardada cifrada", "vinculo" in g and k not in g and "9400" not in g)
         w.js("NP.compartir('prueba.gpx','application/gpx+xml',btoa('hola'))"); time.sleep(4); foto("a8_compartir"); ok("abre el menú para guardar o enviar", re.search("resolver|chooser|intentresolver", sh("dumpsys activity activities | grep -i -E 'topResumedActivity|mResumedActivity|ResumedActivity'"), re.I)); sh("input keyevent 4"); time.sleep(1)
+        w.js("const a=document.createElement('a');a.href=Sms.enlace('CPE AB123CD');document.body.append(a);setTimeout(()=>{a.click();a.remove()},300);return N.telefono()"); time.sleep(6); arriba = sh("dumpsys activity activities | grep -m1 -i resumedactivity"); sh("uiautomator dump /sdcard/v.xml"); v = sh("cat /sdcard/v.xml"); foto("a9_mensaje"); log("mensaje a ARCA", arriba, "texto a la vista:", "CPE AB123CD" in v, "destinatario:", "2347" in v)
+        ok("la consulta de carta de porte abre la app de mensajes", "partesurgentes" not in arriba and "sipre" not in arriba.lower(), arriba)
+        for _ in range(4):
+            if "partesurgentes" in sh("dumpsys activity activities | grep -m1 -i resumedactivity"): break
+            sh("input keyevent 4"); time.sleep(1.5)
         gf("/cuenta"); gf("/mas", json.dumps([P.mail(501, '"CPR Tandil" <cpr.tandil@ejemplo.test>', "P.U. 501", P.HOY, [("PU 501.docx", P.parte("Tandil", 501, P.HOY - P.timedelta(days=1), 501))])]))
         sh(f"am force-stop {PKG}"); w = abrir(); ok("al volver a abrir trae el parte nuevo solo", hasta(lambda: n() == 41, 60), n()); q = gf("/cuenta"); ok("sin volver a bajar todo", q["bajar"] == 1, q); ok("conserva la corrección", w.js(f"return HECHOS.find(h=>h.id==={i}).lugar") == "Desde Android"); w.js("ir('ajustes')"); time.sleep(2); foto("a9_ajustes")
         sh("svc wifi disable; svc data disable"); adb("reverse", "--remove-all"); time.sleep(2); sh(f"am force-stop {PKG}"); w = abrir(); ok("abre sin internet", hasta(lambda: n() == 41, 20) and hasta(lambda: w.js("return SIN.estado==='sinred'"), 90)); time.sleep(2); foto("b1_sinred"); sh("svc wifi enable; svc data enable"); adb("reverse", "tcp:9400", "tcp:9400")

@@ -1,3 +1,6 @@
+- Consultar la carta de porte a ARCA por mensaje de texto: con la patente del camión o el CTG, el botón Consultar abre la aplicación de mensajes con el destinatario (2347) y el texto ya escritos. Está en la Guía de control, en el buscador y en los partes que hablan de cereales o de cartas de porte
+- Funciona en celulares y en computadoras con chip propio. En las demás muestra un código QR para abrir el mismo mensaje con el celular
+- Plantas de silos: enlace a la página de ARCA que dice qué plantas están activas
 - Guía de control, más escenarios: planta de silos o acopio, engorde a corral, animales en campo ajeno que dañan la siembra, fumigación cerca de viviendas, escuelas o agua, gente sacando lombrices, basura, quemas, canales, árboles, perros que atacan hacienda, riñas y aves en jaulas. Quedan agrupados para encontrarlos más rápido
 - Qué dicen los jueces y los autores: en varias faltas y delitos se agrega un resumen con su fuente, entre ellos un fallo de la Cámara Penal de Azul sobre abigeato
 - Lo que no es infracción sino reclamo civil, como el daño a la siembra por animales que se escaparon, va aparte en el acta, como constancia para el damnificado
