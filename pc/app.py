@@ -450,6 +450,7 @@ def leer_correo(quien="automático"):
             return cuenta
         except (correo.ErrorCorreo, secreto.NoSePuede) as e:
             c.rollback()
+            logging.warning("Lectura de mail: %s", e)
             cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": False, "error": str(e)})
             c.commit()
             return {"error": str(e)}
@@ -536,7 +537,6 @@ def tarea_periodica():
                 if r.get("error"):
                     if registro.RED.search(r["error"]):
                         espera = min(espera, 2)  # sin internet: se prueba más seguido hasta que vuelva
-                    logging.warning("Lectura de mail: %s", r["error"])
         except Exception:
             logging.exception("Error en la tarea periódica")
         fin = time.time() + espera * 60
