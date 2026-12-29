@@ -9,7 +9,7 @@ const ippK = s => { const m = /(\d{2})\s*-\s*(\d{2})\s*-\s*(\d{4,6})\s*-\s*(\d{2
 const NO_PATENTE = /^(?:ART|LEY|RES|INC|DNI|LEG|CPR|NRO|DEC|EXP|SAN|DEL|POR|LAS|LOS|CON|UNA|UNO|KMS|HAS|RUT|TEL|CEL|CAL|PCI|COP|RAD|IPP|UFI|ORD|SUB|OFL|TTE|SGT|CAP|HOR|DIA|MES|FAX|INT|EST|LOT|HAB|CUE|CUI|CIE|DTE|DTA|RPA|MIL|ANO|MOD|TOT|CIR|SEC|SER)/;
 // patentes: AB123CD y ABC123 sueltas; con espacios o de moto, solo si el texto dice dominio, patente o chapa
 function* patentesEn(t) {
-  const q = mayus(t), rx = /\b(?:([A-Z]{2}[ -]?\d{3}[ -]?[A-Z]{2})|([A-Z]\d{3}[A-Z]{3})|([A-Z]{3})(\d{3})|((?:DOMINIO|PATENTE|CHAPA(?:\s+PATENTE)?)(?:\s+COLOCAD[OA])?\s*:?\s*(?:N[°ºRO.]*\s*)?["“]?)([A-Z]{3}[ -]?\d{3}|\d{3}[ -]?[A-Z]{3}|[A-Z]\d{3}[ -]?[A-Z]{3}))(?![A-Z0-9])/g;
+  const q = mayus(t), rx = /\b(?:([A-Z]{2}[ -]?\d{3}[ -]?[A-Z]{2})|([A-Z]\d{3}[A-Z]{3})|([A-Z]{3})(\d{3})|((?:DOMINIO|DOM|PATENTE|CHAPA(?:\s+PATENTE)?)(?:\s+COLOCAD[OA])?\s*[:.]?\s*(?:N[°ºRO.]*\s*)?["“]?)([A-Z]{3}[ -]?\d{3}|\d{3}[ -]?[A-Z]{3}|[A-Z]\d{3}[ -]?[A-Z]{3}))(?![A-Z0-9])/g;
   for (const m of q.matchAll(rx)) { if (m[3] && NO_PATENTE.test(m[3])) continue; if (m[1] && /^(?:AL|DE|EN|LA|EL|KM|RN|RP|NO|SE|YA) /.test(m[1])) continue; const v = m[6] || m[1] || m[2] || m[3] + m[4], i = m.index + (m[5] ? m[5].length : 0); yield { i, f: i + v.length, k: v.replace(/[^A-Z0-9]/g, '') }; }
 }
 const textoH = h => h._x || (h._x = [h.extracto, h.calificacion, h.sustraidos, h.secuestrados, h.sintesis, h.personal, h.confeccion, h.firma].filter(Boolean).join('\n'));
@@ -19,6 +19,8 @@ function conVinculos(t, cpr, ps) {
   t = t || ''; const q = mayus(t), c = [], pon = (i, f, h) => { if (i >= 0 && f > i && !c.some(x => i < x.f && f > x.i)) c.push({ i, f, h }); }, cada = (rx, g, f) => { for (const m of q.matchAll(rx)) { const i = m.index + m[0].lastIndexOf(m[g]); f(i, i + m[g].length, m[g], m); } };
   for (const x of Citas.todas(q)) { const h = vin(x.t, x.id, t.slice(x.i, x.f)); if (x.t === 'l') h.classList.add('arti'); pon(x.i, x.f, h); }
   { let p = 0; for (const x of conLugares(t, cpr)) { const l = typeof x === 'string' ? x.length : x.textContent.length; if (typeof x !== 'string') pon(p, p + l, x); p += l; } }
+  for (const x of guiasEn(t)) pon(x.i, x.f, vin('g', x.k, t.slice(x.i, x.f)));
+  for (const x of domiciliosEn(t, cpr)) pon(x.i, x.f, enMapa(t.slice(x.i, x.f), x.q, x.c));
   cada(/\b(\d{2}\s?-\s?\d{2}\s?-\s?\d{4,6}\s?-\s?\d{2}(?:\/\d{2})?)/g, 1, (i, f, v) => pon(i, f, vin('i', ippK(v), t.slice(i, f))));
   for (const x of patentesEn(t)) pon(x.i, x.f, vin('v', x.k, t.slice(x.i, x.f)));
   cada(/\bLEG(?:AJO)?S?\b\.?\s*(?:N[°ºRO.]*)?\s*:?\s*(\d{2,3}[.,]?\d{3})\b/g, 1, (i, f, v) => pon(i, f, vin('p', soloNum(v), t.slice(i, f))));
@@ -75,7 +77,7 @@ function informePatente(k) {
   const hs = S.hechos.filter(h => patentesH(h).includes(k)), lim = s => mayus(s).replace(/[^A-Z0-9]/g, ''), mv = REC && REC.movil.find(x => lim(x.dominio) === k), donde = h => { if (esDelito(h)) for (const [c, t] of [['sustraidos', 'sustraído'], ['secuestrados', 'secuestrado']]) if ([...patentesEn(h[c])].some(x => x.k === k)) return t; return ''; }, cerca = hs.map(h => { const t = textoH(h), x = [...patentesEn(t)].find(y => y.k === k); return x ? t.slice(Math.max(0, x.i - 90), x.f + 30).replace(/\s+/g, ' ').trim() : ''; }).filter(Boolean)[0];
   const pa = REC && (REC.auto || []).find(x => lim(x.dominio) === k);
   if (!hs.length && !mv && !pa) { CLAVE_V = ''; return avisar('No hay más datos de esa patente.'); }
-  ventana('Patente ' + k, hs.length ? resumenV(hs) : mv ? 'Móvil policial' : 'Vehículo particular', [el('dl', {}, parV('Vehículo particular de', pa && vin('p', pa.legajo, `${pa.nombre}, ${[pa.marca, pa.modelo, pa.anio].filter(Boolean).join(' ')}`)), parV('Móvil policial', mv && vin('m', mv.ro, `${roTxt(mv.ro)}, ${[mv.marca, mv.modelo].filter(Boolean).join(' ')}`)), parV('En el parte dice', cerca && `...${cerca}...`)), partesV(hs, donde), ippsV(hs), personasV(hs), patentesV(hs, k), radiosV(r => [...patentesEn(r.cuerpo)].some(x => x.k === k)), el('p.sub', {}, PIE_V + ' Estar en el mismo parte no significa que el vehículo sea de esa persona.')], [...pieInf()]);
+  ventana('Patente ' + k, hs.length ? resumenV(hs) : mv ? 'Móvil policial' : 'Vehículo particular', [el('dl', {}, parV('Tipo de patente', regla(textoPat, k)), parV('Vehículo particular de', pa && vin('p', pa.legajo, `${pa.nombre}, ${[pa.marca, pa.modelo, pa.anio].filter(Boolean).join(' ')}`)), parV('Móvil policial', mv && vin('m', mv.ro, `${roTxt(mv.ro)}, ${[mv.marca, mv.modelo].filter(Boolean).join(' ')}`)), parV('En el parte dice', cerca && `...${cerca}...`)), regla(() => { for (const h of hs) { const b = bloqueFichaV(h, k); if (b) return b; } const x = mv || pa; return x ? bloqueFichaV(null, k, fichaTexto([x.marca, x.modelo].join(' '))) : null; }), mv || pa ? null : regla(consultasV, { pat: k }), partesV(hs, donde), ippsV(hs), personasV(hs), patentesV(hs, k), radiosV(r => [...patentesEn(r.cuerpo)].some(x => x.k === k)), el('p.sub', {}, PIE_V + ' Estar en el mismo parte no significa que el vehículo sea de esa persona.')], [...pieInf()]);
 }
 function informeIpp(k) {
   const hs = S.hechos.filter(h => ippK(h.ipp) === k || textoH(h).replace(/\s/g, '').includes(k)); if (!hs.length) { CLAVE_V = ''; return avisar('No hay más datos de esa IPP.'); }

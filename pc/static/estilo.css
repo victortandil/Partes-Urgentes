@@ -342,3 +342,6 @@ body[data-vista=hechos] .hbar{padding:8px 12px 10px}body[data-vista=hechos] .hba
 /* encuadre legal */
 .enc{border-left:4px solid var(--gc-cam);padding:4px 0 4px 12px;margin:0 0 12px}.enc.mal{border-color:var(--error)}.enc.dud{border-color:var(--oro)}.encp{margin:0 0 12px}.encp p{margin:0 0 3px}.et.dud{background:color-mix(in srgb,var(--oro) 24%,var(--sup));color:var(--tinta)}.et.norma{margin-top:6px;display:inline-block}.enc p{margin:0 0 8px}
 .apil{display:flex;gap:2px;height:34px;margin:8px 0;border-radius:8px;overflow:hidden}.apil button{border:0;min-width:6px;padding:0;color:#fff;font-weight:600;font-size:13px}.n-bien{background:#2f7a3a!important}.n-dud{background:#d9a62e!important}.apil .n-dud{color:#1c1300}.n-mal{background:#b3261e!important}.n-nada{background:var(--tinta2)!important}.punton{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:9px;vertical-align:-1px}.parn{margin:0 0 14px}
+
+a.rfila,a.rfila:hover{text-decoration:none;color:inherit}
+details>summary+p.sub{margin-top:8px}

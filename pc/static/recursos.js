@@ -226,7 +226,7 @@ function editarMovil(id, m) {
 }
 async function informe(t, id) {
   pila(t, id); let R; try { [R] = await Promise.all([traerRecursos(), traerPersonas(), traerDocs().catch(() => null)]); if (t === 'd') await traerAnte(); if (t === 'p') await cargarDestinos(); } catch (e) { return avisar(e.message); }
-  if (['o', 'k', 't', 'l', 'x'].includes(t)) return verDocumento(t, id); if (t === 'd') return informePersona(id); if (t === 'v') return informePatente(id); if (t === 'i') return informeIpp(id);
+  if (['o', 'k', 't', 'l', 'x'].includes(t)) return verDocumento(t, id); if (t === 'd') return informePersona(id); if (t === 'v') return informePatente(id); if (t === 'i') return informeIpp(id); if (t === 'j') return informeEmpresa(id); if (t === 'g') return informeGuia(id);
   if (t === 'p') id = legC(id);
   if (t === 'm') try { const y = (await api('fichas'))['M|' + id]; MANO_M = { [id]: y ? JSON.parse(y.campo || '{}') : {} }; } catch { MANO_M = {}; }
   const N = Recursos.N, hoy = iso(new Date()), PL = PLAN || [], par = (a, b) => b ? [el('dt', {}, a), el('dd', {}, b)] : [], sec = (tt, l) => secV(tt, l), unir = l => l.filter(Boolean).flatMap((x, i) => i ? [', ', x] : [x]);

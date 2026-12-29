@@ -1,3 +1,10 @@
+- Cada infracción trae Datos para verificar: tipo y año aproximado de cada patente, si ese vehículo o esa empresa ya figuran en otras infracciones, y avisos cuando un DNI no condice con la edad, un CUIT está mal escrito o el modelo no existía para esa chapa
+- Ficha técnica orientativa del vehículo cuando el parte dice marca y modelo: tipo, peso, potencia y qué licencia hace falta
+- Guías y DT-e: se reconocen los números, se avisa si el mismo documento aparece en más de un parte y se abre la consulta oficial con el número copiado
+- Consultas oficiales con el dato ya copiado: radicación e informe de dominio, multas de tránsito, constancia de ARCA y Catastro
+- Las empresas nombradas en los partes tienen su informe y aparecen en el buscador
+- Los domicilios seguros (calle, altura y localidad) abren Google Maps. Los datos catastrales abren el lugar del parte y el Catastro de la Provincia
+- Las patentes escritas como "DOM:" ahora también se reconocen
 - Ley 27.837 de Vandalismo Rural: en los hechos posteriores a su vigencia avisa que entrar a un campo sin permiso puede ser delito (art. 150 bis) y que ciertos daños a la producción tienen figura propia (art. 184 bis)
 - Infracciones: compara lo que cuenta el parte con la norma citada, avisa si ya no rige, propone una más acorde y nombra otras faltas que surgen del relato. Explica por qué y muestra dónde lo leyó en el parte. Si no hay certeza, lo marca como dudoso
 - Las infracciones con la norma a corregir o dudosa llevan un distintivo en todas las listas
