@@ -82,6 +82,8 @@ def cargar(m, c, j):
     for k, x in docs:
         marca, nombre, cpr = "cel-" + _t(k, 60).replace("#", "-"), _t(x.get("archivo"), 200), x.get("cprMail") if x.get("cprMail") in (*lector.CPRS, casilla.PROPIA) else None
         cuando = _t(x.get("hora") or x.get("fecha"), 16)
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
         c.execute("SAVEPOINT doc")
         try:
             if x.get("personal") or x.get("omitida"):

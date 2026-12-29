@@ -89,9 +89,13 @@ CREATE TABLE IF NOT EXISTS auditoria(id INTEGER PRIMARY KEY, cuando TEXT, usuari
 
 
 def abrir():
-    c = sqlite3.connect(BD, timeout=30)
+    c = sqlite3.connect(BD, timeout=30, isolation_level="IMMEDIATE")  # si otro está escribiendo espera su turno, en vez de fallar en el acto
     c.row_factory = sqlite3.Row
     return c
+
+
+def ocupada(e):
+    return isinstance(e, sqlite3.OperationalError) and re.search(r"locked|busy", str(e)) is not None
 
 
 def ahora():
@@ -175,6 +179,8 @@ def poner_personas(c, hid, personas):
 
 def importar(c, *a, **k):
     """Importa un archivo; si algo falla no deja nada a medio guardar."""
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")  # reserva la escritura desde el principio: si primero lee y otro escribe en el medio, SQLite falla sin esperar
     c.execute("SAVEPOINT parte")
     try:
         r = _importar(c, *a, **k)
@@ -328,11 +334,45 @@ def casilla_de(c, ident):
     return next((x for x in casillas(c, True) if x.get("tag", "") == t), None)
 
 
+def recuperar_ocupadas(c):
+    """Versiones anteriores daban por ilegible un archivo si la base estaba ocupada en ese instante. Se vuelven a cargar solos."""
+    filas = c.execute("SELECT id,mid,de,asunto,fecha,archivo,ruta FROM correos WHERE resultado='sin_leer' AND detalle LIKE '%database is locked%'").fetchall()
+    volver = False
+    for f in filas:
+        origen = DATOS / "originales" / f["ruta"] if f["ruta"] else None
+        if origen and origen.exists():
+            cpr = cpr_por_direccion(f["de"])
+            try:
+                res, det, hid = importar(c, origen.read_bytes(), f["archivo"], "mail", f["asunto"], cpr, (), recibido=f["fecha"], de=f["de"] if cpr else "")
+            except Exception as e:
+                if ocupada(e):
+                    raise
+                res, det, hid = "sin_leer", f"Error al leer el archivo: {e}", None
+            c.execute("UPDATE correos SET resultado=?,detalle=?,pendiente=?,hecho_id=? WHERE id=?", (res, det, int(res in ("sin_leer", "no_es_parte")), hid, f["id"]))
+        else:  # no quedó guardado: se repasan las planillas de los últimos días
+            c.execute("DELETE FROM correos WHERE id=?", (f["id"],))
+            volver = True
+    if volver:
+        cfg_poner(c, "correo", {**cfg(c, "correo", {}), "repaso": 0})
+        l = cfg(c, "casillas", [])
+        if l:
+            cfg_poner(c, "casillas", [{**x, "repaso": 0} for x in l])
+    if filas:
+        logging.info("Se recuperaron %s archivos que habían quedado sin cargar por la base ocupada", len(filas))
+    c.commit()
+
+
 def leer_correo(quien="automático"):
     if not LECTURA.acquire(timeout=1):
         return {"error": "Ya se está leyendo la casilla. Los partes van apareciendo a medida que se leen."}
     c = abrir()
     try:
+        try:
+            with candado:
+                recuperar_ocupadas(c)
+        except Exception:
+            c.rollback()
+            logging.exception("No se pudieron recuperar archivos sin cargar")
         try:
             todas = casillas(c, True)
         except secreto.NoSePuede as e:
@@ -344,8 +384,19 @@ def leer_correo(quien="automático"):
         cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0, "planilla": 0, "cumplimiento": 0, "radiograma": 0}
 
         def procesar(info, adj):
-            with candado:
-                _procesar(info, adj)
+            antes = dict(cuenta)
+            for i in range(6):  # base ocupada: se deshace ese mail y se vuelve a intentar entero, para no perder un parte
+                try:
+                    with candado:
+                        return _procesar(info, adj)
+                except sqlite3.OperationalError as e:
+                    c.rollback()
+                    cuenta.clear()
+                    cuenta.update(antes)
+                    if i == 5 or not ocupada(e):
+                        raise  # el mail no queda como leído: se toma en la próxima lectura
+                    logging.warning("Base ocupada: se reintenta")
+                    time.sleep(.3 * (i + 1))
 
         def _procesar(info, adj):
             cpr = remitentes.get(canon(info["de"])) if remitentes else info.get("cpr") or cpr_por_direccion(info["de"])
@@ -368,6 +419,8 @@ def leer_correo(quien="automático"):
                     except lector.NoLegible as e:
                         res, det = "sin_leer", str(e)
                     except Exception as e:
+                        if ocupada(e):
+                            raise
                         logging.exception("Error leyendo %s", nombre)
                         res, det = "sin_leer", f"Error al leer el archivo: {e}"
                 if res in ("sin_leer", "no_es_parte") and sospecha:

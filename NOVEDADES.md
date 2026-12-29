@@ -1,3 +1,4 @@
+- Corregido en la PC: un parte podía quedar sin cargar si la base estaba ocupada en ese instante. Ahora espera y reintenta, y lo que haya quedado sin cargar por eso se recupera solo
 - Control del parte: en cada infracción se marca lo que falta (fecha de vencimiento, cantidad de animales, dónde quedó lo secuestrado, patente, DNI, autoridad), si el epígrafe y la síntesis no dicen lo mismo, las fechas o lugares imposibles y los posibles restos de otro parte
 - Las infracciones con algo de eso llevan un segundo distintivo en las listas: Faltan datos o Dato a corregir
 - Control: vista nueva Errores en las infracciones, por CPR y por tipo de error
