@@ -1,3 +1,7 @@
+- Guía de control, nueva, en Inicio y en Más: pregunta qué se está controlando (vehículo, campo, feria, frigorífico, carnicería, barraca, chanchería, tambo, caza, pesca), muestra qué documentación pedir y va, de a una pregunta con íconos, hasta la falta y su artículo
+- Al terminar arma un modelo de acta de control con todos los artículos marcados, lo verificado en regla y quién interviene. Se copia, se comparte o sale en PDF, y se puede separar una por organismo. Si algo puede ser delito, lo avisa y lo pone aparte
+- Buscador: funciona como guía de consulta. "Falta de marca", "cazadores", "carta de porte", "frigorífico" o "cueros" muestran los artículos, qué pedir, qué tiene que decir el acta y los partes que coinciden
+- Documentación por tipo de carga: hacienda, caballos, alimentos y congelados, frutas y verduras, cereales, piedra y arena, leña, cueros, pescado, colmenas, agroquímicos y maquinaria
 - Encuadre de las infracciones, más preciso: distingue el transporte de alimentos (Decreto 4238/68: leyenda en el 28.8, habilitación en el 28.2) del de hacienda en pie (Resolución SENASA 723/2025). Si el parte no dice qué llevaba el camión, lo avisa
 - Ya no confunde lo que el parte dice que estaba bien ("sin hacienda, con certificado vigente", "sin novedad", "exhibe licencia") con una falta
 - Reconoce más faltas: DT-e vencido, equinos sin libreta sanitaria, menor al volante, matafuego vencido, carga por encima de la capacidad, diferencia de animales con la guía

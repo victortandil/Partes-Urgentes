@@ -10,7 +10,7 @@ function efectivosB(R) { // todo lo que se sabe de cada legajo, en un solo texto
   if (R._ef) return R._ef; const m = new Map(), suma = (l, n, cpr, x) => { if (!l) return; const e = m.get(l) || { l, n: '', cpr, t: [l] }; if ((n || '').length > e.n.length) e.n = n; e.cpr = e.cpr || cpr; e.t.push(n, ...Object.values(x).filter(v => typeof v === 'string')); m.set(l, e); };
   for (const k of ['carrera', 'personal', 'datos', 'conducir', 'licencia', 'arma', 'chaleco', 'fono', 'auto']) for (const x of R[k] || []) suma(x.legajo, x.nombre, x.cpr, x); for (const e of efectivos()) suma(e.l, e.n, e.cpr, {}); for (const g of GENTE || []) suma(g.l, g.n, g.cpr, { v: [...g.nombres, ...g.otros.map(o => o.l)].join(' ') }); R._ef = [...m.values()].map(e => ({ ...e, t: e.t.filter(Boolean).join(' ') })).sort((a, b) => a.n.localeCompare(b.n)); return R._ef;
 }
-async function buscarTodo(q) {
+let buscarTodo = async function (q) {
   const DD = await traerDocs().catch(() => new Map()), cq = /^\s*(?:cie\s*(?:-?\s*10)?\s*)?([a-tv-z])\s?(\d\d)\.?(\d)?\s*$/i.exec(q), cm = cq ? await cie().catch(() => null) : null, ck = cq && (cq[1] + cq[2] + (cq[3] || '')).toUpperCase();
   const [R] = await Promise.all([traerRecursos(), traerPersonas()]), C = gestiona() ? await traerControl() : { l: [] }, A = gestiona() ? await traerAgenda().catch(() => []) : [], ok = pruebaB(q), r = [], sec = (t, l) => { if (l.length) r.push([t, l]); };
   if (cm && cm.get(ck)) sec('Código CIE-10', [renglon(cieT(ck), cm.get(ck), null, () => informe('x', ck))]);
@@ -30,11 +30,11 @@ async function buscarTodo(q) {
   sec('D.M.P.T.', [...DD.values()].filter(o => o.t === 'DM' && ok('dmpt', o.nro, ...o.mov.flatMap(m => [m.nombre, m.legajo, m.a, m.de]))).sort((a, b) => b.f.localeCompare(a.f)).map(o => renglon('D.M.P.T. ' + o.nro, `${fch(o.f)}. ${o.mov.map(m => m.nombre).slice(0, 3).join(', ')}`, null, () => informe('t', o.nro))));
   sec('Entidades', [...DD.values()].filter(o => o.t === 'VAD' && o.ent).flatMap(o => o.ent.filter(e => e.t && ok(e.t, ...e.d)).map(e => renglon(e.t, [nomDep(o.cpr), e.d.join(', ').slice(0, 120)].filter(Boolean).join('. '), null, () => ventana(e.t, nomDep(o.cpr), entidad(e, o.cpr))))));
   sec('Agenda', A.filter(e => ok(e.tit, e.lug, e.org, e.texto, fch(e.f))).reverse().map(filaE)); sec('Órdenes', (ORD || []).filter(o => ok(o.asunto, o.de)).map(o => renglon(o.asunto, `${fch(o.f)}, ${o.propia ? 'enviada' : 'de ' + o.de}`, null, () => verOrden(o)))); sec('Alertas de control', C.l.filter(a => ok(a.tit, a.tx)).map(a => renglon(a.tit, `CPR ${a.cpr}. ${recorte(a.tx, q)}`, null, () => verAlerta(a)))); return r;
-}
+};
 // la barra se abre con la lupa y no ocupa lugar hasta entonces; al escribir muestra los resultados
 let RELOJ_B = 0;
 function abrirBusqueda() {
-  if ($('#bbus')) { $('#bustodo').focus(); return; } const inp = el('input', { id: 'bustodo', type: 'search', placeholder: 'Nombre, DNI, legajo, patente, lugar...', 'aria-label': 'Buscar en todo', autocomplete: 'off', value: S.bus.q, oninput: () => { S.bus.q = inp.value; clearTimeout(RELOJ_B); RELOJ_B = setTimeout(mostrarB, 250); }, onkeydown: e => { if (e.key === 'Enter') { clearTimeout(RELOJ_B); mostrarB(); inp.blur(); } if (e.key === 'Escape') cerrarBusqueda(true); } });
+  if ($('#bbus')) { $('#bustodo').focus(); return; } const inp = el('input', { id: 'bustodo', type: 'search', placeholder: 'Nombre, DNI, patente, lugar, falta...', 'aria-label': 'Buscar en todo', autocomplete: 'off', value: S.bus.q, oninput: () => { S.bus.q = inp.value; clearTimeout(RELOJ_B); RELOJ_B = setTimeout(mostrarB, 250); }, onkeydown: e => { if (e.key === 'Enter') { clearTimeout(RELOJ_B); mostrarB(); inp.blur(); } if (e.key === 'Escape') cerrarBusqueda(true); } });
   const mostrarB = () => { if (S.vista === 'buscar') { if (S.bus.pinta) S.bus.pinta(); } else if (pegado(inp.value.trim()).length > 1) { S.bus.de = S.vista; ir('buscar'); } };
   $('#marco main').prepend(el('div', { id: 'bbus' }, ico('buscar'), inp, el('button', { type: 'button', 'aria-label': 'Cerrar la búsqueda', onclick: () => cerrarBusqueda(true) }, ico('cerrar')))); $('.lupa').setAttribute('aria-expanded', 'true'); inp.focus();
 }
@@ -42,7 +42,7 @@ function cerrarBusqueda(volver) { const b = $('#bbus'); if (!b) return false; cl
 async function verBuscar(entrar) {
   const v = $('#vista'); abrirBusqueda(); if (!entrar && $('#bres')) return; let turno = 0; const inp = $('#bustodo'), out = el('div', { id: 'bres' }), n = el('p.sub', { style: 'margin:0 2px 12px' }); if (inp.value !== S.bus.q) inp.value = S.bus.q;
   async function pinta() {
-    const q = inp.value.trim(), t = ++turno; if (pegado(q).length < 2) { n.textContent = 'Busca en partes, personas, efectivos, vehículos, IPP, móviles, armas, chalecos, radiogramas, operativos, agenda, órdenes y alertas.'; out.replaceChildren(); return; }
+    const q = inp.value.trim(), t = ++turno; if (pegado(q).length < 2) { n.textContent = 'Busca en partes, personas, efectivos, vehículos, IPP, móviles, armas, chalecos, radiogramas, operativos, agenda, órdenes y alertas. También sirve de guía: una falta, un delito o un control, como “falta de marca”, “cazadores” o “frigorífico”.'; out.replaceChildren(); return; }
     n.textContent = 'Buscando...'; let r; try { r = await buscarTodo(q); } catch (e) { console.error(e); n.textContent = e.message; return; } if (t !== turno || !out.isConnected) return; const tot = r.reduce((s, x) => s + x[1].length, 0); n.textContent = tot ? `${tot} ${tot === 1 ? 'resultado' : 'resultados'}: ${r.map(([k, l]) => `${k.toLowerCase()} ${l.length}`).join(', ')}.` : 'Nada en lo registrado.';
     out.replaceChildren(...r.map(([k, l]) => el('section.caja.seccion', {}, secV(k, l, 6))), gestiona() ? el('p', { style: 'text-align:center' }, el('button.btn', { onclick: () => buscarMails(q) }, 'Buscar también en los mails')) : '');
   }
