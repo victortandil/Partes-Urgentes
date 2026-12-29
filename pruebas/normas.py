@@ -40,6 +40,14 @@ C = [
  (T, "ART. 29 INC. F LEY 24.449", "Remolcaba carro de un eje y carecía de cadena de seguro en enganche.", "ok", "tcad", ""),
  (T, "ART. 40 INC. D LEY 24.449", "Circula sin chapa patente colocada y sin luces reglamentarias encendidas.", "otras", "tpat tlus", "47"),
  (T, "ART. 48 INC. S LEY 24.449", "Constata un vacuno suelto en la vía pública sin cuidador.", "ok", "suel", ""),
+ (S, "ARTÍCULO 9 CÓDIGO ALIMENTARIO ARGENTINO LEY 18284", "Detiene un camión marca IVECO que transportaba sustancia alimenticia. Al solicitar la documentación requerida, se constató la falta del carnet de manipulación de alimentos.", "ok", "aman", ""),
+ (S, "Art. 21 del Código Alimentario Argentino", "El conductor circula careciendo del carnet de manipulador de alimentos.", "ok", "aman", ""),
+ (S, "ART. 40 INC. A LEY 24.449", "Transportaba alimentos. El chofer no posee carnet de manipulación de alimentos.", "no", "aman", "21"),
+ (S, "ART. 9 LEY 18.284", "Transportaba alimentos con carnet de manipulador vencido.", "no", "amav", "no vence"),
+ (S, "ART. 9 LEY 18.284", "Transportaba alimentos. Carece de carnet de manipulador y de licencia de conducir.", "otras", "aman tlic", "40 inc. a"),
+ (T, "ART. 40 INC. A LEY 24.449", "Conducía sin carnet y sin seguro.", "inciso", "tlic tseg", ""),
+ (T, "ART. 40 INC. A LEY 24.449", "Circulaba con carnet de conducir vencido.", "ok", "tlic", ""),
+ (T, "ART. 40 INC. A LEY 24.449", "No posee registro.", "ok", "tlic", ""),
  (T, "Infracción Ley 24.449", "Circulaba por camino rural enlodado dentro de las 72 horas posteriores a las lluvias.", "no", "tbar", "ordenanza"),
 ]
 # incisos escritos de cualquier forma: pegados, sin comas, sin comillas
@@ -60,6 +68,7 @@ with sync_playwright() as p:
         r = g.evaluate("h=>{const x=Encuadre.de(h);return [x.r,x.faltas.filter(f=>!f.leve).map(f=>f.k).sort().join(' '),textoEnc(h).join(' '),!!bloqueEncuadre(h)]}", dict(id=1, tipo=t, calificacion=cita, sintesis=rel, extracto="", modalidad="", fecha=HOY, cpr="Tandil"))
         ok(f"{cita[:44]} | {rel[:50]}", r[0] == res and r[1] == " ".join(sorted(fal.split())) and dice in r[2] and r[3], (res, fal, r))
     for tx, e in I: r = g.evaluate("s=>[...Citas.articulos(mayus(s))].map(a=>a.n+a.inc.toLowerCase()).join(' ')", tx); ok(f"incisos: {tx}", r == e, r)
+    r = g.evaluate("h=>bloqueEncuadre(h)[1].textContent", dict(id=77, tipo=S, calificacion="ART. 9 LEY 18284", sintesis="Transportaba alimentos. Se constató la falta del carnet de manipulación de alimentos.", extracto="", modalidad="", fecha=HOY)); ok("la sanción y la exigencia del carnet", "Conviene agregar el art. 21" in r and "corregir" not in r and "24.449" not in r, r)
     ok("antes de la abrogación la norma valía", g.evaluate("h=>Encuadre.de(h).vieja.length", dict(tipo=S, calificacion="art. 10 Res. SENASA 503/22", sintesis="carece de certificado de lavado", fecha="2025-08-01")) == 0)
     niv = lambda **k: g.evaluate("h=>[Encuadre.de(h).nivel,(distEnc(h)||{}).textContent||'',puntosParte({personas:[],avisos:[],id:1,nro:1,anio:2026,cpr:'Tandil',...h}).filter(p=>/encuadre/.test(p.tit)).length]", dict(id=str(k), tipo=S, extracto="", modalidad="", fecha=HOY) | k)
     r = niv(calificacion="Art. 11 Res. SENASA 134/21", sintesis="Carece de certificado de lavado y desinfección."); ok("norma derogada: distintivo firme y se puede pedir la rectificación", r == ["mal", "Norma a corregir", 1], r)

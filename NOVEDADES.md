@@ -1,3 +1,5 @@
+- Corregido en el encuadre: la falta del carnet de manipulador de alimentos se confundía con la licencia de conducir. Ahora se reconoce aparte, con el Código Alimentario (art. 21 y art. 9 de la Ley 18.284). Tampoco se confunden los carnets de caza, pesca u otros
+- Aviso si se infracciona por un carnet de manipulador vencido: desde el 3/8/2026 no vence (Decreto 697/2026)
 - Corregido en Android: faltaba el personal de la propia dependencia en Vencimientos, Cumplimientos y el buscador. El celular vuelve a leer, una sola vez, los mails enviados de los últimos 100 días y completa lo que falte. Si uno falla, sigue con los demás y reintenta. En Ajustes se ve cuántas planillas enviadas tiene cargadas
 - Insignia y enlace también cuando el parte escribe la jerarquía, el escalafón y el legajo antes del nombre: "Oficial (E.G) Leg. ... Apellido, Nombre". "Oficial" solo se toma como Oficial de Policía
 - Autoridad que interviene: si el parte dice oficina de SENASA o juzgado de faltas local, se agregan dirección con mapa, teléfono, mail, horario y quién está a cargo, con la fuente. También lo que dice el vademécum del CPR. Está además en el resumen de cada localidad
