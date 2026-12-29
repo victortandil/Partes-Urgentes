@@ -1,3 +1,10 @@
+- Informe mensual por CPR completo: hechos por tipo, esclarecidos, infracciones por tipo y por falta, operativos y suspendidos, allanamientos, personal, móviles por día, kilómetros, salidas de jurisdicción y comparación con el mes anterior, en pantalla y en PDF
+- Veda de camiones: aviso en el inicio y en la guía de control cuando rige o está por empezar, con fechas, rutas y exceptuados. Se pueden cargar otras
+- Guía de control: trabajadores rurales, con explotación laboral, servidumbre, trabajo infantil, vivienda, traslado y registro
+- Se suman crueldad animal, fauna protegida, perros peligrosos, fósiles, tala de leña y vehículos con prohibición de circular
+- La guía se probó con 129 infracciones reales y se completaron preguntas y artículos: libreta sanitaria, comercio sin habilitación, camiones que pierden purines y personas en un campo sin cazar
+- Dos operativos a la misma hora: un mismo cruce de rutas escrito en otro orden ya no da alerta. Si dos nombres son el mismo lugar, el botón Es el mismo lugar los une y la app lo recuerda. Se puede deshacer desde Alertas
+- Las infracciones municipales y las de pesca ya no quedan como Otros
 - Consultar la carta de porte a ARCA por mensaje de texto: con la patente del camión o el CTG, el botón Consultar abre la aplicación de mensajes con el destinatario (2347) y el texto ya escritos. Está en la Guía de control, en el buscador y en los partes que hablan de cereales o de cartas de porte
 - Funciona en celulares y en computadoras con chip propio. En las demás muestra un código QR para abrir el mismo mensaje con el celular
 - Plantas de silos: enlace a la página de ARCA que dice qué plantas están activas

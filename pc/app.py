@@ -555,7 +555,7 @@ def reclasificar():
     """Una vez por versión del lector: los partes sin tipo o con infracciones, y sin tocar, se vuelven a interpretar."""
     c = abrir()
     try:
-        if cfg(c, "tipos_v") == 3:
+        if cfg(c, "tipos_v") == 4:
             return
         a_ver = ["Otros", *lector.OTRAS[:-1], *lector.CONTRAVENCIONES]
         for h in c.execute(f"SELECT id,archivo,avisos,estado,tipo FROM hechos WHERE tipo IN ({','.join('?' * len(a_ver))}) AND NOT COALESCE(editado,0) AND archivo IS NOT NULL", a_ver).fetchall():
@@ -566,7 +566,7 @@ def reclasificar():
             if tipo not in ("Otros", h["tipo"]):
                 av = [a for a in json.loads(h["avisos"] or "[]") if a != "No se pudo clasificar el tipo de hecho"]
                 c.execute("UPDATE hechos SET tipo=?,avisos=?,estado=?,modificado=? WHERE id=?", (tipo, json.dumps(av, ensure_ascii=False), "revisar" if av else "ok", ahora(), h["id"]))
-        cfg_poner(c, "tipos_v", 3)
+        cfg_poner(c, "tipos_v", 4)
         c.commit()
     finally:
         c.close()

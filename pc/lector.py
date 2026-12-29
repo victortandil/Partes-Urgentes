@@ -367,7 +367,7 @@ _TIPOS = [
     ("Homicidio", "HO", r"HOMICIDIO|FEMICIDIO", _D),
     ("Estupefacientes", "ES", r"23\.?737|ESTUPEFAC|CANNABIS|MARIHUANA|COCAINA|NARCO", _D),
     ("Abigeato", "AB", r"ABIGEATO|CUATRER|167\s*(?:TER|QUATER)|FAENA", _D),
-    ("Caza o pesca ilegal", "CA", r"\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\b|FAUNA|ART[^\n]{0,30}\b2(?:6[4-9]|7[0-4])\b[^\n]{0,60}10\.?081", _C),
+    ("Caza o pesca ilegal", "CA", r"\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\b|FAUNA|\b11\.?477\b|\b3\.?237\s*/\s*(?:19)?95|ART[^\n]{0,30}\b2(?:6[4-9]|7[0-4])\b[^\n]{0,60}10\.?081", _C),
     ("Abuso sexual", "AS", r"ABUSO\s+SEXUAL", _D),
     ("Violencia de género o familiar", "VG", r"VIOLENCIA|12\.?569|26\.?485", _D),
     ("Armas", "AR", r"189\s*BIS|ARMAS?\s+DE\s+FUEGO|(?:TENENCIA|PORTACION)[^.]{0,25}ARMA", _D),
@@ -398,6 +398,7 @@ _TIPOS = [
     ("Infracción SENASA", "SE", r"SENASA|723\s*/\s*(?:20)?25|806\s*[/\-]\s*(?:20)?25|503\s*/\s*(?:20)?22|134\s*/\s*(?:20)?[12]\d|LAVADO|TRANSITO\s+DE\s+(?:HACIENDA|ANIMALES)", _C),
     ("Siniestro vial", "SV", r"ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE", _O),
     ("Infracción de tránsito", "TR", r"24\.?449|TRANSITO|ART\w*\.?\s*(?:40|48|77)\s*INC", _C),
+    ("Contravención municipal", "CM", r"ORDENANZA|CODIGO\s+(?:DE\s+FALTAS\s+|CONTRAVENCIONAL\s+)?MUNICIPAL|FALTAS?\s+MUNICIPAL|INF\w*\.?\s+MUNICIPAL", _C),
     ("Otros", "OT", r"(?!)", _O),
 ]
 TIPOS = [t[:3] for t in _TIPOS]
