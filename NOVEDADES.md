@@ -1,3 +1,8 @@
+- Guía de control, más escenarios: planta de silos o acopio, engorde a corral, animales en campo ajeno que dañan la siembra, fumigación cerca de viviendas, escuelas o agua, gente sacando lombrices, basura, quemas, canales, árboles, perros que atacan hacienda, riñas y aves en jaulas. Quedan agrupados para encontrarlos más rápido
+- Qué dicen los jueces y los autores: en varias faltas y delitos se agrega un resumen con su fuente, entre ellos un fallo de la Cámara Penal de Azul sobre abigeato
+- Lo que no es infracción sino reclamo civil, como el daño a la siembra por animales que se escaparon, va aparte en el acta, como constancia para el damnificado
+- El acta avisa el plazo de cinco días para el descargo cuando corresponde la Ley 8.785
+- Corregido: animales en campo ajeno se encuadra primero en el art. 62 del Código de Faltas, y en el art. 165 del Código Rural si se repite en 60 días. El comercio sin habilitación es el art. 86, no el 88
 - Guía de control, pesca: pregunta por la licencia (no la tenían, vencida, de otra persona), por dónde entraron y qué piezas llevaban. La licencia la exige el art. 21 del Decreto 3237/95 y la sanción está en el art. 38 de la Ley 11.477
 - Guía de control, caza: la licencia y el permiso del campo se preguntan por separado
 - Guía de control: todo lo que aparece en "Qué pedir" ahora tiene su pregunta. Se sumaron RENSPA, plan sanitario de los criaderos, habilitación del vehículo que lleva caballos y factura del pescado

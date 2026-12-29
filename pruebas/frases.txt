@@ -76,3 +76,5 @@ Dos personas pescando en la laguna no exhiben licencia de pesca. => plic
 Se identifica a un pescador que carecía de licencia de pesca deportiva. => plic
 Pescaban en el arroyo y exhiben licencia de pesca vigente. => -
 Se identifica a tres masculinos en momentos en que se encontraban pescando con red trasmallo. => pesc
+Quince vacunos del vecino ingresaron al campo y comieron el sembrado de maíz. => inv
+Constató que la hacienda lindera invadió el lote y pisoteó la siembra. => inv
