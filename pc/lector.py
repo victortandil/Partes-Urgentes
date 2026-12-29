@@ -378,7 +378,8 @@ _TIPOS = [
     ("Incendio", "IN", r"INCENDIO|ESTRAGO|QUEMA", _D),
     ("Lesiones", "LE", r"LESION", _D),
     ("Amenazas", "AM", r"AMENAZA", _D),
-    ("Daño", "DA", r"\bDANOS?\b", _D),
+    ("Ingreso a campo (delito)", "IR", r"\b150\s*BIS|VANDALISMO\s+RURAL|INTRUSION\s+RURAL", _D),
+    ("Daño", "DA", r"\bDANOS?\b|\b184\s*BIS", _D),
     ("Encubrimiento", "EN", r"ENCUBRIMIENTO", _D),
     ("Desobediencia o resistencia", "DE", r"DESOBEDIENCIA|RESISTENCIA|ATENTADO|COMPARENDO", _D),
     ("Maltrato animal", "MT", r"MALTRATO|MALOS\s+TRATOS|14\.?346", _D),
@@ -409,7 +410,7 @@ def clasificar(*textos):
     regla = {t[0]: t[2] for t in _TIPOS}
     if re.search(regla["Animales sueltos"], todo):
         return "Animales sueltos"
-    if "8031" in todo.replace(".", "") and re.search(regla["Ingreso a campo sin permiso"], todo) and not re.search(regla["Maltrato animal"], todo):
+    if "8031" in todo.replace(".", "") and not re.search(regla["Ingreso a campo (delito)"], todo) and re.search(regla["Ingreso a campo sin permiso"], todo) and not re.search(regla["Maltrato animal"], todo):
         return "Ingreso a campo sin permiso"
     for t in textos:
         n = norm(t or "")

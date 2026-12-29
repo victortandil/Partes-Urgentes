@@ -61,7 +61,7 @@ public class Lectura extends Service {
     static void iniciar(Context c) {
         prefs(c).edit().putBoolean("activa", true).apply();
         if (viva != null) return;
-        try { c.startForegroundService(new Intent(c, Lectura.class)); } catch (RuntimeException e) { Log.w(MainActivity.TAG, "no se pudo iniciar la lectura en segundo plano: " + e.getMessage()); }
+        try { c.startForegroundService(new Intent(c, Lectura.class)); } catch (RuntimeException e) { Log.w(MainActivity.TAG, "no se pudo iniciar la lectura en segundo plano: " + e.getMessage()); Registro.anotar(c, "aviso", "Android no dejó iniciar la lectura en segundo plano", e.getClass().getSimpleName(), 0); }
     }
     static void terminar(Context c) {
         prefs(c).edit().putBoolean("activa", false).apply();
@@ -99,7 +99,7 @@ public class Lectura extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public void onCreate() {
-        super.onCreate();
+        super.onCreate(); Registro.iniciar(this);
         viva = this;
         NotificationChannel k = new NotificationChannel(CANAL, "Lectura de la casilla", NotificationManager.IMPORTANCE_LOW);
         k.setDescription("Muestra qué está haciendo la app"); k.setShowBadge(false);
@@ -111,7 +111,7 @@ public class Lectura extends Service {
     @Override public int onStartCommand(Intent i, int f, int id) {
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(NOTA, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(NOTA, nota());
-        } catch (RuntimeException e) { Log.w(MainActivity.TAG, "Android no dejó seguir en segundo plano: " + e.getMessage()); stopSelf(); return START_NOT_STICKY; }
+        } catch (RuntimeException e) { Log.w(MainActivity.TAG, "Android no dejó seguir en segundo plano: " + e.getMessage()); Registro.anotar(this, "aviso", "Android no dejó seguir leyendo en segundo plano", e.getClass().getSimpleName(), 0); stopSelf(); return START_NOT_STICKY; }
         String a = i == null ? null : i.getAction();
         if (SALIR.equals(a)) { salir(this); return START_NOT_STICKY; }
         if (!activa(this)) { stopSelf(); return START_NOT_STICKY; }
@@ -152,7 +152,7 @@ public class Lectura extends Service {
         MainActivity.configurar(oculta, getApplicationContext());
         oculta.setWebViewClient(new MainActivity.Paginas(getApplicationContext()) {
             @Override public void onPageFinished(WebView v, String url) { paginaLista = true; }
-            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { if (oculta == v) oculta = null; v.destroy(); return true; }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { Registro.pantalla(getApplicationContext(), d); if (oculta == v) oculta = null; v.destroy(); return true; }
         });
         oculta.layout(0, 0, 400, 800);
         oculta.loadUrl(MainActivity.BASE + "index.html");

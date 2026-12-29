@@ -59,7 +59,7 @@ def main():
     from PIL import Image
     pystray.Icon("partes", Image.open(m.BASE / "static" / "icono.png"), PERFIL["app"], pystray.Menu(
         pystray.MenuItem("Abrir " + PERFIL["app"], lambda i, _: ventana(), default=True),
-        pystray.MenuItem("Salir (deja de leer mails)", lambda i, _: (i.stop(), os._exit(0))))).run()
+        pystray.MenuItem("Salir (deja de leer mails)", lambda i, _: (m.registro.cierre_normal(), i.stop(), os._exit(0))))).run()
 
 
 if __name__ == "__main__":

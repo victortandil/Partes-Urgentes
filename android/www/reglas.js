@@ -183,9 +183,15 @@ window.REGLAS = {
    false
   ],
   [
+   "Ingreso a campo (delito)",
+   "IR",
+   "\\b150\\s*BIS|VANDALISMO\\s+RURAL|INTRUSION\\s+RURAL",
+   false
+  ],
+  [
    "Daño",
    "DA",
-   "\\bDANOS?\\b",
+   "\\bDANOS?\\b|\\b184\\s*BIS",
    false
   ],
   [

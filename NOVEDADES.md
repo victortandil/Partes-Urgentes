@@ -1,3 +1,12 @@
+- Ley 27.837 de Vandalismo Rural: en los hechos posteriores a su vigencia avisa que entrar a un campo sin permiso puede ser delito (art. 150 bis) y que ciertos daños a la producción tienen figura propia (art. 184 bis)
+- Infracciones: compara lo que cuenta el parte con la norma citada, avisa si ya no rige, propone una más acorde y nombra otras faltas que surgen del relato. Explica por qué y muestra dónde lo leyó en el parte. Si no hay certeza, lo marca como dudoso
+- Las infracciones con la norma a corregir o dudosa llevan un distintivo en todas las listas
+- Control, Encuadre de las infracciones: todas las del período, por CPR, y qué se cita por cada falta
+- Estadísticas y Comparar CPR muestran cuántas infracciones están bien citadas, dudosas y a corregir
+- Noticias: solo se vinculan a un parte cuando coinciden datos concretos (lugar, animales, cantidad), y hay más fotos: también se lee el canal de cada medio local y se toma la foto de la propia nota
+- Ajustes tiene Registro de errores: fallas, cierres inesperados, cortes de conexión y problemas de lectura, con fecha y veces. Se puede enviar o borrar y no lleva datos de los partes
+- Ajustes, Probar la conexión: revisa internet, el lector de cada casilla y el mapa de fondo
+- Sin internet, la PC también lo avisa arriba, prueba más seguido y retoma sola. El celular retoma apenas vuelve la señal
 - Las noticias se ven con su foto. Primero van, remarcadas, las del campo, las que nombran a la patrulla rural y las que se parecen a un parte registrado
 - La prensa busca también en los medios locales de los once partidos. En los partidos chicos suma el último mes
 - Los seis partidos nuevos de la Coordinación tienen rutas, fiestas y datos de seguridad, con su fuente. Corregido el intendente de Bolívar

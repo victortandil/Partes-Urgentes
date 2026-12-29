@@ -11,6 +11,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+import registro
 from perfil import PERFIL
 
 REPO = "victortandil/Partes-Urgentes"
@@ -110,6 +111,6 @@ def vigilar(carpeta, libre):
             try:
                 if toca(carpeta) and libre():
                     logging.info("Se actualiza sola a la %s", estado["nueva"])
-                    instalar(carpeta, lambda: os._exit(0))
+                    instalar(carpeta, lambda: (registro.cierre_normal(), os._exit(0)))
             except Exception:
                 logging.exception("Actualización automática")

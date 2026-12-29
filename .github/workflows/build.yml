@@ -10,7 +10,7 @@ env:
 jobs:
   datos:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,6 +19,9 @@ jobs:
       - run: python pruebas/correo_clave.py
       - run: python pruebas/reglas.py --ver
       - run: python pruebas/paridad.py
+      - run: python pruebas/normas.py
+      - run: python pruebas/sin_internet.py
+      - run: python pruebas/sin_internet.py coordinacion
       - run: python pruebas/lectura.py
       - run: python pruebas/coordinacion.py
       - uses: actions/upload-artifact@v4

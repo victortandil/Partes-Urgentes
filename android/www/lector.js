@@ -154,7 +154,7 @@ window.Lector = (() => {
   function clasificar(...ts) {
     const todo = norm(ts.map(t => t || '').join(' '));
     if (regla['Animales sueltos'].test(todo)) return 'Animales sueltos';
-    if (todo.replaceAll('.', '').includes('8031') && regla['Ingreso a campo sin permiso'].test(todo) && !regla['Maltrato animal'].test(todo)) return 'Ingreso a campo sin permiso';
+    if (todo.replaceAll('.', '').includes('8031') && !regla['Ingreso a campo (delito)'].test(todo) && regla['Ingreso a campo sin permiso'].test(todo) && !regla['Maltrato animal'].test(todo)) return 'Ingreso a campo sin permiso';
     for (const t of ts) { const n = norm(t || ''); for (const [k, , rx] of TIPOS) if (k !== 'Ingreso a campo sin permiso' && rx.test(n)) return k; }
     return 'Otros';
   }

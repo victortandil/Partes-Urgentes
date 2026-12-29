@@ -39,7 +39,7 @@ const intentar = f => async ev => {
   ev && ev.preventDefault && ev.preventDefault();
   const b = ev && (ev.submitter || ev.currentTarget);
   if (b && 'disabled' in b) b.disabled = true;
-  try { await f(ev); } catch (e) { avisar(e.message, 7000, 'mal'); } finally { if (b && 'disabled' in b) b.disabled = false; }
+  try { await f(ev); } catch (e) { const rota = /^(?:Type|Reference|Range|Syntax)Error$/.test(e.name), mal = rota && anotarFalla(e, S.vista); if (!rota && ES_RED.test(e.message)) anotarFalla(e, S.vista); avisar(mal ? 'No se pudo completar. Quedó anotado en Ajustes, Registro de errores.' : rota ? 'Sin conexión a internet.' : e.message, 7000, 'mal'); } finally { if (b && 'disabled' in b) b.disabled = false; }
 };
 const S = { u: null, est: {}, hechos: [], vista: 'inicio', capa: 'puntos', f: { per: '365', desde: '', hasta: '', cpr: '', clase: 'D', tipo: '', q: '' }, ubicar: null };
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
@@ -108,7 +108,9 @@ const MESES_L = [['1', 'Último mes'], ['3', 'Últimos 3 meses'], ['6', 'Último
 let salirApp = () => null; // cada equipo pone cómo se cierra del todo
 const AL_ARMAR = [], AL_AJUSTAR = [], EXTRA_MAS = [['Cargar un parte', 'Desde un archivo de este equipo', 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 16v4h14v-4', () => gestiona() ? cargar() : avisar('Disponible para la ' + PROPIA_M + '.')]];
 // lee la casilla y avisa qué llegó; el celular lo reemplaza por su propia lectura
-let actualizarPartes = async () => { const r = await api('correo/leer', 'POST', {}); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla || r.cumplimiento || r.radiograma ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.cumplimiento, 'cumplimientos'], [r.radiograma, 'radiogramas'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
+let actualizarPartes = async () => { const r = await api('correo/leer', 'POST', {}).catch(e => { refrescar(false); throw e; }); await refrescar(true); avisar(r.nuevo || r.actualizado || r.pendiente || r.planilla || r.cumplimiento || r.radiograma ? [[r.nuevo, 'nuevos'], [r.actualizado, 'actualizados'], [r.planilla, 'planillas de móviles'], [r.cumplimiento, 'cumplimientos'], [r.radiograma, 'radiogramas'], [r.pendiente, 'para cargar a mano']].filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.' : 'No hay partes nuevos.', 8000); };
+// en la PC, si la última lectura falló: el celular tiene su propia franja
+AL_ARMAR.push(() => { if (window.API_PROPIA || !$('#marco')) return; const l = S.est.lectura, mal = l && l.ok === false && !S.est.leyendo, red = mal && ES_RED.test(l.error); franja('fred', !mal ? '' : { t: red ? 'Sin conexión' : 'No se pudo leer la casilla', sub: red ? `Último intento ${l.cuando.slice(11, 16)}. Lo cargado se ve igual y se reintenta sola` : l.error, tipo: 'mal' }, el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar')); });
 // aviso fijo arriba de la pantalla; sin texto, lo quita
 // tarjeta fija arriba del contenido. x: texto, o { t, sub, tipo: lee | mal | nueva | info, pct }
 function franja(id, x, ...h) {
@@ -120,7 +122,7 @@ const leyendoAhora = si => { const m = $('#marco'); if (m) m.toggleAttribute('da
 // ---------------------------------------------------------------- inicio
 async function arrancar() {
   aplicarTema();
-  try { S.est = await api('estado'); } catch (e) { $('#app').replaceChildren(el('div.vacio', {}, e.message, el('p', {}, el('button.btn', { onclick: arrancar }, 'Reintentar')))); return; }
+  try { S.est = await api('estado'); window.S_VERSION = S.est.version; } catch (e) { $('#app').replaceChildren(el('div.vacio', {}, e.message, el('p', {}, el('button.btn', { onclick: arrancar }, 'Reintentar')))); return; }
   S.u = S.est.usuario;
   if ($('dialog')) $('dialog').remove();
   if (!S.est.instalado) return acceso(true);
@@ -180,14 +182,6 @@ const TXT_H = 'hora tipo lugar partido localidad cuartel naturaleza sintesis per
 const sanos = l => { for (const h of l) { for (const k in h) if (h[k] === undefined || h[k] !== h[k]) h[k] = null; for (const k of TXT_H) if (k in h && typeof h[k] !== 'string') h[k] = h[k] === null || typeof h[k] === 'object' ? '' : String(h[k]); if (!Array.isArray(h.avisos)) h.avisos = []; if (h.fecha && !/^\d{4}-\d\d-\d\d$/.test(h.fecha)) h.fecha = null; if (h.lat === undefined || h.lat === null || !(Math.abs(h.lat) <= 90 && Math.abs(h.lon) <= 180)) h.lat = h.lon = null; } return l; };
 // una regla de control que falla no apaga a las demás
 const regla = (f, ...a) => { try { return f(...a); } catch (e) { anotarFalla(e, 'reglas de control'); } };
-// lo que falla sin que nadie lo vea: se anota con la página y se puede mandar desde Ajustes
-const FALLAS = []; let FALLA_T = 0;
-function anotarFalla(e, donde) {
-  const m = String(e && e.message || e || ''), p = (String(e && e.stack || '').match(/[\w-]+\.js:\d+/g) || []).slice(0, 4).join(' < '); if (!m || /ResizeObserver|AbortError|conexi[oó]n|interrupted|play\(\)/i.test(m)) return false; console.warn('falla:', donde, m, p); const x = FALLAS.find(f => f.m === m && f.d === donde); if (x) { x.n++; x.t = Date.now(); } else { FALLAS.unshift({ t: Date.now(), n: 1, d: donde, m: m.slice(0, 200), p }); FALLAS.length = Math.min(FALLAS.length, 20); } return true;
-}
-addEventListener('unhandledrejection', e => { if (anotarFalla(e.reason, S.vista) && Date.now() - FALLA_T > 3e4 && S.u) { FALLA_T = Date.now(); avisar('Algo no se pudo mostrar. Quedó anotado en Ajustes.', 6000, 'mal'); } });
-addEventListener('error', e => { if (e.message) anotarFalla(e.error || e.message, S.vista); });
-const cajaFallas = sec => FALLAS.length ? sec('Fallas anotadas', el('p.sub', {}, 'Lo que no se pudo mostrar desde que se abrió la app. No lleva datos de los partes.'), FALLAS.slice(0, 6).map(f => el('p', { style: 'margin:0 0 6px;overflow-wrap:anywhere' }, `${f.d}: ${f.m}${f.n > 1 ? ` (${f.n} veces)` : ''}`)), el('button.btn', { type: 'button', onclick: intentar(async () => { await navigator.clipboard.writeText(FALLAS.map(f => `${new Date(f.t).toLocaleString('es-AR')} | ${f.d} | ${f.m} | ${f.p} | ${f.n}`).join('\n')); avisar('Copiado.'); }) }, 'Copiar')) : null;
 function noSePudo(v, e, entrar) { if (S.vista !== v) return anotarFalla(e, v); const red = !anotarFalla(e, v), x = $('#vista'); if (!entrar && x.querySelector('.pag,.mapa') && !x.querySelector('.vacio')) return; x.replaceChildren(el('div.vacio', {}, el('p', {}, red ? e.message : 'Esta página no se pudo armar.'), el('button.btn', { onclick: () => pintar(true) }, 'Reintentar'))); }
 function pintar(entrar) {
   document.querySelectorAll('.npend').forEach(n => { const c = porRevisar(); n.textContent = c || ''; n.hidden = !c; });
@@ -197,13 +191,13 @@ async function refrescar(forzar) {
   if (!S.u) return;
   try {
     const e = await api('estado'); if (!e.usuario) return arrancar();
-    const cambio = e.marca !== S.marca, antes = S.hechos.length, pend = S.est.pendientes !== e.pendientes; S.est = e; AL_ARMAR.forEach(f => f());
+    const cambio = e.marca !== S.marca, antes = S.hechos.length, pend = S.est.pendientes !== e.pendientes; S.est = e; franja('fsrv', ''); AL_ARMAR.forEach(f => f());
     if (cambio || forzar) {
       S.hechos = sanos(await api('hechos')); S.marca = e.marca;
       if (!forzar && S.hechos.length > antes) avisar(S.hechos.length - antes === 1 ? 'Ingresó un parte nuevo.' : `Ingresaron ${S.hechos.length - antes} partes nuevos.`);
     }
     if ((cambio || forzar || pend) && !S.ubicar && (S.vista !== 'ajustes')) pintar(false);
-  } catch (e) { anotarFalla(e, 'actualizar'); if (forzar) avisar(e.message); }
+  } catch (e) { anotarFalla(e, 'actualizar'); if (!window.API_PROPIA && /No hay conexión con la PC/.test(e.message)) franja('fsrv', { t: 'El programa no responde', sub: 'Lo que está en pantalla es lo último que llegó. Si sigue así, cerrar y volver a abrir la app', tipo: 'mal' }, el('button.btn', { onclick: intentar(() => refrescar(true)) }, 'Reintentar')); if (forzar) avisar(e.message); }
 }
 setInterval(() => { if (!document.hidden) refrescar(false); }, 60000);
 
@@ -359,7 +353,7 @@ function verMapa(entrar) {
   } else {
     CAPA = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 44, iconCreateFunction: g => { const n = g.getChildCount(), t = n < 10 ? 34 : n < 50 ? 42 : 50; return L.divIcon({ className: '', html: `<div class="grupo" style="width:${t}px;height:${t}px">${n}</div>`, iconSize: [t, t] }); } });
     con.forEach(h => CAPA.addLayer(L.marker([h.lat, h.lon], { title: h.tipo, alt: h.tipo, icon: L.divIcon({ className: '', html: `<div class="marca" style="width:30px;height:30px">${SIGLA(h.tipo)}</div>`, iconSize: [30, 30] }) })
-      .bindPopup(() => el('div', {}, el('b', {}, h.tipo), el('div', {}, `${fch(h.fecha)} ${h.hora || ''}`), el('div', {}, `CPR ${h.cpr || '?'}, ${pu(h)}`), h.lugar ? el('div', {}, h.lugar) : null, el('p', { style: 'margin:10px 0 0' }, el('button.btn.p', { onclick: () => ficha(h.id) }, 'Ver parte'))))));
+      .bindPopup(() => el('div', {}, el('b', {}, h.tipo), el('div', {}, `${fch(h.fecha)} ${h.hora || ''}`), el('div', {}, `CPR ${h.cpr || '?'}, ${pu(h)}`), h.lugar ? el('div', {}, h.lugar) : null, distEnc(h), el('p', { style: 'margin:10px 0 0' }, el('button.btn.p', { onclick: () => ficha(h.id) }, 'Ver parte'))))));
     MAPA.addLayer(CAPA);
   }
   $('#encima').replaceChildren(
@@ -444,6 +438,7 @@ function verDatos() {
         mt.map((f, i) => [el('span.t', {}, DIAS[i]), f.map((x, j) => { const t = tono(x); return el('span', { title: `${DIAS[i]} de ${j * 3} a ${j * 3 + 3} hs: ${x}`, style: `background:var(--m${t});color:${t > 3 ? 'var(--sup)' : 'var(--tinta)'}` }, x ? String(x) : ''); })])),
         el('p.sub', { style: 'margin:10px 0 0' }, `Sobre ${ch} partes con hora informada.`)),
       S.f.clase === 'I' ? barras('Vehículo', contar(hs, vehT), n, k => verLista(k, '', hs.filter(h => vehT(h) === k).map(h => parteV(h)))) : null,
+      cajaNormas(hs),
       barras(`Cuarteles con más ${Nom.toLowerCase()}`, zonas, n, null))));
 }
 
@@ -488,6 +483,7 @@ async function ficha(id) {
     h.secuestrados ? [el('h3', {}, 'Elementos secuestrados'), el('div.rel', {}, T(h.secuestrados))] : null,
     bloqueSecuestro(h),
     h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, T(h.sintesis))] : null,
+    regla(bloqueEncuadre, h), regla(bloquePenal, h),
     [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp && (ippK(h.ipp) ? vin('i', ippK(h.ipp), h.ipp) : h.ipp)], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal && T(h.personal)], ['Confeccionó', h.confeccion && T(h.confeccion)], ['Firma', h.firma && T(h.firma)]]),
     h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${encodeURIComponent(a.hash)}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)))] : null,
     regla(bloqueInvestigar, S.hechos.find(x => x.id === h.id)),

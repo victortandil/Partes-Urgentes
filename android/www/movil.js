@@ -218,7 +218,7 @@ function sincronizar() {
       if ((BD.mem.meta.get(MT('repaso')) || 0) < Math.min(ver, 2)) { await listar(Date.now() - 100 * 864e5, null, true); await vaciarCola(); BD.poner('meta', MT('repaso'), ver); }
       if (conPersonal() && !BD.mem.meta.get(MT('repPers'))) { await listar(Date.now() - 400 * 864e5, null, 'nada'); await vaciarCola(); BD.poner('meta', MT('repPers'), 1); }
       if (ult && ver >= 2 && !BD.mem.meta.get(MT('omit2'))) { for (const [k, m] of [...BD.mem.mails]) if (deLEE(k) && m.listo && m.cpr && m.fecha > new Date(Date.now() - 100 * 864e5).toISOString() && /PERSONAL|MENSUAL|QUINCENAL|CUMPL|SERVICE/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); await vaciarCola(); } BD.poner('meta', MT('omit2'), 1); if (conPersonal() && !BD.mem.meta.get(MT('omit3'))) { for (const [k, m] of [...BD.mem.mails]) if (deLEE(k) && m.listo && m.cpr && m.fecha > new Date(Date.now() - 45 * 864e5).toISOString() && /CARPETA|PERSONAL/.test(Lector.norm(m.asunto || ''))) BD.poner('mails', k, { ...m, listo: false }); BD.poner('meta', MT('omit3'), 1); await vaciarCola(); } // planillas de traslados y carrera, que antes se descartaban
-      const aparte = async f => { try { await f(); } catch (e) { if (!VIN || e.tipo) throw e; console.warn('lectura aparte: ' + e.message); } }; // la agenda, los enviados y las órdenes van aparte: si fallan, los partes se leen igual
+      const aparte = async f => { try { await f(); } catch (e) { if (!VIN || e.tipo) throw e; Registro.anotar('lectura', 'agenda, enviados u órdenes', e.message); } }; // la agenda, los enviados y las órdenes van aparte: si fallan, los partes se leen igual
       if (ver >= 3) { await aparte(leerAgenda); await aparte(leerEnviados); }
       if (ver >= 4) await aparte(leerOrdenes);
       for (const d of mesesLeer()) { // de lo más nuevo a lo más viejo; cada mes completo se anota y no se vuelve a leer
@@ -227,10 +227,10 @@ function sincronizar() {
       BD.poner('meta', MT('ultima'), +h);
     } catch (e) {
       if (e.tipo === 'clave' && !caja.t) { LEE = null; corriendo = null; if (NP) NP.despierto(false); await bloquear(); return 0; } if (!VIN) break;
-      if (!(e instanceof Corte)) console.error(e); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = (varias() ? `${caja.c}: ` : '') + (e.tipo === 'clave' ? 'el lector de esta casilla tiene otro código.' : e instanceof Corte ? e.message : 'la lectura se cortó. Se vuelve a intentar en la próxima.').replace(/^./, c => varias() ? c : c.toUpperCase()); if (e.tipo === 'red') break;
+      if (!(e instanceof Corte)) { console.error(e); anotarFalla(e, 'lectura de la casilla'); } else Registro.anotar(e.tipo === 'red' ? 'conexion' : 'lectura', 'casilla', e.message); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = (varias() ? `${caja.c}: ` : '') + (e.tipo === 'clave' ? 'el lector de esta casilla tiene otro código.' : e instanceof Corte ? e.message : 'la lectura se cortó. Se vuelve a intentar en la próxima.').replace(/^./, c => varias() ? c : c.toUpperCase()); if (e.tipo === 'red') break;
     } }
     if (VIN && !SIN.error) SIN.estado = 'listo'; LEE = null; SIN.mes = null; corriendo = null; if (NP) NP.despierto(false);
-    if (VIN) mostrar(); const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => console.warn('resumen: ' + e.message)), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => console.warn('copia: ' + e.message)), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => console.warn('alertas: ' + e.message)), 300); return nv;
+    if (VIN) mostrar(); const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => anotarFalla(e, 'resumen de la mañana')), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => anotarFalla(e, 'copia automática')), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => anotarFalla(e, 'alertas')), 300); return nv;
   })();
 }
 const horaDe = t => t ? `${fch(iso(new Date(t)))} ${new Date(t).toTimeString().slice(0, 5)}` : '';
@@ -254,6 +254,9 @@ function barra() {
 }
 actualizarPartes = async () => { const n = await sincronizar(); if (!VIN) return; if (SIN.error) throw new Error(SIN.error); avisar(n ? n === 1 ? 'Llegó 1 parte nuevo.' : `Llegaron ${n} partes nuevos.` : 'No hay partes nuevos.'); };
 AL_ARMAR.push(barra);
+addEventListener('online', () => setTimeout(() => { if (VIN && SIN.estado === 'sinred') window.__leer(); }, 3000)); // vuelve internet: retoma sin esperar el turno
+// lo que anotó Android mientras la app no estaba: cierres, falta de memoria, pantalla trabada
+if (N && N.sucesos) try { for (const x of JSON.parse(N.sucesos())) Registro.anotar(x.c, 'Android', x.m, x.x, x.t); } catch (e) { anotarFalla(e, 'Android'); }
 
 // ------------------------------------------------------------ lo que la pantalla le pide al servidor
 const falla = t => { throw new Error(t); };
@@ -280,9 +283,12 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
   if (ruta === 'recursos') return RECURSOS;
   if (ruta === 'asuntos') return [...BD.mem.mails.values()].filter(m => m.cpr && !m.env && !m.nada).map(m => ({ c: m.cpr, a: m.asunto || '', f: horaMail(m.fecha) }));
+  if (ruta === 'registro') return { l: [], eq: { 'Versión': VERSION_APP, Equipo: N && N.equipo ? N.equipo() : 'navegador', 'Última lectura': horaDe(BD.mem.meta.get('ultima')) || 'ninguna', Casillas: casillas().length, Partes: HECHOS.length } };
+  if (ruta === 'conexion') { const una = async (n, f) => { const t = Date.now(); try { await f(); return { n, ok: true, ms: Date.now() - t }; } catch (e) { return { n, ok: false, m: e instanceof Corte && e.tipo !== 'clave' ? e.message : e.tipo === 'clave' ? 'El lector tiene otro código.' : 'Sin conexión a internet.' }; } }; return Promise.all([una('Internet y actualizaciones', async () => { const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' }); if (r.status >= 500) throw new Error(''); }), ...casillas().map(c => una(`Lector de ${c.o || c.c || 'la casilla'}`, () => pedir('quien', {}, c)))]); }
   if (ruta === 'mails') { const q = String(d.q).slice(0, 300); if (!varias()) return pedir('buscar', { q, pag: d.pag }); const pag = d.pag ? JSON.parse(d.pag) : null, r = [], sig = {}; let mal = null; for (const b of casillas()) { if (pag && !pag[b.t || 'x']) continue; try { const x = await pedir('buscar', { q, pag: pag ? pag[b.t || 'x'] : null }, b); r.push(...x.mails.map(m => ({ ...m, casilla: b.o || b.c }))); if (x.pag) sig[b.t || 'x'] = x.pag; } catch (e) { mal = e; } } if (!r.length && mal) throw mal; const v = new Set(); return { mails: r.sort((x, y) => y.fecha - x.fecha).filter(m => { const k = `${m.asunto}|${m.de}|${Math.round(m.fecha / 6e4)}`; return !v.has(k) && v.add(k); }), pag: Object.keys(sig).length ? JSON.stringify(sig) : null }; } if (ruta === 'adjunto') return pedir('adjunto', { id: d.id, n: d.n });
   if (ruta === 'texto') { const r = await pedir('adjunto', { id: d.id, n: d.n }); if (!r.b64) return { nombre: r.nombre, error: r.error || 'No se pudo bajar' }; const b = deB64(r.b64); if (b[0] === 0x25 && b[1] === 0x50) return { nombre: r.nombre, b64: r.b64 }; try { return await Excel.es(b) ? { nombre: r.nombre, hojas: await Excel.leer(b) } : { nombre: r.nombre, texto: (await Lector.texto(b))[0] }; } catch (e) { return { nombre: r.nombre, error: e.message }; } }
   if (ruta === 'documentos') { if (metodo === 'GET') return [...BD.mem.meta].filter(([k]) => k.startsWith('doc|')).map(([, x]) => x); BD.poner('meta', 'doc|' + d.clave, d.datos); return {}; }
+  if (ruta === 'foto') { if (NP && NP.foto) return new Promise(si => { const n = ++WEBN, r = setTimeout(() => { WEBS.delete(n); si({ b64: '', tipo: '' }); }, 50000); WEBS.set(n, (b64, tipo) => { clearTimeout(r); si({ b64, tipo }); }); NP.foto(n, d.u); }); if (window.__prueba) { let u = d.u; for (let i = 0; i < 2; i++) { const r = await fetch(VIN.u.replace(/\/exec$/, '/web?u=' + encodeURIComponent(u))), t = r.headers.get('content-type') || ''; if (!r.ok) break; if (/^image/.test(t)) return { b64: aB64(new Uint8Array(await r.arrayBuffer())), tipo: t }; const m = /og:image"[^>]*content="([^"]+)/.exec(await r.text()); if (!m) break; u = m[1]; } } return { b64: '', tipo: '' }; }
   if (ruta === 'web') { const mal = 'No se pudo abrir la página. Revisar la conexión a internet.'; if (NP && NP.web) return new Promise((si, no) => { const n = ++WEBN, r = setTimeout(() => { WEBS.delete(n); no(new Error(mal)); }, 45000); WEBS.set(n, (b64, tipo) => { clearTimeout(r); b64 ? si({ b64, tipo }) : no(new Error(mal)); }); NP.web(n, d.u); }); if (window.__prueba) { const r = await fetch(VIN.u.replace(/\/exec$/, '/web?u=' + encodeURIComponent(d.u))); if (!r.ok) throw new Error(mal); return { b64: aB64(new Uint8Array(await r.arrayBuffer())), tipo: r.headers.get('content-type') || '' }; } throw new Error('Hay que actualizar la app para ver páginas.'); }
   if (ruta === 'ordenes') return BD.mem.meta.get('ordenes') || [];
   if (ruta === 'agenda') return BD.mem.meta.get('agenda') || [];
@@ -533,7 +539,7 @@ window.__aviso = (t, a) => { if (t === 'nota') return avisar(a, 7000); if (t ===
 
 (async () => {
   aplicarTema(); S.f.per = 'anio';
-  try { await BD.abrir(); } catch (e) { console.warn(e); portada(el('p', {}, 'No se pudo abrir el espacio de guardado del teléfono. Puede que no quede lugar libre.')); return; }
+  try { await BD.abrir(); } catch (e) { anotarFalla(e, 'espacio de guardado'); portada(el('p', {}, 'No se pudo abrir el espacio de guardado del teléfono. Puede que no quede lugar libre.')); return; }
   setInterval(() => { if (!document.hidden && !(N && !NP)) sincronizar(); }, EN_PRUEBA ? 15000 : 300000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && NUEVOS) { NUEVOS = 0; contarEstado(); } if (!document.hidden && Date.now() - (BD.mem.meta.get('ultima') || 0) > 20000) sincronizar(); });
   vigilarVersion();

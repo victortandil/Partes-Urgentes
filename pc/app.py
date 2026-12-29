@@ -4,12 +4,16 @@ import calendar
 import csv
 import email.utils
 import hashlib
+import html
 import io
+import ipaddress
 import json
 import logging
 import os
 import re
+import platform
 import secrets
+import shutil
 import socket
 import sqlite3
 import sys
@@ -35,6 +39,7 @@ import correo
 import excel
 import lector
 import perfil
+import registro
 from perfil import CLAVES, PERFIL
 import secreto
 
@@ -529,10 +534,22 @@ def tarea_periodica():
                 espera = max(1, int(conf.get("minutos", 5)))
                 r = leer_correo()
                 if r.get("error"):
+                    if registro.RED.search(r["error"]):
+                        espera = min(espera, 2)  # sin internet: se prueba más seguido hasta que vuelva
                     logging.warning("Lectura de mail: %s", r["error"])
         except Exception:
             logging.exception("Error en la tarea periódica")
-        time.sleep(espera * 60)
+        fin = time.time() + espera * 60
+        while time.time() < fin:  # si la última lectura falló por la conexión, no espera el turno completo
+            time.sleep(5 if casilla.PRUEBA else 30)
+            try:
+                c = abrir()
+                u = cfg(c, "ultima_lectura") or {}
+                c.close()
+                if not u.get("ok", True) and registro.RED.search(u.get("error", "")) and (datetime.now() - datetime.fromisoformat(u["cuando"])).total_seconds() > (8 if casilla.PRUEBA else 90):
+                    break
+            except (sqlite3.Error, KeyError, ValueError):
+                pass
 
 
 # ------------------------------------------------------------ web
@@ -895,11 +912,19 @@ def poner_documento():
 # páginas públicas que la app muestra: leyes en sitios oficiales y noticias. Ninguna otra dirección
 SITIOS = {"www.bing.com", "news.google.com", "normas.gba.gob.ar", "servicios.infoleg.gob.ar", "www.argentina.gob.ar", "www.boletinoficial.gob.ar"}
 
+# medios de los once partidos: se lee su canal de noticias
+MEDIOS = {"abchoy.com.ar", "ahoralm.com.ar", "alvearya.com.ar", "cdnoticias.com", "diarioeltiempo.com.ar", "diariolamanana.com.ar", "eldiarioderauch.com.ar", "eldiariodetandil.com", "eleco.com.ar", "elfenixdigital.com", "enlineanoticias.com.ar", "fm10bolivar.com.ar", "infoeme.com", "lanuevaverdadderauch.ar", "lu22.com.ar", "noticiaslasflores.com.ar", "ohlaprida.com.ar", "olavarriahoy.com.ar", "verte.tv"}
+
+
+def permitida(p):
+    h = p.hostname or ""
+    return p.scheme == "https" and not p.port and (h in SITIOS or h.removeprefix("www.") in MEDIOS)
+
 
 class _Desvio(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, nueva):
         u = urllib.parse.urlsplit(nueva)
-        if u.scheme != "https" or u.hostname not in SITIOS:
+        if not permitida(u):
             raise urllib.error.URLError("desvío")
         return super().redirect_request(req, fp, code, msg, headers, nueva)
 
@@ -909,7 +934,7 @@ class _Desvio(urllib.request.HTTPRedirectHandler):
 def pagina():
     u = str(cuerpo().get("u", ""))[:600]
     p = urllib.parse.urlsplit(u)
-    if p.scheme != "https" or p.hostname not in SITIOS or p.port:
+    if not permitida(p):
         abort(400)
     if casilla.PRUEBA:
         u = casilla.PRUEBA.rsplit("/", 1)[0] + "/web?u=" + urllib.parse.quote(u, safe="")
@@ -918,6 +943,86 @@ def pagina():
             return jsonify(b64=base64.b64encode(r.read(4_000_000)).decode(), tipo=r.headers.get("Content-Type", ""))
     except (OSError, ValueError):
         return falla("No se pudo abrir la página. Revisar la conexión a internet.")
+
+
+def publica(u):
+    """Una dirección de internet, nunca un equipo de la red propia."""
+    p = urllib.parse.urlsplit(u)
+    if p.scheme != "https" or not p.hostname or p.port or p.username:
+        return False
+    return all(ipaddress.ip_address(x[4][0].split("%")[0]).is_global for x in socket.getaddrinfo(p.hostname, 443))
+
+
+class _Publicas(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, nueva):
+        if not publica(nueva):
+            raise urllib.error.URLError("desvío")
+        return super().redirect_request(req, fp, code, msg, headers, nueva)
+
+
+META_FOTO = re.compile(r"<meta\b[^>]*(?:property|name)=[\"']?(?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)[\"'\s][^>]*>", re.I)
+
+
+@app.post("/api/foto")
+@requiere()
+def foto_nota():
+    """La foto de una noticia: la dirección puede ser la imagen o la nota, que dice cuál es la suya."""
+    u = str(cuerpo().get("u", ""))[:1200]
+    try:
+        for _ in range(2):
+            if not casilla.PRUEBA and not publica(u):
+                break
+            v = casilla.PRUEBA.rsplit("/", 1)[0] + "/web?u=" + urllib.parse.quote(u, safe="") if casilla.PRUEBA else u
+            with urllib.request.build_opener(_Publicas).open(urllib.request.Request(v, headers={"User-Agent": "Mozilla/5.0 SIPRE-Gestion", "Accept-Language": "es-AR,es"}), timeout=20) as r:
+                tipo = r.headers.get("Content-Type", "")
+                b = r.read(6_000_000)
+            if tipo.startswith("image/") and "svg" not in tipo:
+                return jsonify(b64=base64.b64encode(b).decode(), tipo=tipo)
+            m = META_FOTO.search(b[:600_000].decode("utf-8", "replace"))
+            c = m and re.search(r"content=([\"'])(.*?)\1", m[0], re.I | re.S)
+            if not c:
+                break
+            u = urllib.parse.urljoin(u, html.unescape(c[2].strip())).replace("http://", "https://", 1)
+            u = urllib.parse.quote(u, safe=":/?&=%#+,;@!$'()*~[]")
+    except (OSError, ValueError):
+        pass
+    return jsonify(b64="", tipo="")
+
+
+@app.get("/api/registro")
+@requiere(*GESTION)
+def ver_registro():
+    conf, u = cfg(bd(), "correo") or {}, cfg(bd(), "ultima_lectura") or {}
+    return jsonify(l=registro.leer(), eq={
+        "Versión": actualizar.VERSION, "Equipo": f"{platform.system()} {platform.release()}", "Lugar libre en el disco": f"{shutil.disk_usage(DATOS).free // 2 ** 30} GB",
+        "Última lectura": (u.get("cuando", "")[:16] + ("" if u.get("ok") else ", con error")) if u else "ninguna",
+        "Casillas": bool(conf.get("activo")) + len(cfg(bd(), "casillas", [])), "Partes": bd().execute("SELECT COUNT(*) FROM hechos").fetchone()[0]})
+
+
+@app.delete("/api/registro")
+@requiere(*GESTION)
+def borrar_registro():
+    registro.borrar()
+    return jsonify(ok=True)
+
+
+@app.post("/api/conexion")
+@requiere(*GESTION)
+def probar_conexion():
+    def una(n, f):
+        t = time.time()
+        try:
+            f()
+            return {"n": n, "ok": True, "ms": int((time.time() - t) * 1000)}
+        except correo.ErrorCorreo as e:
+            return {"n": n, "ok": False, "m": str(e)}
+        except (OSError, ValueError, secreto.NoSePuede):
+            return {"n": n, "ok": False, "m": "Sin conexión a internet."}
+    r = [una("Internet y actualizaciones", lambda: urllib.request.urlopen(urllib.request.Request("https://api.github.com", headers={"User-Agent": "SIPRE"}), timeout=15).close())]
+    conf = cfg(bd(), "correo") or {}
+    for c in ([conf] if conf.get("metodo") == "google" else []) + cfg(bd(), "casillas", []):
+        r.append(una("Lector de " + (c.get("oficina") or c.get("casilla") or "la casilla"), lambda c=c: casilla.hablar({**c, "clave": secreto.descifrar(c["clave"])}, "quien")))
+    return jsonify(r)
 
 
 @app.get("/api/ordenes")
@@ -1542,6 +1647,7 @@ def salir_app():
         time.sleep(.7)
         PARAR.set()
         candado.acquire(timeout=5)  # que no quede un parte a medio guardar
+        registro.cierre_normal()
         os._exit(0)
     threading.Thread(target=cerrar, daemon=True).start()
     return jsonify(ok=True)
@@ -1572,7 +1678,7 @@ def actualizar_app():
         except (OSError, ValueError, KeyError):
             return falla("No se pudo consultar GitHub. Revisar internet y probar de nuevo.")
     try:
-        actualizar.instalar(CASA / "actualizacion", lambda: os._exit(0))
+        actualizar.instalar(CASA / "actualizacion", lambda: (registro.cierre_normal(), os._exit(0)))
     except RuntimeError as e:
         return falla(str(e))
     auditar(bd(), g.u["usuario"], "Actualización", str(actualizar.estado["nueva"]))
@@ -1633,6 +1739,7 @@ def se_puede_actualizar():
 def preparar():
     logging.basicConfig(filename=DATOS / "servidor.log", level=logging.INFO, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(message)s")
+    registro.iniciar(DATOS)
     if DEMO:
         import demo
         demo.cargar(sys.modules[__name__])

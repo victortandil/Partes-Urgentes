@@ -88,10 +88,31 @@ public class MainActivity extends Activity {
     private String porInstalar;
     private ValueCallback<Uri[]> elegir;
     private static final java.util.Set<String> SITIOS = new java.util.HashSet<>(java.util.Arrays.asList("www.bing.com", "news.google.com", "normas.gba.gob.ar", "servicios.infoleg.gob.ar", "www.argentina.gob.ar", "www.boletinoficial.gob.ar"));
+    /** Medios de los once partidos: se lee su canal de noticias. */
+    private static final java.util.Set<String> MEDIOS = new java.util.HashSet<>(java.util.Arrays.asList("abchoy.com.ar", "ahoralm.com.ar", "alvearya.com.ar", "cdnoticias.com", "diarioeltiempo.com.ar", "diariolamanana.com.ar", "eldiarioderauch.com.ar", "eldiariodetandil.com", "eleco.com.ar", "elfenixdigital.com", "enlineanoticias.com.ar", "fm10bolivar.com.ar", "infoeme.com", "lanuevaverdadderauch.ar", "lu22.com.ar", "noticiaslasflores.com.ar", "ohlaprida.com.ar", "olavarriahoy.com.ar", "verte.tv"));
+    private static final java.util.regex.Pattern META_FOTO = java.util.regex.Pattern.compile("<meta\\b[^>]*(?:property|name)=[\"']?(?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)[\"'\\s][^>]*>", java.util.regex.Pattern.CASE_INSENSITIVE), META_CONT = java.util.regex.Pattern.compile("content=([\"'])(.*?)\\1", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+    private static class Bajada { byte[] b; String tipo; URL u; }
+    /** Con libre, cualquier página pública de internet y solo para fotos; nunca un equipo de la red propia. */
+    private static Bajada bajar(URL u, boolean libre, int max) throws IOException {
+        for (int i = 0; i < 5; i++) {
+            String h = u.getHost(); boolean si = "https".equals(u.getProtocol()) && u.getPort() == -1 && u.getUserInfo() == null;
+            if (libre) for (java.net.InetAddress a : java.net.InetAddress.getAllByName(h)) si &= !a.isSiteLocalAddress() && !a.isLoopbackAddress() && !a.isLinkLocalAddress() && !a.isAnyLocalAddress() && !a.isMulticastAddress() && (a.getAddress()[0] & 0xfe) != 0xfc;
+            else si &= SITIOS.contains(h) || MEDIOS.contains(h.replaceFirst("^www\\.", ""));
+            if (!si) throw new IOException("dirección no permitida");
+            HttpURLConnection c = (HttpURLConnection) u.openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(25000); c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 SIPRE-Gestion"); c.setRequestProperty("Accept-Language", "es-AR,es"); int q = c.getResponseCode();
+            if (q >= 300 && q < 400) { u = new URL(u, c.getHeaderField("Location")); c.disconnect(); continue; }
+            if (q != 200) throw new IOException("respuesta " + q);
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] z = new byte[16384]; int k;
+            try (InputStream in = c.getInputStream()) { while ((k = in.read(z)) > 0 && o.size() < max) o.write(z, 0, k); }
+            Bajada r = new Bajada(); r.b = o.toByteArray(); r.tipo = c.getContentType() == null ? "" : c.getContentType(); r.u = u; return r;
+        }
+        throw new IOException("demasiados desvíos");
+    }
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b); Registro.iniciar(this);
         current = this;
         getSystemService(android.app.NotificationManager.class).cancel(9);
         root = new FrameLayout(this);
@@ -248,7 +269,7 @@ public class MainActivity extends Activity {
             return true;
         }
         @Override public void onPageFinished(WebView v, String url) { lista = true; root.requestApplyInsets(); }
-        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { root.removeView(v); v.destroy(); web = null; if (abierta) crearWeb(); return true; }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { Registro.pantalla(getApplicationContext(), d); root.removeView(v); v.destroy(); web = null; if (abierta) crearWeb(); return true; }
     }
 
     /** Sirve los archivos de la app, para la pantalla visible y para la oculta. */
@@ -294,6 +315,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean prueba() { return BuildConfig.DEBUG; }
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
         @JavascriptInterface public String equipo() { return Build.MANUFACTURER + " " + Build.MODEL; }
+        /** Lo que Android anotó con la app cerrada o trabada. Se entrega una sola vez. */
+        @JavascriptInterface public String sucesos() { return Registro.sacar(c); }
         @JavascriptInterface public String leer(String k) {
             String s = prefs(c).getString(k, null); if (s == null) return null;
             try { byte[] b = Base64.decode(s, Base64.NO_WRAP); Cipher q = Cipher.getInstance("AES/GCM/NoPadding"); q.init(Cipher.DECRYPT_MODE, llave(), new GCMParameterSpec(128, b, 0, 12)); return new String(q.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8); }
@@ -358,25 +381,25 @@ public class MainActivity extends Activity {
             } catch (Exception e) { Log.e(TAG, "compartir", e); return false; }
         }
         /** Leyes en sitios oficiales y noticias: se bajan acá porque esas páginas no dejan leerlas desde la pantalla. Ninguna otra dirección. */
-        @JavascriptInterface public void web(int id, String url) {
+        @JavascriptInterface public void web(int id, String url) { new Thread(() -> { Bajada x = null; try { x = bajar(new URL(url), false, 4_000_000); } catch (Exception e) { Log.w(TAG, "web: " + e.getMessage()); } responder(id, x); }).start(); }
+        /** La foto de una noticia: la dirección puede ser la imagen o la nota, que dice cuál es la suya. */
+        @JavascriptInterface public void foto(int id, String url) {
             new Thread(() -> {
-                String b = "", tipo = "";
+                Bajada r = null;
                 try {
                     URL u = new URL(url);
-                    for (int i = 0; i < 5; i++) {
-                        if (!"https".equals(u.getProtocol()) || !SITIOS.contains(u.getHost()) || u.getPort() != -1) throw new IOException("dirección no permitida");
-                        HttpURLConnection c = (HttpURLConnection) u.openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(25000); c.setInstanceFollowRedirects(false);
-                        c.setRequestProperty("User-Agent", "Mozilla/5.0 SIPRE-Gestion"); c.setRequestProperty("Accept-Language", "es-AR,es"); int q = c.getResponseCode();
-                        if (q >= 300 && q < 400) { u = new URL(u, c.getHeaderField("Location")); c.disconnect(); continue; }
-                        if (q != 200) throw new IOException("respuesta " + q);
-                        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] z = new byte[16384]; int k;
-                        try (InputStream in = c.getInputStream()) { while ((k = in.read(z)) > 0 && o.size() < 4_000_000) o.write(z, 0, k); }
-                        b = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP); tipo = c.getContentType() == null ? "" : c.getContentType(); break;
+                    for (int i = 0; i < 2; i++) {
+                        Bajada x = bajar(u, true, 6_000_000);
+                        if (x.tipo.startsWith("image/") && !x.tipo.contains("svg")) { r = x; break; }
+                        java.util.regex.Matcher m = META_FOTO.matcher(new String(x.b, 0, Math.min(x.b.length, 600_000), StandardCharsets.UTF_8)); if (!m.find()) break;
+                        java.util.regex.Matcher k = META_CONT.matcher(m.group()); if (!k.find()) break;
+                        u = new URL(x.u, android.text.Html.fromHtml(k.group(2).trim(), 0).toString().replace(" ", "%20").replaceFirst("^http://", "https://"));
                     }
-                } catch (Exception e) { Log.w(TAG, "web: " + e.getMessage()); }
-                String js = "window.__web&&__web(" + id + "," + JSONObject.quote(b) + "," + JSONObject.quote(tipo) + ")"; runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+                } catch (Exception e) { Log.w(TAG, "foto: " + e.getMessage()); }
+                responder(id, r);
             }).start();
         }
+        private void responder(int id, Bajada x) { String js = "window.__web&&__web(" + id + "," + JSONObject.quote(x == null ? "" : Base64.encodeToString(x.b, Base64.NO_WRAP)) + "," + JSONObject.quote(x == null ? "" : x.tipo) + ")"; runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); }); }
         @JavascriptInterface public void despierto(boolean si) { runOnUiThread(() -> { if (web != null) web.setKeepScreenOn(si); }); }
         @JavascriptInterface public void barras(String color, boolean noche) { runOnUiThread(() -> { oscuro = noche; if (abierta) MainActivity.this.barras(noche); }); }
         /** 2: se actualiza sin preguntar. 1: Android pide confirmar. 0: falta el permiso para instalar. */
