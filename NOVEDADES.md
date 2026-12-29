@@ -1,3 +1,7 @@
+- Guía de control, pesca: pregunta por la licencia (no la tenían, vencida, de otra persona), por dónde entraron y qué piezas llevaban. La licencia la exige el art. 21 del Decreto 3237/95 y la sanción está en el art. 38 de la Ley 11.477
+- Guía de control, caza: la licencia y el permiso del campo se preguntan por separado
+- Guía de control: todo lo que aparece en "Qué pedir" ahora tiene su pregunta. Se sumaron RENSPA, plan sanitario de los criaderos, habilitación del vehículo que lleva caballos y factura del pescado
+- Los partes por pescar sin licencia se reconocen y se controlan contra su norma
 - Guía de control, nueva, en Inicio y en Más: pregunta qué se está controlando (vehículo, campo, feria, frigorífico, carnicería, barraca, chanchería, tambo, caza, pesca), muestra qué documentación pedir y va, de a una pregunta con íconos, hasta la falta y su artículo
 - Al terminar arma un modelo de acta de control con todos los artículos marcados, lo verificado en regla y quién interviene. Se copia, se comparte o sale en PDF, y se puede separar una por organismo. Si algo puede ser delito, lo avisa y lo pone aparte
 - Buscador: funciona como guía de consulta. "Falta de marca", "cazadores", "carta de porte", "frigorífico" o "cueros" muestran los artículos, qué pedir, qué tiene que decir el acta y los partes que coinciden

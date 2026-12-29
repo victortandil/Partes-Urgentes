@@ -72,3 +72,7 @@ Exhibió VTV vigente pero carecía de seguro. => tseg
 Exhibió seguro vigente pero no la VTV. => tvtv
 Presentó guía y DT-e, faltando el certificado de lavado. => lav
 Transportaba 3 caballos con libreta sanitaria equina al día y sin DT-e. => dte
+Dos personas pescando en la laguna no exhiben licencia de pesca. => plic
+Se identifica a un pescador que carecía de licencia de pesca deportiva. => plic
+Pescaban en el arroyo y exhiben licencia de pesca vigente. => -
+Se identifica a tres masculinos en momentos en que se encontraban pescando con red trasmallo. => pesc
