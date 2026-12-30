@@ -1,3 +1,5 @@
+- Los partes viejos que entran al leer más meses ya no se cuentan como novedades
+- Cada parte, orden, planilla y radiograma dice qué mail lo trajo: quién lo mandó, cuándo, el asunto y en qué casilla está, con el enlace para abrirlo. Con más de una casilla conectada, también figura en las listas
 - En la pantalla principal, deslizar hacia abajo actualiza los mails, igual que el botón
 - Los avisos flotan abajo y ya no mueven la pantalla. A los pocos segundos se achican; tocándolos se abren de nuevo
 - Los avisos de la pantalla se quitan deslizándolos a un costado o con la cruz. El de abrir una copia, una vez quitado, no vuelve: queda en Ajustes, Otros celulares

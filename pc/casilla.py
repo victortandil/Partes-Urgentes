@@ -326,7 +326,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
                 adj = [("pdf" if a["pdf"] else "word", a["nombre"], base64.b64decode(a["b64"] + "==") if a.get("b64") else b"") for a in m["adj"]]
                 q = "sin"
                 if adj:
-                    q = procesar({"mid": d["mid"].strip() or "g:" + i, "de": dir_, "asunto": d["asunto"][:300], "cpr": cpr,
+                    q = procesar({"id": i, "mid": d["mid"].strip() or "g:" + i, "de": dir_, "asunto": d["asunto"][:300], "cpr": cpr,
                                   "fecha": datetime.fromtimestamp(f / 1000, ARGENTINA).strftime("%Y-%m-%d %H:%M")}, adj)
                 avanzar([i], None, {i: q} if q else None)
             hechos = {m["id"] for m in r}

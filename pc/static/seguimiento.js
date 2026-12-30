@@ -17,7 +17,7 @@ async function traerOrdenes(fi) {
 const debe = o => o.resp.filter(r => !r.cuando && !r.mano);
 function verOrden(o) {
   ventana(o.asunto || 'Sin asunto', `${o.propia ? 'Enviado' : 'Recibido de ' + o.de} el ${cuandoT(o.fecha)}`, [o.resp.map(r => el('div.rfila', {}, el('span', {}, el('b', {}, nomDep(r.c)), el('span.sub', {}, r.cuando ? `Contestó el ${cuandoT(r.cuando)}: ${r.t.slice(0, 110)}` : r.mano ? 'Marcado como respondido por otra vía' : `Sin respuesta en este mail, ${o.dias} ${o.dias === 1 ? 'día' : 'días'}`)), r.cuando ? null : el('button.btn', { onclick: intentar(async () => { await api('fichas', 'PUT', { clave: `O|${o.hilo}|${r.c}`, datos: { campo: JSON.stringify({ ok: r.mano ? 0 : 1 }), nota: '', telefono: '', lat: null, lon: null } }); CTL = null; $('dialog').close(); await verControl(false); }) }, r.mano ? 'Deshacer' : 'Respondió por otra vía'))),
-    el('p.sub', {}, 'Se mira solo si contestaron en el mismo mail. Una respuesta por teléfono, WhatsApp o en un mail nuevo no se ve: se marca a mano.'), el('p', {}, el('a.vin', { href: `https://mail.google.com/mail/#all/${o.id}`, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir el mail en Gmail'))]);
+    el('p.sub', {}, 'Se mira solo si contestaron en el mismo mail. Una respuesta por teléfono, WhatsApp o en un mail nuevo no se ve: se marca a mano.'), el('p', {}, el('a.vin', { href: enlaceMail(o.id), target: '_blank', rel: 'noopener noreferrer' }, 'Abrir el mail en Gmail'), casDe(o.id) && variasC() ? el('span.sub', {}, ` En la casilla ${nomCas(casDe(o.id))}`) : null)]);
 }
 async function vistaOrdenes(ver, lim) {
   if ((S.est.lector_version || 1) < 4) return el('div.ojo', {}, 'Para saber quién contestó hay que actualizar el lector de Google: Ajustes, "Actualizar el lector".');

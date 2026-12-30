@@ -23,7 +23,7 @@ const filaMovil = cpr => m => el('div.mfila' + (m.choferes.length || m.antes.len
 function detallePlanilla(p) {
   ventana(`Móviles de CPR ${p.cpr}`, fch(p.fecha), [el('dl', {}, [['Móviles en recorrida', p.recorren === null ? 'Sin dato' : `${p.recorren} de ${p.total}`], ['Efectivos de servicio', p.efectivos], ['Kilómetros', p.km === null ? 'No informados' : mil(p.km)], ['Superficie a recorrer', p.superficie ? mil(p.superficie) + ' ha' : '']].filter(x => x[1] !== null && x[1] !== '').flatMap(([t, v]) => [el('dt', {}, t), el('dd', {}, String(v))])),
     p.avisos.length ? el('div.ojo', {}, el('b', {}, 'Para revisar'), el('ul', {}, p.avisos.map(a => el('li', {}, a)))) : null, el('div.caja', { style: 'padding:4px 14px' }, p.moviles.map(filaMovil(p.cpr))),
-    el('p.sub', { style: 'margin-top:12px' }, `Sale de ${p.versiones.length === 1 ? 'una planilla' : p.versiones.length + ' planillas'}: ${p.versiones.map(v => v.nombre + (v.recibido ? ` (${fch(v.recibido.slice(0, 10))} ${v.recibido.slice(11, 16)})` : '')).join('; ')}.`)]);
+    el('p.sub', { style: 'margin-top:12px' }, `Sale de ${p.versiones.length === 1 ? 'una planilla' : p.versiones.length + ' planillas'}: ${p.versiones.map(v => v.nombre + (v.recibido ? ` (${fch(v.recibido.slice(0, 10))} ${v.recibido.slice(11, 16)})` : '')).join('; ')}.`), p.versiones.map(v => origenEn(() => origenA(v.nombre, v.recibido)))]);
 }
 async function verMoviles(entrar) {
   const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando planillas...'));

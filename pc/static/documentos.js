@@ -186,7 +186,7 @@ async function verCie(c) {
 
 // ---------------------------------------------------------------- fichas de órdenes, C.O.P. y D.M.P.T.
 const nomO = o => `${o.t === 'COP' ? 'C.O.P.' : 'O.S.'} ${o.nro === 'S/N' ? 'sin número' : o.nro}${o.am ? ` ampl. ${o.am}` : ''}`, rige = o => o.a ? o.b && o.b !== o.a ? `${fch(o.a)} a ${fch(o.b)}` : fch(o.a) : '';
-const originalD = o => o.mid && o.archivo ? el('p', {}, el('button.btn', { style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere', onclick: intentar(() => verAdjunto({ id: o.mid, asunto: o.asunto }, o.n)) }, o.archivo)) : null;
+const originalD = o => o.mid && o.archivo ? el('div', {}, el('p', {}, el('button.btn', { style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere', onclick: intentar(() => verAdjunto({ id: o.mid, asunto: o.asunto }, o.n)) }, o.archivo)), origenEn(() => origenM(o))) : null;
 const citada = (t, id) => S.hechos.filter(h => (h._c || (h._c = [...Citas.todas(mayus(textoH(h)))].map(c => c.t + c.id))).includes(t + id));
 const falta = (txt, q) => [el('p', {}, txt), S.est.lector_version >= 4 ? null : el('p.sub', {}, 'Para leerlas hay que actualizar el lector de Google, en Ajustes.')];
 async function verDocumento(t, id) {

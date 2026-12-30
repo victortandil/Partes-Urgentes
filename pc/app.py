@@ -85,6 +85,8 @@ CREATE TABLE IF NOT EXISTS ordenes(id TEXT PRIMARY KEY, fecha INTEGER, datos TEX
 CREATE TABLE IF NOT EXISTS documentos(clave TEXT PRIMARY KEY, datos TEXT);
 CREATE TABLE IF NOT EXISTS agenda(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
 CREATE TABLE IF NOT EXISTS mails_leidos(id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS origen(id TEXT PRIMARY KEY, mid TEXT);
+CREATE INDEX IF NOT EXISTS i_origen ON origen(mid);
 CREATE TABLE IF NOT EXISTS mails_afuera(id TEXT PRIMARY KEY, por TEXT);
 CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
 CREATE TABLE IF NOT EXISTS auditoria(id INTEGER PRIMARY KEY, cuando TEXT, usuario TEXT, accion TEXT, detalle TEXT);
@@ -424,6 +426,8 @@ def leer_correo(quien="automático"):
             cpr = remitentes.get(canon(info["de"])) if remitentes else info.get("cpr") or cpr_por_direccion(info["de"])
             conocido = bool(cpr)
             hay_word = any(k == "word" for k, _, _ in adj)
+            if info.get("id"):  # el mismo mail puede estar en más de una casilla
+                c.execute("INSERT OR REPLACE INTO origen VALUES(?,?)", (info["id"], info["mid"]))
             queda = "pdf"  # por qué quedó afuera, si no deja nada
             for clase, nombre, datos in adj:
                 # por la misma casilla llegan planillas y radiogramas: solo reclama lo que se anuncia como parte
@@ -485,6 +489,11 @@ def leer_correo(quien="automático"):
                             conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(),
                             lambda de: (remitentes.get(canon(email.utils.parseaddr(de)[1])) if remitentes else None) or casilla.cpr_de(de),
                             procesar, anotar, lambda n, t: AVANCE.update(x=[n, t] if max(n, t) > 8 else None), PARAR.is_set)
+                        try:
+                            faltan_origen(c, conf, len(todas))
+                        except Exception as e:  # es un dato de más: no puede frenar la lectura
+                            c.rollback()
+                            logging.warning("Origen de los mails: %s", e)
                         try:  # la agenda va aparte: si falla, los partes ya están
                             ev = casilla.leer_agenda(conf, lambda i: c.execute("SELECT 1 FROM agenda WHERE id=?", (i,)).fetchone())
                             c.executemany("INSERT OR REPLACE INTO agenda VALUES(?,?,?)", [(m["id"], m["fecha"], json.dumps(m, ensure_ascii=False)) for m in ev])
@@ -555,6 +564,19 @@ def leer_correo(quien="automático"):
         c.close()
         AVANCE.clear()
         LECTURA.release()
+
+
+def faltan_origen(c, conf, cuantas):
+    """De los mails leídos antes de que se anotara la casilla, averigua en cuál está cada uno. De a poco: no apura a Google."""
+    t = conf.get("tag") or ""
+    cond = "l.id LIKE ? || ':%'" if t else "instr(l.id,':')=0 AND ?=''"
+    ids = [x[0] for x in c.execute(f"SELECT l.id FROM mails_leidos l LEFT JOIN origen o ON o.id=l.id LEFT JOIN mails_afuera a ON a.id=l.id WHERE o.id IS NULL AND (a.por IS NULL OR a.por='rep') AND {cond} LIMIT 400", (t,))]
+    for k in range(0, len(ids), 50):
+        if PARAR.is_set():
+            return
+        hay = {m["id"]: m["mid"].strip() or "g:" + m["id"] for m in casilla.hablar(conf, "datos", ids=ids[k:k + 50])["mails"]}
+        c.executemany("INSERT OR REPLACE INTO origen VALUES(?,?)", [(i, hay.get(i, "")) for i in ids[k:k + 50]])  # vacío: ya no está en la casilla
+        c.commit()
 
 
 def respaldar():
@@ -1219,6 +1241,9 @@ def hecho(hid):
     h["avisos"] = json.loads(h["avisos"])
     h["personas"] = [dict(p) for p in bd().execute("SELECT * FROM personas WHERE hecho_id=? ORDER BY id", (hid,))]
     h["archivos"] = [dict(a) for a in bd().execute("SELECT hash,nombre,recibido FROM archivos WHERE hecho_id=? AND ruta<>'' ORDER BY recibido DESC", (hid,))]
+    for a in h["archivos"]:  # la fecha del mail, para saber de cuál salió
+        x = bd().execute("SELECT fecha FROM correos WHERE hecho_id=? AND archivo=? ORDER BY fecha DESC", (hid, a["nombre"])).fetchone()
+        a["mail"] = x["fecha"] if x else ""
     auditar(bd(), g.u["usuario"], "Consulta", etiqueta(h))
     bd().commit()
     return jsonify(h)
@@ -1469,8 +1494,27 @@ def ver_recursos():
 @requiere(*GESTION)
 def correos():
     return jsonify([dict(x) for x in bd().execute(
-        "SELECT id,de,asunto,fecha,archivo,ruta IS NOT NULL tiene,resultado,detalle,pendiente,hecho_id FROM correos "
+        "SELECT id,mid,de,asunto,fecha,archivo,ruta IS NOT NULL tiene,resultado,detalle,pendiente,hecho_id FROM correos "
         "ORDER BY pendiente DESC, fecha DESC, id DESC LIMIT 200")])
+
+
+@app.get("/api/origenes")
+@requiere(*GESTION)
+def origenes():
+    """De qué mail salió cada archivo y en qué casillas está ese mail."""
+    c, donde, l, n, f, h = bd(), {}, [], {}, {}, {}
+    for i, m in c.execute("SELECT id,mid FROM origen WHERE mid<>''"):
+        donde.setdefault(m, []).append(i)
+    cas = [{"t": x.get("tag", ""), "c": x.get("casilla") or x.get("usuario", ""), "o": x.get("oficina", "")} for x in casillas(c)]
+    for x in c.execute("SELECT mid,de,asunto,fecha,archivo,hecho_id FROM correos ORDER BY fecha,id"):
+        k = x["mid"]
+        if k not in n:
+            n[k] = len(l)
+            l.append({"d": x["de"], "a": x["asunto"], "f": x["fecha"], "g": donde.get(k, [])})
+        f[f"{x['archivo']}|{(x['fecha'] or '')[:16]}"] = n[k]
+        if x["hecho_id"] and n[k] not in h.setdefault(x["hecho_id"], []):
+            h[x["hecho_id"]].insert(0, n[k])
+    return jsonify(cas=cas, l=l, f=f, h=h)
 
 
 @app.get("/api/lectura")

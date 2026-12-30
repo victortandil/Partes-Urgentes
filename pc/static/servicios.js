@@ -71,7 +71,7 @@ function preparaOS(o) { // operativos del cronograma, personal designado y otras
 // ---- la página
 const M_OS = S.os = { c: '', t: '', q: '', n: 30 };
 const lasOS = () => [...(DOCS ? DOCS.values() : [])].filter(o => o.t === 'OS' && esOrdenS(o.texto || ''));
-const filaOS = o => { const x = leerOS(o), m = momentoOS(o), van = x.cprs.includes('*') ? 'Todos los CPR' : x.cprs.map(c => c).join(', '); return renglon(`${nomO(o)}. ${x.tipo}`, `${cuandoOS(o)}${van ? '. ' + van : ''}. ${x.mot.slice(0, 120)}`, etR(m.t, m.k === 'pro' && /^(?:Hoy|Mañana)/.test(m.t)), () => fichaOS(o)); };
+const filaOS = o => { const x = leerOS(o), m = momentoOS(o), van = x.cprs.includes('*') ? 'Todos los CPR' : x.cprs.map(c => c).join(', '); return renglon(`${nomO(o)}. ${x.tipo}`, `${cuandoOS(o)}${van ? '. ' + van : ''}. ${x.mot.slice(0, 120)}${(t => t && `. ${t}`)(casillaT(origenM(o)))}`, etR(m.t, m.k === 'pro' && /^(?:Hoy|Mañana)/.test(m.t)), () => fichaOS(o)); };
 async function verServicios(entrar) {
   const v = $('#vista'); if (entrar) v.replaceChildren(el('div.vacio', {}, 'Cargando órdenes de servicio...')); try { await Promise.all([traerDocs(), traerRecursos(), ORD ? null : traerOrdenes().catch(() => null), api('asuntos').then(l => { ASU = l.map(y => ({ c: y.c, f: y.f || '', asunto: y.a || '', cuerpo: '' })); }).catch(() => null)]); } catch (e) { v.replaceChildren(el('div.vacio', {}, e.message)); return; } if (S.vista !== 'servicios') return;
   const M = M_OS, cs = cprsVer(), cont = el('div', {}), T = lasOS(), tipos = [...new Set(T.map(o => leerOS(o).tipo))].sort(), pon = (k, x) => { M[k] = x; M.n = 30; pinta(); };
