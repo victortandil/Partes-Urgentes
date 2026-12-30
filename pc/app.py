@@ -1728,7 +1728,7 @@ def sumar_casilla():
 @app.delete("/api/casillas/<tag>")
 @requiere("coordinacion")
 def quitar_casilla(tag):
-    c = bd()
+    c, cortada = bd(), LECTURA.locked()
     PARAR.set()
     try:
         with LECTURA:
@@ -1741,7 +1741,8 @@ def quitar_casilla(tag):
             c.commit()
     finally:
         PARAR.clear()
-    threading.Thread(target=leer_correo, daemon=True).start()
+    if cortada:
+        threading.Thread(target=leer_correo, daemon=True).start()
     return jsonify(ok=True)
 
 
@@ -1769,6 +1770,7 @@ def poner_meses():
         abort(400)
     if not (cfg(c, "correo") or {}).get("clave"):
         return falla("Primero hay que conectar la casilla.")
+    cortada = LECTURA.locked()  # si había una lectura en curso, después arranca de nuevo
     PARAR.set()
     try:
         with LECTURA:
@@ -1784,7 +1786,7 @@ def poner_meses():
             c.commit()
     finally:
         PARAR.clear()
-    if conf.get("activo", True):
+    if mas or cortada:
         threading.Thread(target=leer_correo, daemon=True).start()
     return jsonify(desde=desde, lee=mas)
 
