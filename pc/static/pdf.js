@@ -59,7 +59,7 @@ const tienePdf = n => [...n.querySelectorAll('button')].filter(b => /PDF$/.test(
 function conPdf(d) { const b = d.querySelector('.db'); if (!b || tienePdf(d).length || b.querySelector('form,textarea,input,select,video') || !b.querySelector('.rfila,.fila,dl,table')) return; let p = d.querySelector('.dp'); if (!p) { p = el('div.dp'); d.querySelector('.dc').append(p); } p.append(botonPdf()); }
 // ---- la pantalla entera: lo que se ve con los filtros puestos, sin cortar la lista
 const SIN_PDF = ['ajustes', 'mapa', 'inicio', 'buscar', 'guia'], TOPE_PDF = 1500;
-const NOM_V = { hechos: 'Hechos', datos: 'Estadísticas', personas: 'Personas', moviles: 'Móviles', recursos: 'Cumplimientos', vencer: 'Vencimientos', radios: 'Radiogramas', servicios: 'Órdenes de servicio', control: 'Control', revisar: 'Revisar', novedades: 'Novedades', resumen: 'Resumen del día', agenda: 'Agenda', localidades: 'CPR', visita: 'Visita de control' };
+const NOM_V = { hechos: 'Hechos', datos: 'Estadísticas', personas: 'Personas', moviles: 'Móviles', recursos: 'Cumplimientos', vencer: 'Vencimientos', radios: 'Radiogramas', servicios: 'Órdenes y C.O.P.', control: 'Control', revisar: 'Revisar', novedades: 'Novedades', resumen: 'Resumen del día', agenda: 'Agenda', localidades: 'CPR', visita: 'Visita de control' };
 async function pdfPantalla() {
   const v = $('#vista'), k = S.vista, propio = tienePdf(v); if (propio.length === 1) { propio[0].click(); return; } const largo = k === 'hechos' ? S : k === 'personas' ? S.per : null, antes = largo && largo.lim, ver = () => k === 'hechos' ? pintar() : verPersonas();
   if (largo) { largo.lim = TOPE_PDF; await ver(); } try {

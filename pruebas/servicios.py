@@ -55,5 +55,5 @@ with sync_playwright() as p:
         g.evaluate("q=>fichaOS(lasOS().find(o=>leerOS(o).tipo===q))", q); time.sleep(.5); t = g.inner_text('dialog'); ok('ficha: ' + q, all(x in t for x in w) and 'Lugares indicados' not in t and not re.search(r'Presentación\s+0', t), t[:900]); CAP and g.screenshot(path=f'{CAP}/s{n+2}.png'); g.evaluate("$('dialog').close()")
     r = g.evaluate("t=>leerOS({t:'OS',nro:'1/26',texto:t,rec:'2026-12-22'}).ojo.join()", T[1][1].replace(L(D(-7)), 'Jueves 23 de Diciembre de 2026')); ok('avisa si el día no coincide con la fecha', 'Dice jueves, pero el 23/12/2026 es miércoles' in r.replace('miercoles', 'miércoles'), r)
     g.evaluate("ir('inicio')"); time.sleep(1); t = g.inner_text('#osshoy'); ok('en el inicio, las en curso y las de mañana', 'Fiesta' in t.title() and 'Refuerzo' in t and 'Traslado' not in t, t)
-    g.evaluate("$('#bmas').click()"); time.sleep(.4); ok('está en Más', 'Órdenes de servicio' in g.inner_text('dialog')); ok('sin errores', not er, er)
+    g.evaluate("$('#bmas').click()"); time.sleep(.4); ok('está en Más', 'Órdenes y C.O.P.' in g.inner_text('dialog')); ok('sin errores', not er, er)
 print('TODO BIEN' if not mal else f'FALLARON {len(mal)}: {mal}'); sys.exit(1 if mal else 0)

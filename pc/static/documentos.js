@@ -4,7 +4,7 @@
 const Citas = (() => {
   const NUM = '(?:N(?:RO|UMERO)?[.°º: ]*)*', rom = s => { const v = { I: 1, V: 5, X: 10 }; let n = 0; for (let i = 0; i < s.length; i++) n += v[s[i]] < (v[s[i + 1]] || 0) ? -v[s[i]] : v[s[i]]; return n; }, am = s => !s ? 0 : /^\d/.test(s) ? +s : rom(s), a2 = s => String(s).slice(-2);
   const OS = `(?:\\bO\\.? ?S\\b\\.?|\\bORD(?:EN(?:ES)?)?\\.? ?(?:DE )?(?:SERVICIO|SCIO|SERV)\\b\\.?|\\bO\\. ?(?:DE )?SCIO\\b\\.?)[\\s:]*${NUM}(\\d{1,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b(?:[\\s,.;(-]*(?:AMPLIACION|AMPLIATORIA|AMPL|AMP|AML)[\\s.:]*${NUM}(\\d{1,2}|[IVX]{1,5})\\b)?`;
-  const COP = `(?:\\bC\\. ?O\\. ?P\\b\\.?|\\bCOP\\b)[\\s:]*${NUM}((?:\\d\\d|IC) ?- ?\\d{3,4}|\\d{3,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b`, DM = `(?:\\bD\\. ?M\\. ?P\\. ?T\\b\\.?|\\bDMPT\\b)[\\s:_]*${NUM}(\\d{2,5})(?:\\s*/\\s*(20\\d\\d|\\d\\d))?\\b`, CIE = '\\bCIE\\b(?: ?-? ?10)?[\\s:.\\-–"“(]{0,8}([A-TV-Z]) ?(\\d\\d)(?:\\.?(\\d))?\\b';
+  const COP = `(?:\\bC\\. ?O\\. ?P\\b\\.?|\\bCOP\\b\\.?)[\\s:"“”]*(?:SECRETARIA[\\s:.]*)?${NUM}(?!20\\d\\d\\s*[/-]\\s*20\\d\\d)(\\d{1,4} ?[.-]? ?L\\.? ?O\\b\\.?|(?:\\d\\d|IC) ?- ?\\d{1,4}|\\d{3,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b`, copId = (n, a) => { const lo = /^(\d+)\W*L/.exec(n), p = /^(?:(\d\d|IC)\W*-\W*)?(\d+)$/.exec(n.trim()); return (lo ? `${+lo[1]}-LO` : p ? `${p[1] ? p[1] + '-' : ''}${String(+p[2]).padStart(3, '0')}` : n.replace(/\s/g, '')) + '/' + a2(a); }, DM = `(?:\\bD\\. ?M\\. ?P\\. ?T\\b\\.?|\\bDMPT\\b)[\\s:_]*${NUM}(\\d{2,5})(?:\\s*/\\s*(20\\d\\d|\\d\\d))?\\b`, CIE = '\\bCIE\\b(?: ?-? ?10)?[\\s:.\\-–"“(]{0,8}([A-TV-Z]) ?(\\d\\d)(?:\\.?(\\d))?\\b';
   const L_NOR = `\\b(?:LEY|DECRETO[\\s-]+LEY|DEC\\.?[\\s-]*LEY)\\b\\s*(?:DE TRANSITO|NACIONAL|PROVINCIAL|RURAL|NAC\\.|PCIAL\\.|PROV\\.)?[\\s:]*${NUM}(\\d{1,2}[.,]?\\d{3})\\b`;
   const anioR = m => `R${+m[1]}/${m[2].length === 2 ? (+m[2] > 40 ? '19' : '20') + m[2] : m[2]}`;
   const LEYES = [[new RegExp(L_NOR, 'g'), m => m[1].replace(/\D/g, '')], [new RegExp(`\\bRES(?:OLUCION|OLUC|OL)?\\b[.\\s]*(?:DEL?\\s+)?(?:SE\\.?NA\\.?SA\\.?)?\\s*${NUM}(\\d{2,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b`, 'g'), anioR], [new RegExp(`\\bSE\\.?NA\\.?SA\\.?\\s+${NUM}(\\d{2,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b`, 'g'), anioR], [new RegExp(`\\b(?:DECRETO|DTO|DEC)\\b\\.?\\s*(?:REGLAMENTARIO|REG\\.?|SENASA|NACIONAL|PROVINCIAL)?\\s*${NUM}(\\d{1,2}\\.?\\d{3}|\\d{2,4})\\s*/\\s*(\\d{2,4})\\b`, 'g'), m => `D${m[1].replace(/\D/g, '')}/${a2(m[2])}`], [/\bC\.? ?P\.? ?P\b|CODIGO PROCESAL|CODIGO DE PROCEDIMIENTO/g, () => '11922'], [/\bC\.? ?P\b(?!\.? ?[RP0-9])|CODIGO PENAL/g, () => '11179'], [/CODIGO RURAL/g, () => '10081'], [/CODIGO DE FALTAS/g, () => '8031'], [/LEY DE TRANSITO/g, () => '24449'], [/CODIGO ALIMENTARIO|\bC\.A\.A\b/g, () => '18284']];
@@ -45,13 +45,13 @@ const Citas = (() => {
   }
   function* todas(q) {
     for (const m of q.matchAll(new RegExp(OS, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 'o', id: `${+m[1]}/${a2(m[2])}|${am(m[3])}` };
-    for (const m of q.matchAll(new RegExp(COP, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 'k', id: `${m[1].replace(/\s/g, '')}/${a2(m[2])}` };
+    for (const m of q.matchAll(new RegExp(COP, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 'k', id: copId(m[1], m[2]) };
     for (const m of q.matchAll(new RegExp(DM, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 't', id: `${+m[1]}${m[2] ? '/' + a2(m[2]) : ''}` };
     for (const m of q.matchAll(new RegExp(CIE, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 'x', id: m[1] + m[2] + (m[3] || '') };
     for (const a of articulos(q)) yield { i: a.i, f: a.f, t: 'l', id: [a.k, a.n + (a.b ? ' ' + a.b : ''), a.inc].join('|') };
   }
   const uno = (rx, s) => { const m = new RegExp(rx).exec(mayus(s)); return m; };
-  return { todas, articulos, leyesDe, leyDe: q => leyEn(q), os: s => { const m = uno(OS, s); return m && { nro: `${+m[1]}/${a2(m[2])}`, am: am(m[3]) }; }, cop: s => { const m = uno(COP, s); return m && `${m[1].replace(/\s/g, '')}/${a2(m[2])}`; } };
+  return { todas, articulos, leyesDe, leyDe: q => leyEn(q), os: s => { const m = uno(OS, s); return m && { nro: `${+m[1]}/${a2(m[2])}`, am: am(m[3]) }; }, cop: s => { const m = uno(COP, s); return m && copId(m[1], m[2]); }, copId };
 })();
 const cprEn = s => Recursos.cprDe(s), DIAS_S = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 
@@ -113,7 +113,7 @@ let DOCS = null, leyendoD = null;
 async function traerDocs(de) { if (DOCS && !de) return DOCS; DOCS = gestiona() ? new Map((await api('documentos')).map(x => [x.k, x])) : new Map(); return DOCS; }
 const guardaD = async (k, d) => { const x = { ...d, k }; await api('documentos', 'PUT', { clave: k, datos: x }); DOCS.set(k, x); };
 const COMILLAS = l => l.map(x => `subject:"${x}"`).join(' ');
-const FUENTES_D = [['OS', '{subject:"orden de servicio" subject:"orden scio" subject:"orden de scio" subject:"o.scio" subject:"o.s" filename:"orden de servicio" "tiempo de ejecucion" "personal y medios afectados"} has:attachment', 380], ['COP', `{${COMILLAS(['cop', 'c.o.p', 'c. o. p'])}} has:attachment -in:sent`, 130], ['VAD', '{filename:vademecum filename:vademecun subject:"vademecum" subject:"vademecun"} has:attachment', 400], ['DM', '{filename:dmpt subject:dmpt} has:attachment -in:sent', 420]];
+const FUENTES_D = [['OS', '{subject:"orden de servicio" subject:"orden scio" subject:"orden de scio" subject:"o.scio" subject:"o.s" filename:"orden de servicio" "tiempo de ejecucion" "personal y medios afectados"} has:attachment', 380], ['COP', `{${COMILLAS(['cop', 'c.o.p', 'c. o. p', 'volante'])} filename:cop filename:volante "centro de operaciones policiales"} has:attachment -in:sent`, 200], ['VAD', '{filename:vademecum filename:vademecun subject:"vademecum" subject:"vademecun"} has:attachment', 400], ['DM', '{filename:dmpt subject:dmpt} has:attachment -in:sent', 420]];
 const conText = (id, n) => api('texto', 'POST', { id, n });
 async function procesar(t, m) {
   const adj = m.adj.map((a, n) => ({ a, n, q: mayus(a) })), rec = m.fecha, base = { mid: m.id, rec: iso(new Date(rec)), asunto: m.asunto };
@@ -132,11 +132,11 @@ function leerDocs(ya) {
   return leyendoD = (async () => {
     let hubo = false; try {
       await traerDocs(); for (const [t, q, max] of FUENTES_D) {
-        const mk = 'META|' + t, me = (y => y && (t !== 'VAD' || y.v >= 3) && (t !== 'OS' || y.v >= 4) ? y : { t: 'META', vistos: [] })(DOCS.get(mk)); // la nómina de los vademécum antes no se guardaba: se vuelven a mirar una vez
+        const mk = 'META|' + t, me = (y => y && (t !== 'VAD' || y.v >= 3) && (t !== 'OS' || y.v >= 4) && (t !== 'COP' || y.v >= 5) ? y : { t: 'META', vistos: [] })(DOCS.get(mk)); // la nómina de los vademécum antes no se guardaba: se vuelven a mirar una vez
          if (!ya && me.ult && Date.now() - me.ult < 6 * 36e5) continue; const vistos = new Set(me.vistos), dias = me.ult ? Math.min(max, Math.ceil((Date.now() - me.ult) / 864e5) + 4) : max, cola = []; let pag = null, v = 0;
-        do { const r = await api('mails', 'POST', { q: `${q} newer_than:${dias}d`, pag }); cola.push(...r.mails.filter(m => !vistos.has(m.id))); pag = r.pag; } while (pag && ++v < (t === 'OS' ? 40 : 6));
-        for (const m of cola.sort((a, b) => b.fecha - a.fecha)) { if (m.adj.some(a => /\.(docx?|xlsx?|pdf)$/i.test(a))) { await procesar(t, m); hubo = true; } vistos.add(m.id); if (vistos.size % 5 === 0) await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: me.ult || 0, v: 4 }); }
-        await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: Date.now(), v: 4 });
+        do { const r = await api('mails', 'POST', { q: `${q} newer_than:${dias}d`, pag }); cola.push(...r.mails.filter(m => !vistos.has(m.id))); pag = r.pag; } while (pag && ++v < (t === 'OS' || t === 'COP' ? 40 : 6));
+        for (const m of cola.sort((a, b) => b.fecha - a.fecha)) { if (m.adj.some(a => /\.(docx?|xlsx?|pdf)$/i.test(a))) { await procesar(t, m); hubo = true; } vistos.add(m.id); if (vistos.size % 5 === 0) await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: me.ult || 0, v: 5 }); }
+        await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: Date.now(), v: 5 });
       }
     } catch (e) { console.warn('documentos: ' + e.message); if (ya) throw e; } finally { leyendoD = null; } if (hubo && ['agenda', 'localidades', 'servicios', 'inicio'].includes(S.vista) && !$('dialog')) pintar(false); return hubo;
   })();

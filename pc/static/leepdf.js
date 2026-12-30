@@ -1,6 +1,8 @@
 'use strict';
 // Lee un PDF hecho por computadora: cada renglón y cada fila de tabla, con sus celdas. Un PDF escaneado no trae texto y devuelve vacío.
 const LeePdf = (() => {
+  // negrita hecha escribiendo cada letra dos veces: "OORRDDEENN" es ORDEN
+  const doble = w => w.length > 1 && w.length % 2 === 0 && [...w].every((c, i, l) => c === l[i - i % 2]), sinDoble = t => { const l = t.split(/\s+/).filter(Boolean), d = l.filter(doble), n = d.reduce((a, w) => a + w.length, 0); return n < 6 || new Set(d.join('')).size < 3 ? t : l.map(w => doble(w) ? [...w].filter((_, i) => i % 2 === 0).join('') : w).join(' '); };
   const lat = new TextDecoder('latin1'), win = new TextDecoder('windows-1252'), mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
   async function infla(b) { const l = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), r = []; let n = 0; for (;;) { let x; try { x = await l.read(); } catch { break; } if (x.done || (n += x.value.length) > 4e7) break; r.push(x.value); } return new Uint8Array(await new Blob(r).arrayBuffer()); }
   function sub(d, k, O) { // el diccionario que sigue a una clave, esté ahí mismo o en otro objeto
@@ -51,7 +53,7 @@ const LeePdf = (() => {
     const unir = l => { const g = []; for (const t of [...l].sort((a, b) => b.y - a.y || a.x - b.x)) { const u = g.find(q => Math.abs(q.y - t.y) < Math.max(2, t.s * .35)); if (u) u.l.push(t); else g.push({ y: t.y, l: [t] }); } return g.map(u => { u.l.sort((a, b) => a.x - b.x); let s = '', f = null; for (const t of u.l) { if (f !== null && t.x - f > t.s * .16 && !/\s$/.test(s) && !/^\s/.test(t.t)) s += t.x - f > t.s * 2.5 ? '   ' : ' '; s += t.t; f = t.x + t.w; } return { y: u.y, x: u.l[0].x, b: u.l.every(t => t.b || !t.t.trim()), t: s.replace(/\u00a0/g, ' ') }; }); };
     const filas = []; for (const { c, l } of C.values()) { const t = unir(l).map(u => u.t.trim()).join(' ').replace(/\s+/g, ' ').trim(), b = l.every(u => u.b || !u.t.trim()), f = filas.find(q => Math.abs(q.a - c[1]) < 3 && Math.abs(q.z - c[3]) < 3); if (f) f.c.push({ x: c[0], t, b }); else filas.push({ a: c[1], z: c[3], c: [{ x: c[0], t, b }] }); }
     for (const f of filas) { f.c.sort((a, b) => a.x - b.x); const l = f.c.filter(x => x.t); if (l.length) fin.push(l.length > 1 ? { y: f.z, c: f.c.map(x => x.t), x: f.c.map(x => x.x) } : { y: f.z, t: l[0].t, b: l[0].b, u: 1 }); }
-    fin.push(...unir(sueltos).filter(u => u.t.trim()).map(u => ({ y: u.y, t: u.t.trim(), b: u.b }))); return fin.sort((a, b) => b.y - a.y);
+    fin.push(...unir(sueltos).filter(u => u.t.trim()).map(u => ({ y: u.y, t: u.t.trim(), b: u.b }))); for (const f of fin) { if (f.t) f.t = sinDoble(f.t); if (f.c) f.c = f.c.map(sinDoble); } return fin.sort((a, b) => b.y - a.y);
   }
   async function leer(b) {
     const O = await objetos(b), pags = [], ya = new Set(), rama = (n, res) => { const o = O.get(n); if (!o || ya.has(n)) return; ya.add(n); const r = sub(o.d, 'Resources', O) || res, k = /\/Kids\s*\[([^\]]*)\]/.exec(o.d); if (k) for (const z of k[1].matchAll(/(\d+)\s+\d+\s+R/g)) rama(+z[1], r); else pags.push([o, r]); }, cat = [...O.values()].find(o => /\/Type\s*\/Catalog/.test(o.d)), rz = cat && /\/Pages\s+(\d+)/.exec(cat.d);

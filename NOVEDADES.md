@@ -1,3 +1,8 @@
+- Más, Órdenes y C.O.P.: ahora también quedan registrados los C.O.P. Cada número junta lo que llegó de él (orden, volante, radiogramas y planillas) y muestra cuándo rige, qué pide, qué personal, a qué CPR alcanza y qué informó cada uno
+- C.O.P. de bases operativas: por cada dependencia, los datos cargados y los que faltan. Se va completando con las planillas que mandan los CPR
+- Las averiguaciones de paradero y las directivas sin fecha de fin van en su propia lista
+- Las órdenes y los C.O.P. se controlan: fechas y horas que no existen, día de la semana o año equivocado, cantidades que no coinciden con el número, CPR mal escritos, legajos que son de otro efectivo y móviles que no están en la flota
+- Se leen bien los PDF con negrita que antes salían con las letras repetidas
 - Celular: en Ajustes, Casillas de las oficinas, un botón lee el código de la PC y suma las casillas que falten, sin borrar los datos
 - Los partes viejos que entran al leer más meses ya no se cuentan como novedades
 - Cada parte, orden, planilla y radiograma dice qué mail lo trajo: quién lo mandó, cuándo, el asunto y en qué casilla está, con el enlace para abrirlo. Con más de una casilla conectada, también figura en las listas
