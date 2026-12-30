@@ -1,3 +1,5 @@
+- La lectura de la casilla en la PC muestra el avance desde el principio y trae primero lo más nuevo. Si se corta, sigue desde donde quedó
+- Cambiar el período o las casillas ya no muestra un aviso de falla: la lectura vuelve a arrancar sola
 - Más, Órdenes de servicio: quedan todas registradas, con las vigentes y las próximas primero. De cada una: qué servicio es, cuándo, dónde, quién pone el personal, qué se pide, quién está a cargo y qué informó cada CPR
 - Avisa si a una orden le falta el número, la fecha o el jefe del servicio, si las fechas no coinciden y si nadie informó que se cumplió
 - Las órdenes de servicio ya no entran como partes. Las que habían entrado se sacan solas de los hechos y las estadísticas

@@ -251,10 +251,10 @@ def _importar(c, datos, nombre, origen, asunto="", cpr_remitente=None, avisos_ex
         ya = c.execute("SELECT 1 FROM planillas WHERE hash=?", (h,)).fetchone()
         c.execute("INSERT OR IGNORE INTO planillas VALUES(?,?,?,?,?,?)", (h, pl["cpr"], pl["fecha"], recibido or ahora(), nombre, json.dumps(pl, ensure_ascii=False)))
         return "repetido" if ya else "planilla", f"Móviles de CPR {pl['cpr']} del {'/'.join(reversed(pl['fecha'].split('-')))}", None
-    return guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto, cpr_remitente, avisos_extra, exigir_parte)
+    return guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto, cpr_remitente, avisos_extra, exigir_parte, recibido=recibido)
 
 
-def guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto="", cpr_remitente=None, avisos_extra=(), exigir_parte=True, previos=()):
+def guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto="", cpr_remitente=None, avisos_extra=(), exigir_parte=True, previos=(), recibido=None):
     """previos: hechos que ya estaban en la PC y que una copia del celular no tiene que cambiar."""
     archivo = None if not ruta or ruta.startswith("mail:") else ruta
     r = lector.leer_parte(texto, encabezado, nombre, asunto, cpr_remitente)
@@ -275,6 +275,16 @@ def guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto="", cpr_
     if viejo and not viejo["editado"] and all((d[k] or None) == (viejo[k] or None) for k in CAMPOS):
         c.execute("INSERT OR REPLACE INTO archivos VALUES(?,?,?,?,?)", (h, viejo["id"], nombre, ruta, ahora()))
         return "repetido", "Mismo parte, sin cambios", viejo["id"]
+    if viejo and recibido and (c.execute("SELECT MAX(fecha) FROM correos WHERE hecho_id=?", (viejo["id"],)).fetchone()[0] or "") > recibido:
+        # llegó antes que la versión ya cargada: solo completa lo que a la nueva le falta
+        if not viejo["editado"]:
+            nuevos = {k: d[k] for k in CAMPOS if d[k] not in (None, "") and viejo[k] in (None, "")}
+            if nuevos:
+                c.execute(f"UPDATE hechos SET {','.join(k + '=?' for k in nuevos)} WHERE id=?", [*nuevos.values(), viejo["id"]])
+            if r["personas"] and not c.execute("SELECT 1 FROM personas WHERE hecho_id=?", (viejo["id"],)).fetchone():
+                poner_personas(c, viejo["id"], r["personas"])
+        c.execute("INSERT OR REPLACE INTO archivos VALUES(?,?,?,?,?)", (h, viejo["id"], nombre, ruta, ahora()))
+        return "repetido", "Es una versión anterior de un parte ya cargado", viejo["id"]
     if viejo:
         hid, resultado = viejo["id"], "actualizado"
         avisos = json.loads(viejo["avisos"]) if viejo["editado"] else avisos
@@ -474,7 +484,7 @@ def leer_correo(quien="automático"):
                         cuenta["mails"] = cuenta.get("mails", 0) + casilla.leer_nuevos(
                             conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(),
                             lambda de: (remitentes.get(canon(email.utils.parseaddr(de)[1])) if remitentes else None) or casilla.cpr_de(de),
-                            procesar, anotar, lambda n, t: AVANCE.update(x=[n, t] if t > 8 else None), PARAR.is_set)
+                            procesar, anotar, lambda n, t: AVANCE.update(x=[n, t] if max(n, t) > 8 else None), PARAR.is_set)
                         try:  # la agenda va aparte: si falla, los partes ya están
                             ev = casilla.leer_agenda(conf, lambda i: c.execute("SELECT 1 FROM agenda WHERE id=?", (i,)).fetchone())
                             c.executemany("INSERT OR REPLACE INTO agenda VALUES(?,?,?)", [(m["id"], m["fecha"], json.dumps(m, ensure_ascii=False)) for m in ev])
@@ -526,8 +536,9 @@ def leer_correo(quien="automático"):
         except (correo.ErrorCorreo, secreto.NoSePuede) as e:
             c.rollback()
             logging.warning("Lectura de mail: %s", e)
-            cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": False, "error": str(e)})
-            c.commit()
+            if not PARAR.is_set():  # si se cortó para cambiar la configuración no es una falla: arranca de nuevo sola
+                cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": False, "error": str(e)})
+                c.commit()
             return {"error": str(e)}
     finally:
         try:
@@ -1730,6 +1741,7 @@ def quitar_casilla(tag):
             c.commit()
     finally:
         PARAR.clear()
+    threading.Thread(target=leer_correo, daemon=True).start()
     return jsonify(ok=True)
 
 
@@ -1772,7 +1784,7 @@ def poner_meses():
             c.commit()
     finally:
         PARAR.clear()
-    if mas:
+    if conf.get("activo", True):
         threading.Thread(target=leer_correo, daemon=True).start()
     return jsonify(desde=desde, lee=mas)
 

@@ -22,6 +22,7 @@ from perfil import PERFIL, cpr_en
 PRUEBA = os.environ.get("PARTES_PRUEBA_LECTOR", "")  # solo para las pruebas automáticas
 DIRECCION = re.compile(r"https://script\.google\.com/(?:a/macros/[\w.-]+/|macros/(?:u/\d+/)?)s/[\w-]{20,}/exec")
 RUIDO = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b")
+TANDA = 200  # mails por vuelta
 DIAS_PLANILLAS = 100  # planillas, cumplimientos y radiogramas: solo los recientes
 VERSION = 4  # la del código que se pega en Google; la 2 también entrega Excel la 3, el texto de las invitaciones, y la 4, quién contestó las órdenes
 SENAL = re.compile(r"\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA")
@@ -278,6 +279,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
     while True:
         r = pide("listar", desde=desde, pag=pag, **xls)
         faltan += [i for i in r["ids"] if not ya_leido(i)]
+        avance(len(faltan), 0)
         pag = r.get("pag")
         if not pag:
             break
@@ -293,36 +295,43 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
         for k in range(0, len(viejos), 50):
             faltan += [m["id"] for m in pide("datos", ids=viejos[k:k + 50])["mails"] if conocido(m["de"]) and not SENAL.search(norm(m["asunto"]))]
     conf["repaso"] = 3 if conf["version"] >= 2 else 1  # 3: también traslados y carrera del personal
-    casilla, cola = propias(conf), []
-    for k in range(0, len(faltan), 50):
-        ajenos, por = [], {}
-        for m in pide("datos", ids=faltan[k:k + 50])["mails"]:
-            dir_ = email.utils.parseaddr(m["de"])[1].lower()
-            cpr = conocido(m["de"])
-            if dir_ not in casilla and interesa(m["de"], m["asunto"], cpr or superior(m["de"]), m["fecha"]):
-                cola.append((m["fecha"], m["id"], m, dir_, cpr))
-            else:
-                ajenos.append(m["id"])
-                por[m["id"]] = porque(m["de"], dir_ in casilla, cpr or superior(m["de"]))
-        avanzar(ajenos, None, por)
-    cola = sorted({x[1]: x for x in cola}.values(), key=lambda x: x[:2])  # de lo más viejo a lo más nuevo: una versión corregida pisa a la anterior
-    total = len(cola)
-    avance(0, total)
-    while cola:
-        g = {x[1]: x for x in cola[:8]}
-        r = pide("bajar", ids=list(g), pdf=True, **xls)["mails"]
-        if not r:
-            raise ErrorCorreo("El lector no entregó los adjuntos. Se reintenta en la próxima lectura.")
-        for m in r:
-            f, i, d, dir_, cpr = g[m["id"]]
-            adj = [("pdf" if a["pdf"] else "word", a["nombre"], base64.b64decode(a["b64"] + "==") if a.get("b64") else b"") for a in m["adj"]]
-            q = "sin"
-            if adj:
-                q = procesar({"mid": d["mid"].strip() or "g:" + i, "de": dir_, "asunto": d["asunto"][:300], "cpr": cpr,
-                          "fecha": datetime.fromtimestamp(f / 1000, ARGENTINA).strftime("%Y-%m-%d %H:%M")}, adj)
-            avanzar([i], None, {i: q} if q else None)
-        hechos = {m["id"] for m in r}
-        cola = [x for x in cola if x[1] not in hechos]
-        avance(total - len(cola), total)
+    # por tandas, de lo más nuevo a lo más viejo: lo reciente aparece enseguida, y si se corta no se repite lo ya revisado.
+    # adentro de cada tanda, al revés: una versión corregida pisa a la anterior
+    casilla, faltan, total, vistos = propias(conf), list(dict.fromkeys(faltan)), 0, 0
+    avance(0, len(faltan))
+    for k in range(0, len(faltan), TANDA):
+        cola = []
+        for n in range(k, min(k + TANDA, len(faltan)), 50):
+            ajenos, por = [], {}
+            for m in pide("datos", ids=faltan[n:min(n + 50, k + TANDA)])["mails"]:
+                dir_ = email.utils.parseaddr(m["de"])[1].lower()
+                cpr = conocido(m["de"])
+                if dir_ not in casilla and interesa(m["de"], m["asunto"], cpr or superior(m["de"]), m["fecha"]):
+                    cola.append((m["fecha"], m["id"], m, dir_, cpr))
+                else:
+                    ajenos.append(m["id"])
+                    por[m["id"]] = porque(m["de"], dir_ in casilla, cpr or superior(m["de"]))
+            avanzar(ajenos, None, por)
+            vistos += len(ajenos)
+            avance(vistos, len(faltan))
+        cola = sorted({x[1]: x for x in cola}.values(), key=lambda x: x[:2])
+        total += len(cola)
+        while cola:
+            g = {x[1]: x for x in cola[:8]}
+            r = pide("bajar", ids=list(g), pdf=True, **xls)["mails"]
+            if not r:
+                raise ErrorCorreo("El lector no entregó los adjuntos. Se reintenta en la próxima lectura.")
+            for m in r:
+                f, i, d, dir_, cpr = g[m["id"]]
+                adj = [("pdf" if a["pdf"] else "word", a["nombre"], base64.b64decode(a["b64"] + "==") if a.get("b64") else b"") for a in m["adj"]]
+                q = "sin"
+                if adj:
+                    q = procesar({"mid": d["mid"].strip() or "g:" + i, "de": dir_, "asunto": d["asunto"][:300], "cpr": cpr,
+                                  "fecha": datetime.fromtimestamp(f / 1000, ARGENTINA).strftime("%Y-%m-%d %H:%M")}, adj)
+                avanzar([i], None, {i: q} if q else None)
+            hechos = {m["id"] for m in r}
+            cola = [x for x in cola if x[1] not in hechos]
+            vistos += len(hechos)
+            avance(vistos, len(faltan))
     avanzar([], empezo)
     return total
