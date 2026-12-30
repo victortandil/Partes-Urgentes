@@ -236,7 +236,8 @@ const mesesLeer = () => { const h = new Date(); return Array.from({ length: cuan
 function sincronizar() {
   if (corriendo) return corriendo; if (!VIN) return Promise.resolve(0);
   return corriendo = (async () => {
-    SIN.error = ''; SIN.pausa = false; SIN.mes = null; SIN.estado = 'leyendo'; const primeraPU = mesesLeer().some(faltaMes) || casillas().some(b => !BD.mem.meta.get(mtDe(b, 'ultima'))); if (!primeraPU && !BD.mem.meta.get('puAvis')) avisarPU(true); barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
+    SIN.error = ''; SIN.pausa = false; SIN.mes = null; SIN.estado = 'leyendo'; const leidaPU = b => BD.mem.meta.get(mtDe(b, 'ultima')) && mesesLeer().every(d => BD.mem.meta.has(mtDe(b, claveMes(d)))), empPU = casillas().filter(b => !leidaPU(b)), todasPU = empPU.length === casillas().length; if (!todasPU && !BD.mem.meta.get('puAvis')) avisarPU(true); // la primera lectura de una casilla no se avisa, y una que no conecta no frena los avisos de las otras
+    barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
     for (const caja of casillas()) { LEE = caja; const ult = BD.mem.meta.get(MT('ultima')); try {
       if ((BD.mem.meta.get(MT('version')) || 1) < VERSION_LECTOR) BD.poner('meta', MT('version'), (await pedir('quien', {})).version || 1);
       const ver = BD.mem.meta.get(MT('version')); if (!ult) BD.poner('meta', MT('repaso'), ver);
@@ -256,7 +257,7 @@ function sincronizar() {
       if (!(e instanceof Corte)) { console.error(e); anotarFalla(e, 'lectura de la casilla'); } else Registro.anotar(e.tipo === 'red' ? 'conexion' : 'lectura', 'casilla', e.message); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = (varias() ? `${caja.c}: ` : '') + (e.tipo === 'clave' ? 'el lector de esta casilla tiene otro código.' : e instanceof Corte ? e.message : 'la lectura se cortó. Se vuelve a intentar en la próxima.').replace(/^./, c => varias() ? c : c.toUpperCase()); if (e.tipo === 'red') break;
     } }
     if (VIN && !SIN.error) SIN.estado = 'listo'; LEE = null; SIN.mes = null; corriendo = null; if (NP) NP.despierto(false);
-    if (VIN) mostrar(); if (VIN && !SIN.error || VIN && !primeraPU) try { avisarPU(primeraPU); } catch (e) { anotarFalla(e, 'avisos de partes'); } const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => anotarFalla(e, 'resumen de la mañana')), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => anotarFalla(e, 'copia automática')), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => anotarFalla(e, 'alertas')), 300); return nv;
+    if (VIN) mostrar(); if (VIN) try { const fin = empPU.some(leidaPU); if (fin || !todasPU) avisarPU(fin); } catch (e) { anotarFalla(e, 'avisos de partes'); } const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => anotarFalla(e, 'resumen de la mañana')), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => anotarFalla(e, 'copia automática')), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => anotarFalla(e, 'alertas')), 300); return nv;
   })();
 }
 const horaDe = t => t ? `${fch(iso(new Date(t)))} ${new Date(t).toTimeString().slice(0, 5)}` : '';

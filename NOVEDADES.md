@@ -1,6 +1,8 @@
 - Avisos de partes urgentes: una notificación por cada delito que llega. Se va al tocarla o al ver el parte. Se configura en Ajustes
 - Aviso fuerte para los graves: suena como una alarma y se repite cada 5 minutos hasta que se vea o se cancele. Robo calificado, privación de la libertad, móvil policial en un accidente y personal policial herido, denunciado o en un accidente. Cada motivo se puede apagar
 - En la PC, el grave abre además un cartel que queda arriba de todo
+- Con varias casillas en una PC, la base ya no queda tomada mientras se lee la siguiente, y una casilla que falla no hace perder lo leído de las otras
+- Ajustes: sin una casilla conectada, lo primero que aparece es conectarla
 - Sugerencias de corrección: cada móvil, legajo, nombre, chaleco, arma, patente, DNI, fecha, hora, ley y orden se compara con todas las fuentes. Muestra lo que figura, lo que puede ser correcto y en qué se basa. Está en Control y en el detalle de cada parte
 - Informe de correcciones por dependencia, también de la propia, agrupado por oficina: Guardia, Judiciales, Operaciones, Personal y Logística. En pantalla, en PDF y por mail al CPR
 - Está bien así: marca un dato como correcto y no se vuelve a sugerir

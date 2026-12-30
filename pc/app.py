@@ -364,10 +364,15 @@ def recuperar_ocupadas(c):
     c.commit()
 
 
+def sin_leer(x):
+    """Casilla que todavía no terminó su primera lectura."""
+    return not x.get("ultima") if x.get("metodo") == "google" else not x.get("ultimo_uid")
+
+
 def leer_correo(quien="automático"):
     if not LECTURA.acquire(timeout=1):
         return {"error": "Ya se está leyendo la casilla. Los partes van apareciendo a medida que se leen."}
-    c, primera = abrir(), []
+    c, siguen, empiezan = abrir(), [], []
     try:
         try:
             with candado:
@@ -382,8 +387,8 @@ def leer_correo(quien="automático"):
         if not todas:
             return {"error": "Falta configurar la casilla de Gmail."}
         conf = todas[0]
-        if any(not x.get("ultima") for x in todas) if conf.get("metodo") == "google" else not conf.get("ultimo_uid"):
-            primera.append(1)  # la primera lectura trae todo el año: eso no se avisa
+        siguen += [x.get("tag", "") for x in todas if not sin_leer(x)]  # casillas que ya se venían leyendo
+        empiezan += [x.get("tag", "") for x in todas if sin_leer(x)]
         remitentes = {canon(k): v for k, v in cfg(c, "remitentes", REMITENTES).items()}
         cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0, "planilla": 0, "cumplimiento": 0, "radiograma": 0}
 
@@ -466,6 +471,7 @@ def leer_correo(quien="automático"):
                             c.executemany("INSERT OR REPLACE INTO agenda VALUES(?,?,?)", [(m["id"], m["fecha"], json.dumps(m, ensure_ascii=False)) for m in ev])
                             if conf.get("agenda"):
                                 guardar_casilla(c, conf.get("tag"), agenda=conf["agenda"])
+                            c.commit()  # la base no puede quedar tomada mientras se espera a Google
                             cuenta["agenda"] = cuenta.get("agenda", 0) + len(ev)
 
                             def propio(datos, nombre, asunto, f):
@@ -483,11 +489,13 @@ def leer_correo(quien="automático"):
                             casilla.leer_enviados(conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(), propio, leido)
                             if conf.get("enviados"):
                                 guardar_casilla(c, conf.get("tag"), enviados=conf["enviados"])
+                            c.commit()
                             hl = casilla.leer_ordenes(conf, {x[0]: json.loads(x[1]) for x in c.execute("SELECT id,datos FROM ordenes")})
                             for o in sorted(hl, key=lambda o: -o["fecha"]):  # del mismo hilo queda el primer mail
                                 c.execute("INSERT INTO ordenes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET fecha=excluded.fecha,datos=excluded.datos WHERE excluded.fecha<=ordenes.fecha", (o["hilo"], o["fecha"], json.dumps(o, ensure_ascii=False)))
                             if conf.get("ordenes"):
                                 guardar_casilla(c, conf.get("tag"), **{k: conf[k] for k in ("ordenes", "ordenes_repaso") if k in conf})
+                            c.commit()
                         except correo.ErrorCorreo as e:
                             logging.warning("Agenda y enviados: %s", e)
                     except correo.ErrorCorreo as e:  # una casilla con problemas no frena a las otras
@@ -515,10 +523,11 @@ def leer_correo(quien="automático"):
         try:
             c.rollback()
             with candado:
-                if primera:
+                # la primera lectura de una casilla trae todo el año: eso no se avisa. Una que no conecta no frena los avisos de las otras
+                if empiezan and any(x.get("tag", "") in empiezan and not sin_leer(x) for x in casillas(c)):
                     avisos_pu.sembrar(c)
                     c.commit()
-                else:
+                elif siguen:
                     avisos_pu.revisar(c, cfg)
         except Exception:
             logging.exception("No se pudieron revisar los avisos de partes")

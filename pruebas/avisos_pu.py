@@ -71,4 +71,15 @@ with sync_playwright() as p:
       HECHOS.find(x=>x.id===6).sintesis='El movil R.O. 45.101 vuelca.';a.push(avisarPU(false),avisarPU(false));await API_PROPIA('avisos/visto','POST',{id:5});const q2=(await API_PROPIA('avisos','GET')).pend.map(x=>x.id);await API_PROPIA('avisos','PUT',{delitos:false,graves:false,no:[]});const q3=(await API_PROPIA('avisos','GET')).pend.map(x=>x.id);HECHOS.push(h(7,'Hurto'),h(8,'Robo',{calificacion:'ROBO CALIFICADO'}));a.push(avisarPU(false));await API_PROPIA('avisos','PUT',{delitos:true,graves:true,no:[]});a.push(avisarPU(false));for(let i=20;i<28;i++)HECHOS.push(h(i,'Hurto'));a.push(avisarPU(false));return {a,q,q2,q3}}""")
     ok("celular: avisa lo nuevo, una vez, y lo que pasa a ser grave", r["a"][:6] == [0, 1, 0, 1, 1, 0] and r["q"] == [[5, "PARTE GRAVE: Robo calificado"], [2, "Nuevo delito: Hurto"]], r); ok("celular: cancelar y apagar", r["q2"] == [6, 2] and r["q3"] == [2] and r["a"][6] == 0, r); ok("celular: varios juntos", r["a"][7:] == [0, 8], r)
     r = g.evaluate("""async()=>{const d=cajaAvisosPU((t,...h)=>el('section',{},el('h2',{},t),h));document.body.append(d);await new Promise(r=>setTimeout(r,300));return [d.textContent,d.querySelectorAll('input[type=checkbox]').length]}"""); ok("configuración con los seis motivos", r[1] == 8 and "Personal policial herido" in r[0] and "Probar aviso fuerte" in r[0], r); ok("sin errores de pantalla", not er, er)
+# ---- varias casillas: la que no conecta no calla a las otras, y la primera lectura de una nueva no suena
+import correo
+def lee(conf, *a, **k):
+    x = app.abrir(); x.execute("PRAGMA busy_timeout=500"); x.execute("BEGIN IMMEDIATE"); x.rollback(); x.close()  # mientras se lee una casilla la base tiene que estar libre para el resto
+    if conf.get("tag") == "mala": raise correo.ErrorCorreo("No conecta")
+    if conf.get("tag") == "nueva": conf["ultima"] = 1; app.guardar_casilla(c, "nueva", ultima=1); c.commit()
+    for q in cola: llega(*q)
+    cola.clear(); return 0
+app.casilla.leer_nuevos = lee; app.casilla.leer_agenda = lambda *a: []; app.casilla.leer_enviados = app.casilla.leer_ordenes = lambda *a: []; app.secreto.descifrar = lambda x: x; caja = lambda **k: dict(url="u", clave="k", metodo="google", desde="2026-01-01", **k); cola = []
+app.cfg_poner(c, "correo", caja(casilla="a@x", ultima=1)); app.cfg_poner(c, "casillas", [dict(tag="mala", casilla="b@x", url="u")]); c.commit(); avisos.sembrar(c); c.commit(); avisos.visto(c); cola[:] = [(300, "Hurto")]; app.leer_correo(); ok("con una casilla que no conecta, las otras avisan", len(avisos.pendientes(c)) == 1, avisos.pendientes(c)); avisos.visto(c)
+app.cfg_poner(c, "casillas", [dict(tag="nueva", casilla="b@x", url="u")]); c.commit(); cola[:] = [(301, "Hurto")]; app.leer_correo(); ok("la primera lectura de una casilla nueva no suena", not avisos.pendientes(c), avisos.pendientes(c)); cola[:] = [(302, "Hurto")]; app.leer_correo(); ok("la segunda sí", len(avisos.pendientes(c)) == 1, avisos.pendientes(c))
 print("MAL:" if MAL else "TODO BIEN", MAL); sys.exit(bool(MAL))
