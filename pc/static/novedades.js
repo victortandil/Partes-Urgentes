@@ -23,10 +23,10 @@ async function contarNov(ingreso) {
   })().catch(e => console.warn('novedades: ' + e.message)).finally(() => { NOV_X = null; });
 }
 const cuandoN = t => { const d = new Date(t), n = Math.round((dia(iso(new Date())) - dia(iso(d))) / 864e5), h = d.toTimeString().slice(0, 5); return n === 0 ? `las ${h}` : n === 1 ? `ayer a las ${h}` : `el ${fch(iso(d)).slice(0, 5)} a las ${h}`; };
-let CERRO_N = 0;
+let CERRO_N = 0, CERRO_T = 0;
 function chipNov() {
-  const m = $('#marco main'); let c = $('#chipnov'); const n = NOV ? NOV.n.length : 0; document.querySelectorAll('.nnov').forEach(x => { x.textContent = n || ''; x.hidden = !n; }); if (!m || !n || S.vista === 'novedades' || CERRO_N === n) { if (c) c.remove(); return; }
-  const tx = `${n} ${n === 1 ? 'novedad' : 'novedades'}`; if (c && c.dataset.n === tx) return; if (c) c.remove(); c = el('div', { id: 'chipnov', role: 'status', 'data-n': tx }, el('button.ir', { onclick: () => ir('novedades') }, ico('novedades'), el('b', {}, tx), el('span', {}, 'desde ' + cuandoN(NOV.d))), el('button.x', { 'aria-label': 'Cerrar el aviso', onclick: () => { CERRO_N = n; c.remove(); } }, ico('cerrar'))); m.prepend(c);
+  const m = $('#marco main'); let c = $('#chipnov'); const n = NOV ? NOV.n.length : 0; document.querySelectorAll('.nnov').forEach(x => { x.textContent = n || ''; x.hidden = !n; }); if (!m || !n || S.vista === 'novedades' || n <= CERRO_N || Date.now() - CERRO_T < 36e5) { if (c) c.remove(); return; }
+  const tx = `${n} ${n === 1 ? 'novedad' : 'novedades'}`; if (c && c.dataset.n === tx) return; if (c) c.remove(); c = el('div', { id: 'chipnov', role: 'status', 'data-n': tx }, el('button.ir', { onclick: () => ir('novedades') }, ico('novedades'), el('b', {}, tx), el('span', {}, 'desde ' + cuandoN(NOV.d))), el('button.x', { 'aria-label': 'Cerrar el aviso', onclick: () => saca() }, ico('cerrar'))); const saca = () => { CERRO_N = n; CERRO_T = Date.now(); c.remove(); }; quitable(c, saca); m.prepend(c);
 }
 async function verNovedades(entrar, suma) { // suma: llegó algo con la página abierta, no borra lo que se está leyendo
   const v = $('#vista'); if (!NOV) { v.replaceChildren(el('div.vacio', {}, 'Buscando novedades...')); await contarNov(); if (S.vista !== 'novedades') return; } if (!NOV) { v.replaceChildren(el('div.vacio', {}, 'Todavía no hay datos para comparar.')); return; }

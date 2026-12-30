@@ -33,7 +33,7 @@ async function api(ruta, metodo = 'GET', datos) {
 // avisos cortos abajo: a lo sumo dos a la vez. tipo: bien, mal o info; si no se dice, sale del texto
 function avisar(t, ms = 5000, tipo) {
   tipo = tipo || (/^(?:Guardad|Copiad|Listo|Casilla conectada|Copia cargada|Lleg|Ingres|Hecho borrado|Es la última|Lector actualizado|Usuario guardado|Fondo|Escudo|Enlace)/.test(t) ? 'bien' : 'info'); const c = $('#avisos'), d = el('div.' + tipo, {}, el('i', {}, ico(tipo)), el('span', {}, t)), fuera = () => { if (!d.isConnected) return; d.classList.add('sale'); setTimeout(() => d.remove(), 200); };
-  while (c.children.length > 1) c.firstElementChild.remove(); d.addEventListener('click', fuera); c.append(d); setTimeout(fuera, ms);
+  while (c.children.length > 1) c.firstElementChild.remove(); d.addEventListener('click', fuera); quitable(d, () => d.remove()); c.append(d); setTimeout(fuera, ms);
 }
 const intentar = f => async ev => {
   ev && ev.preventDefault && ev.preventDefault();
@@ -113,9 +113,22 @@ let actualizarPartes = async () => { const r = await api('correo/leer', 'POST', 
 AL_ARMAR.push(() => { if (window.API_PROPIA || !$('#marco')) return; const l = S.est.lectura, mal = l && l.ok === false && !S.est.leyendo, red = mal && ES_RED.test(l.error); franja('fred', !mal ? '' : { t: red ? 'Sin conexión' : 'No se pudo leer la casilla', sub: red ? `Último intento ${l.cuando.slice(11, 16)}. Lo cargado se ve igual y se reintenta sola` : l.error, tipo: 'mal' }, el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar')); });
 // aviso fijo arriba de la pantalla; sin texto, lo quita
 // tarjeta fija arriba del contenido. x: texto, o { t, sub, tipo: lee | mal | nueva | info, pct }
+// los avisos se sacan deslizándolos a un costado o con la cruz. Uno sacado no vuelve por un rato; el de la copia, nunca más
+const SACADOS = new Map(), DURA_F = { lee: 6, mal: 1 };
+const marcaF = (id, x) => id + '|' + (x.tipo === 'lee' ? 'lee' : (x.t || '').replace(/\d+ %/, ''));
+const sacadoF = k => { if (k.startsWith('fcopia')) try { if (localStorage.getItem('sincopia')) return true; } catch { /* sin memoria: vale lo de esta vez */ } return (SACADOS.get(k) || 0) > Date.now(); };
+function sacarF(id, x) { SACADOS.set(marcaF(id, x), Date.now() + (DURA_F[x.tipo] || 12) * 36e5); if (id === 'fcopia') { try { localStorage.setItem('sincopia', '1'); } catch { /* sin memoria */ } avisar('Aviso quitado. Para abrir una copia más adelante: Ajustes, Otros celulares.'); } }
+function quitable(v, fuera) {
+  let x0 = null, y0 = 0, dx = 0, t0 = 0, va = false, salto = false; const vuelve = () => { v.style.transition = 'transform .18s, opacity .18s'; v.style.transform = v.style.opacity = ''; };
+  v.style.touchAction = 'pan-y'; v.addEventListener('pointerdown', e => { if (e.button > 0 || !e.isPrimary) return; x0 = e.clientX; y0 = e.clientY; dx = 0; t0 = Date.now(); va = salto = false; });
+  v.addEventListener('pointermove', e => { if (x0 === null) return; dx = e.clientX - x0; if (!va) { if (Math.abs(e.clientY - y0) > 12 && Math.abs(e.clientY - y0) > Math.abs(dx)) { x0 = null; return; } if (Math.abs(dx) < 10) return; va = salto = true; v.style.transition = 'none'; try { v.setPointerCapture(e.pointerId); } catch { /* el dedo ya se levantó */ } } v.style.transform = `translateX(${dx}px)`; v.style.opacity = Math.max(.2, 1 - Math.abs(dx) / v.offsetWidth); });
+  v.addEventListener('pointerup', () => { if (x0 === null) return; x0 = null; if (!va) return; const lejos = Math.abs(dx) > Math.min(130, v.offsetWidth * .35) || Math.abs(dx) > 45 && Date.now() - t0 < 260; if (!lejos) return vuelve(); v.style.transition = 'transform .16s, opacity .16s'; v.style.transform = `translateX(${dx < 0 ? -110 : 110}%)`; v.style.opacity = 0; setTimeout(fuera, 160); });
+  v.addEventListener('pointercancel', () => { if (x0 !== null && va) vuelve(); x0 = null; }); v.addEventListener('click', e => { if (salto) { salto = false; e.stopPropagation(); e.preventDefault(); } }, true); v.addEventListener('dragstart', e => e.preventDefault()); return v;
+}
 function franja(id, x, ...h) {
-  let v = document.getElementById(id); if (!x) { if (v) v.remove(); return; } if (typeof x === 'string') x = { t: x }; const p = /(\d{1,3}) %/.exec(x.t), pct = x.pct ?? (p ? +p[1] : null), tipo = x.tipo || 'info', m = $('#marco main'); if (!v) { if (!m) return; v = el('div.franja', { id, role: 'status' }); m.prepend(v); }
-  v.className = 'franja ' + tipo; v.replaceChildren(el('i.fi', {}, ico(tipo)), el('div.ft', {}, el('b', {}, x.t), x.sub ? el('span', {}, x.sub) : null), ...h.filter(Boolean).length ? [el('div.fb', {}, h)] : [], ...pct === null ? [] : [el('div.fp', {}, el('i', { style: `width:${Math.max(3, Math.min(100, pct))}%` }))]);
+  let v = document.getElementById(id); if (typeof x === 'string' && x) x = { t: x }; if (!x || sacadoF(marcaF(id, x))) { if (v) v.remove(); return; } const p = /(\d{1,3}) %/.exec(x.t), pct = x.pct ?? (p ? +p[1] : null), tipo = x.tipo || 'info', m = $('#marco main'); if (!v) { if (!m) return; v = el('div.franja', { id, role: 'status' }); m.prepend(v); quitable(v, () => v.saca()); }
+  v.saca = () => { if (x.saca) x.saca(); else sacarF(id, x); v.remove(); };
+  v.className = 'franja ' + tipo; v.replaceChildren(el('i.fi', {}, ico(tipo)), el('div.ft', {}, el('b', {}, x.t), x.sub ? el('span', {}, x.sub) : null), ...h.filter(Boolean).length ? [el('div.fb', {}, h)] : [], ...id === 'fpu' ? [] : [el('button.fx', { type: 'button', 'aria-label': 'Quitar el aviso', onclick: () => v.saca() }, ico('cerrar'))], ...pct === null ? [] : [el('div.fp', {}, el('i', { style: `width:${Math.max(3, Math.min(100, pct))}%` }))]);
 }
 const leyendoAhora = si => { const m = $('#marco'); if (m) m.toggleAttribute('data-lee', !!si); };
 

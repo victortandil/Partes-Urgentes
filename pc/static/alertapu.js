@@ -6,7 +6,7 @@ async function traerAvisos() { if (!S.u || !gestiona()) return null; try { AVPU 
 const vistoPU = async id => { if (AVPU) AVPU.pend = AVPU.pend.filter(p => p.id !== id); pintarAvisos(); try { await api('avisos/visto', 'POST', { id }); } catch (e) { anotarFalla(e, 'avisos'); } };
 function pintarAvisos() { // el más nuevo de los graves sin ver, arriba de todo
   if (!$('#marco')) return; const g = AVPU ? AVPU.pend.filter(p => p.grave.length) : [], p = g[0]; if (!p) return franja('fpu', '');
-  franja('fpu', { t: p.titulo + (g.length > 1 ? ` (y ${g.length - 1} más)` : ''), sub: p.texto, tipo: 'mal' }, el('button.btn', { onclick: () => abrirPU(p.id) }, 'Ver'), el('button.btn', { onclick: intentar(async () => { await vistoPU(p.id); avisar('Aviso cancelado.'); }) }, 'Cancelar aviso'));
+  franja('fpu', { t: p.titulo + (g.length > 1 ? ` (y ${g.length - 1} más)` : ''), sub: p.texto, tipo: 'mal', saca: intentar(async () => { await vistoPU(p.id); avisar('Aviso cancelado.'); }) }, el('button.btn', { onclick: () => abrirPU(p.id) }, 'Ver'), el('button.btn', { onclick: intentar(async () => { await vistoPU(p.id); avisar('Aviso cancelado.'); }) }, 'Cancelar aviso'));
 }
 async function abrirPU(id) { id = +id; vistoPU(id); if (!S.hechos.some(h => h.id === id)) await refrescar(true); if (S.hechos.some(h => h.id === id)) return ficha(id); avisar('Ese parte ya no está cargado.'); }
 const fichaSinAviso = ficha;
