@@ -119,7 +119,7 @@ window.REGLAS = {
   [
    "Caza o pesca ilegal",
    "CA",
-   "\\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\\b|FAUNA|\\b11\\.?477\\b|\\b3\\.?237\\s*/\\s*(?:19)?95|ART[^\\n]{0,30}\\b2(?:6[4-9]|7[0-4])\\b[^\\n]{0,60}10\\.?081",
+   "\\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\\b|FAUNA|\\b22\\.?421\\b|\\b11\\.?477\\b|\\b3\\.?237\\s*/\\s*(?:19)?95|ART[^\\n]{0,30}\\b2(?:6[4-9]|7[0-4])\\b[^\\n]{0,60}10\\.?081",
    true
   ],
   [

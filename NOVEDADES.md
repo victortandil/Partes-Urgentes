@@ -1,3 +1,6 @@
+- Imputados: quien figura notificado del art. 60 del CPP o de la formación de causa cuenta como imputado, también con abreviaturas (not. art. 60, not 60)
+- Aprehendidos: se cuentan las personas, aunque el parte diga después que recuperaron la libertad. Están en Estadísticas, en las comparativas entre los CPR, en el informe mensual, en el resumen semanal y en cada parte
+- Una infracción a la Ley 22.421 junto con otra norma se clasifica como caza, y no como tránsito
 - Puestos de vigilancia y destacamentos: la app los reconoce por el móvil que tienen asignado en la planilla diaria. Quien manejaba ese móvil ya no figura como sin servicio: se muestra aparte, con lo que consta y un botón para confirmarlo o pedirle la nómina al CPR
 - La página de cada CPR lista sus puestos de vigilancia, con su móvil y los efectivos que pasaron por ahí
 - La alerta de efectivos sin constancia de servicio mira también la nómina del vademécum

@@ -127,7 +127,7 @@ async function arrancar() {
   if ($('dialog')) $('dialog').remove();
   if (!S.est.instalado) return acceso(true);
   if (!S.u) return acceso(false);
-  try { S.hechos = sanos(await api('hechos')); } catch (e) { $('#app').replaceChildren(el('div.vacio', {}, e.message, el('p', {}, el('button.btn', { onclick: arrancar }, 'Reintentar')))); return; } S.marca = S.est.marca;
+  try { S.hechos = imputar(sanos(await api('hechos'))); } catch (e) { $('#app').replaceChildren(el('div.vacio', {}, e.message, el('p', {}, el('button.btn', { onclick: arrancar }, 'Reintentar')))); return; } S.marca = S.est.marca;
   marco();
 }
 function acceso(nuevo) {
@@ -193,7 +193,7 @@ async function refrescar(forzar) {
     const e = await api('estado'); if (!e.usuario) return arrancar();
     const cambio = e.marca !== S.marca, antes = S.hechos.length, pend = S.est.pendientes !== e.pendientes; S.est = e; franja('fsrv', ''); AL_ARMAR.forEach(f => f());
     if (cambio || forzar) {
-      S.hechos = sanos(await api('hechos')); S.marca = e.marca;
+      S.hechos = imputar(sanos(await api('hechos'))); S.marca = e.marca;
       if (!forzar && S.hechos.length > antes) avisar(S.hechos.length - antes === 1 ? 'Ingresó un parte nuevo.' : `Ingresaron ${S.hechos.length - antes} partes nuevos.`);
     }
     if ((cambio || forzar || pend) && !S.ubicar && (S.vista !== 'ajustes')) pintar(false);
@@ -426,14 +426,15 @@ function verDatos() {
   const lista = l => (l.length > 12 ? [...l.slice(0, 11), ['Los demás', l.slice(11).reduce((a, b) => a + b[1], 0)]] : l);
   const tocar = k => x => { if (x === 'Los demás' || x === 'Sin identificar') return; S.f[k] = S.f[k] === x ? '' : x; filtros(); pintar(); };
   v.replaceChildren(el('div.pag', {},
-    el('div.kpis', {}, [[Nom, n, dif], ...(S.f.clase === '' ? [['Hechos', del.length, `${imp} con imputado, ${escl} esclarecidos`], ['Infracciones', cl('I'), 'SENASA, tránsito, guías, código rural y otras'], ['Otras intervenciones', cl('O'), 'siniestros, paraderos, hallazgos']] : S.f.clase === 'D' ? [['Con imputado', imp, 'según los partes'], ['Esclarecidos', escl, 'según los partes']] : []), ['Sin coordenadas', hs.filter(h => h.lat === null).length, 'no aparecen en el mapa']]
-      .map(([a, b, c]) => el('div.caja.kpi', {}, el('span.sub', {}, a), el('strong', {}, String(b)), el('span.sub', {}, c)))),
+    el('div.kpis', {}, [[Nom, n, dif], ...(S.f.clase === '' ? [['Hechos', del.length, `${imp} con imputado, ${escl} esclarecidos`], ['Infracciones', cl('I'), 'SENASA, tránsito, guías, código rural y otras'], ['Otras intervenciones', cl('O'), 'siniestros, paraderos, hallazgos']] : S.f.clase === 'D' ? [['Con imputado', imp, `${sumaIm(del)} ${sumaIm(del) === 1 ? 'imputado' : 'imputados'} en total`], ['Esclarecidos', escl, 'según los partes']] : []), ...(S.f.clase !== 'I' || sumaAp(hs) ? [['Aprehendidos', sumaAp(hs), conAp(hs).length ? `en ${conAp(hs).length} ${conAp(hs).length === 1 ? 'parte' : 'partes'}. Ver` : 'según los partes', conAp(hs).length ? () => verAp(hs) : null]] : []), ['Sin coordenadas', hs.filter(h => h.lat === null).length, 'no aparecen en el mapa']]
+      .map(([a, b, c, f]) => el(f ? 'button.caja.kpi' : 'div.caja.kpi', f ? { type: 'button', onclick: f } : {}, el('span.sub', {}, a), el('strong', {}, String(b)), el('span.sub', {}, c)))),
     el('section.caja', { style: 'margin-bottom:14px' }, el('h2', {}, `${Nom} por ${ds.unidad}`),
       el('div.cols', {}, ds.map(([t, c, i]) => el('div', { title: `${ds.unidad === 'mes' ? t + ' ' + i.slice(0, 4) : fch(i)}: ${c}` }, ds.length <= 16 && c ? String(c) : ds.length > 16 && c === mx ? String(c) : null, el('i', { style: `height:${c / mx * 85}%` })))),
       el('div.colx', {}, ds.map(([t], i) => el('span', {}, i % salto ? '' : t)))),
     el('div.dos', {},
       barras('Tipo', lista(contar(hs, h => h.tipo)), n, tocar('tipo')),
       S.u.rol === 'cpr' ? null : barras('CPR', contar(hs, h => h.cpr || 'Sin identificar'), n, tocar('cpr')),
+      S.u.rol === 'cpr' || !sumaAp(hs) ? null : barras('Aprehendidos por CPR', S.est.cprs.map(c => [c, sumaAp(hs.filter(h => h.cpr === c))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), sumaAp(hs), c => verAp(hs.filter(h => h.cpr === c), 'CPR ' + c)),
       el('section.caja', {}, el('h2', {}, 'Día y franja horaria'), el('div.matriz', {}, el('span'), [0, 3, 6, 9, 12, 15, 18, 21].map(x => el('span.t', {}, `${x}-${x + 3}`)),
         mt.map((f, i) => [el('span.t', {}, DIAS[i]), f.map((x, j) => { const t = tono(x); return el('span', { title: `${DIAS[i]} de ${j * 3} a ${j * 3 + 3} hs: ${x}`, style: `background:var(--m${t});color:${t > 3 ? 'var(--sup)' : 'var(--tinta)'}` }, x ? String(x) : ''); })])),
         el('p.sub', { style: 'margin:10px 0 0' }, `Sobre ${ch} partes con hora informada.`)),
@@ -476,9 +477,9 @@ async function ficha(id) {
   ventana(h.tipo, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`, [
     h.avisos.length && gestiona() ? el('div.ojo', {}, el('b', {}, 'Para revisar'), el('ul', {}, h.avisos.map(a => el('li', {}, a)))) : null,
     regla(bloquePrevios, S.hechos.find(x => x.id === h.id)),
-    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto && T(h.extracto)], ['Calificación', h.calificacion && h.calificacion !== h.extracto && T(h.calificacion)], ['Modalidad', h.modalidad], ['Vehículo', contrav(h) && vehH(h) !== 'ND' && vehT(h)], ['Lugar', h.lugar && enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr, h.lat, h.lon)], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
+    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Aprehendidos', regla(textoAp, h)], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto && T(h.extracto)], ['Calificación', h.calificacion && h.calificacion !== h.extracto && T(h.calificacion)], ['Modalidad', h.modalidad], ['Vehículo', contrav(h) && vehH(h) !== 'ND' && vehT(h)], ['Lugar', h.lugar && enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr, h.lat, h.lon)], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
       ['Coordenadas', tiene && el('span', {}, coord, ' ', el('a', { href: `https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lon}`, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, 'Abrir en Google Maps'))], ['Jurisdicción', h.jurisdiccion]]),
-    h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, vin('d', personaK(p), p.nombre || 'Sin nombre')), ' ', el('span.et', {}, p.rol), +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, unirV([p.dni && el('span', {}, 'DNI ', vin('d', personaK(p), p.dni)), p.edad && p.edad + ' años', p.nacionalidad, p.ocupacion].filter(Boolean))), p.telefono ? el('div', {}, telefonos(p.telefono, h.cpr)) : null, el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
+    h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, vin('d', personaK(p), p.nombre || 'Sin nombre')), ' ', el('span.et', {}, p.rol), regla(apreP, h, p) ? [' ', el('span.et', {}, 'Aprehendido')] : null, +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, unirV([p.dni && el('span', {}, 'DNI ', vin('d', personaK(p), p.dni)), p.edad && p.edad + ' años', p.nacionalidad, p.ocupacion].filter(Boolean))), p.telefono ? el('div', {}, telefonos(p.telefono, h.cpr)) : null, el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
     h.sustraidos ? [el('h3', {}, 'Elementos sustraídos'), el('div.rel', {}, T(h.sustraidos))] : null,
     h.secuestrados ? [el('h3', {}, 'Elementos secuestrados'), el('div.rel', {}, T(h.secuestrados))] : null,
     bloqueSecuestro(h),

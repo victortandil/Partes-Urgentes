@@ -374,7 +374,7 @@ _TIPOS = [
     ("Homicidio", "HO", r"HOMICIDIO|FEMICIDIO", _D),
     ("Estupefacientes", "ES", r"23\.?737|ESTUPEFAC|CANNABIS|MARIHUANA|COCAINA|NARCO", _D),
     ("Abigeato", "AB", r"ABIGEATO|CUATRER|167\s*(?:TER|QUATER)|FAENA", _D),
-    ("Caza o pesca ilegal", "CA", r"\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\b|FAUNA|\b11\.?477\b|\b3\.?237\s*/\s*(?:19)?95|ART[^\n]{0,30}\b2(?:6[4-9]|7[0-4])\b[^\n]{0,60}10\.?081", _C),
+    ("Caza o pesca ilegal", "CA", r"\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\b|FAUNA|\b22\.?421\b|\b11\.?477\b|\b3\.?237\s*/\s*(?:19)?95|ART[^\n]{0,30}\b2(?:6[4-9]|7[0-4])\b[^\n]{0,60}10\.?081", _C),
     ("Abuso sexual", "AS", r"ABUSO\s+SEXUAL", _D),
     ("Violencia de género o familiar", "VG", r"VIOLENCIA|12\.?569|26\.?485", _D),
     ("Armas", "AR", r"189\s*BIS|ARMAS?\s+DE\s+FUEGO|(?:TENENCIA|PORTACION)[^.]{0,25}ARMA", _D),
