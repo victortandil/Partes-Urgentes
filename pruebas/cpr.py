@@ -44,5 +44,20 @@ with sync_playwright() as p:
     ok('cada lista de los once partidos apunta a una firma', g.evaluate("Object.values(PROD_P).every(p=>Object.keys(p).filter(k=>Array.isArray(p[k])).every(k=>p[k].every(i=>FIRMAS[i]))&&Object.keys(p).filter(k=>Array.isArray(p[k])).every(k=>RUB_P.some(r=>r[3]===k)))"))
     g.evaluate("$('dialog').close();Object.assign(S.f,{cpr:'Juárez',per:'30',clase:'D'});ir('hechos')"); time.sleep(1); foto(g,'j2'); ok('en Hechos dice quién está a cargo', 'Inventada Marianela' in g.inner_text('main'))
     g.evaluate("informe('p','900084')"); time.sleep(1.2); foto(g,'j3'); ok('chip de turno en el efectivo', 'A cargo del CPR Juárez' in g.inner_text('dialog'))
+    g.evaluate("$('dialog').close()")
+    r=g.evaluate("""async()=>{const d=n=>iso(mas(new Date(),-n)),ch=(l,n)=>[{legajo:l,nombre:n}],PL=[];for(let i=0;i<170;i++)PL.push({cpr:'Juárez',fecha:d(i),recibido:d(i)+' 08:00',recorren:2,versiones:[{nombre:'x'}],moviles:[
+        {ro:'91988',lugar:i%2?'El Molino':'Dto. El Molino',estado:'recorre',antes:[],choferes:i>=150?ch('900703','Tercera Falsa'):i>=60&&i<67?ch('900701','Primera Falsa'):i===52?ch('900701','Primera Falsa'):i===50?ch('900704','Cuarta Falsa'):ch('900799','Activo Total')},
+        {ro:'91958',lugar:'',estado:'recorre',antes:[],choferes:i>=48&&i<55?ch('900702','Segunda Falsa'):ch('900798','Otro Activo')},{ro:'91000',lugar:'Taller Mecánico',estado:'mecanica',antes:[],choferes:[]}]});
+      PL.marca=S.marca;PLAN=PL;traerPlanillas=async()=>PL;REC={...REC,personal:[],radios:[]};REC.marca=S.marca;S.hechos=[];unificar(REC,PL);DOCS.set('VAD|Juárez',{rec:d(1),ent:[],per:['900701','900702','900703','900799','900798','900801','900802','900803','900804','900805','900806']});ponZ({});
+      const l=inactivos('Juárez',REC,PL),A=[];masAlertas((...x)=>A.push(x),{});const tx=k=>{const x=l.find(y=>y.l===k);return x?textoInac(x):''};
+      return {al:l.map(x=>x.l).sort(),pu:l.puestos.map(x=>[x.l,x.pu.n,x.pu.veces,x.pu.tot,textoNv(x).trim()].join('|')),a:A.filter(x=>x[0]==='inactivos').length,t3:tx('900703'),t4:tx('900704'),t2:tx('900702'),n:[...puestos(PL).P.get('Juárez').values()].map(x=>x.n+x.movil).join(),k:['DTO EL MOLINO','Gualicho','El Gualichu','Villa Prueba','PRUEBA'].map(clavePu).join()}}""")
+    ok('el que manejaba el móvil de un puesto no figura como sin servicio', r['pu']==[r['pu'][0]] and r['pu'][0].startswith('900701|') and '|8|8|' in r['pu'][0] and 'Figura en la nómina' in r['pu'][0], r)
+    ok('los demás siguen en la alerta', r['al']==['900702','900703','900704'] and r['a']==3, r)
+    ok('si pasó mucho tiempo pide confirmarlo', 'conviene confirmar' in r['t3'], r['t3']); ok('si no está en la nómina lo dice', 'No figura en la nómina' in r['t4'], r['t4']); ok('el de la base no se da por puesto', 'puesto' not in r['t2'].replace('puede',''), r['t2'])
+    ok('un taller no es un puesto', r['n'] in ('El Molino91988','Dto. El Molino91988'), r['n']); ok('el mismo puesto escrito distinto', r['k']=='MOLINO,GUALICHU,GUALICHU,PRUEBA,PRUEBA', r['k'])
+    g.evaluate("S.ctl.v='inactivos';S.ctl.c='Juárez';ir('control')"); time.sleep(1.5); foto(g,'p1'); t=g.inner_text('main'); ok('vista con los puestos aparte', 'en puestos de vigilancia' in t and 'Primera Falsa' in t, t[:600])
+    g.evaluate("informe('p','900701')"); time.sleep(1); foto(g,'p2'); g.get_by_role('button',name='Confirmar que está ahí').click(); time.sleep(1.2); foto(g,'p3'); t=g.inner_text('dialog'); ok('se confirma en la ficha', 'Está en Puesto' in t and '900701' in str(g.evaluate("Object.keys(FIC).join()")), t[:500])
+    ok('y deja de contarse', g.evaluate("inactivos('Juárez',REC,PLAN).puestos.length")==0)
+    g.evaluate("$('dialog').close();irCpr('Juárez')"); time.sleep(1.5); g.get_by_role('heading',name='Puestos de vigilancia').scroll_into_view_if_needed(); foto(g,'p4'); g.locator('main').get_by_text('El Molino').first.click(); time.sleep(.5); foto(g,'p5'); ok('detalle del puesto', 'Tercera Falsa' in g.inner_text('dialog'))
     ok('sin errores de la app', not er, er)
 print('TODO BIEN' if not mal else f'FALLARON {len(mal)}: {mal}'); sys.exit(1 if mal else 0)

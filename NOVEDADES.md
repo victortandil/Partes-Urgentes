@@ -1,3 +1,6 @@
+- Puestos de vigilancia y destacamentos: la app los reconoce por el móvil que tienen asignado en la planilla diaria. Quien manejaba ese móvil ya no figura como sin servicio: se muestra aparte, con lo que consta y un botón para confirmarlo o pedirle la nómina al CPR
+- La página de cada CPR lista sus puestos de vigilancia, con su móvil y los efectivos que pasaron por ahí
+- La alerta de efectivos sin constancia de servicio mira también la nómina del vademécum
 - Al tocar un CPR en el mapa del inicio se abre su página: quién está a cargo ahora, jefe, segundo jefe y jefes de turno, con Hechos, Infracciones y Otros
 - Radiogramas de jefe a cargo: se lee quién queda a cargo, desde cuándo y hasta cuándo. Aparece en la página del CPR, en Hechos y como marca en la ficha del efectivo mientras dura
 - Campo y producción de cada partido: explotaciones, engordes a corral, criaderos, remates y consignatarios, frigoríficos, acopios de cereal, transportes, canteras, barracas y acopio de caza, cotos. Cada tarjeta abre la lista, y cada uno su ficha con razón social, CUIT, representante, dirección, teléfono, mail y mapa. Lo que falte se completa a mano o se pide por mail al CPR
