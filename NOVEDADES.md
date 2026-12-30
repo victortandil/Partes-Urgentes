@@ -1,3 +1,5 @@
+- En la pantalla principal, deslizar hacia abajo actualiza los mails, igual que el botón
+- Los avisos flotan abajo y ya no mueven la pantalla. A los pocos segundos se achican; tocándolos se abren de nuevo
 - Los avisos de la pantalla se quitan deslizándolos a un costado o con la cruz. El de abrir una copia, una vez quitado, no vuelve: queda en Ajustes, Otros celulares
 - La lectura de la casilla en la PC muestra el avance desde el principio y trae primero lo más nuevo. Si se corta, sigue desde donde quedó
 - Cambiar el período o las casillas ya no muestra un aviso de falla: la lectura vuelve a arrancar sola

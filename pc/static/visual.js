@@ -57,7 +57,7 @@ document.addEventListener('change', e => { if (e.target.matches && e.target.matc
 let VISTE = 0; const VESTIDOR = new MutationObserver(() => { if (VISTE) return; VISTE = requestAnimationFrame(() => { VISTE = 0; const v = $('#vista'), d = $('dialog'); if (v) { vestir(v); pintarCabeza(); } if (d) vestir(d); }); });
 AL_ARMAR.push(() => {
   const v = $('#vista'); if (!v || v.viste) return; v.viste = 1; VESTIDOR.disconnect(); VESTIDOR.observe(v, { childList: true, subtree: true }); VESTIDOR.observe(document.body, { childList: true });
-  v.addEventListener('scroll', () => { const c = $('#cabeza'); if (!c || innerWidth > 760) return; if (v.scrollTop > 60 && v.scrollHeight - v.clientHeight > 220) c.classList.add('chica'); else if (v.scrollTop < 12) c.classList.remove('chica'); }, { passive: true }); deslizar(v);
+  v.addEventListener('scroll', () => { const c = $('#cabeza'); if (!c || innerWidth > 760) return; if (v.scrollTop > 60 && v.scrollHeight - v.clientHeight > 220) c.classList.add('chica'); else if (v.scrollTop < 12) c.classList.remove('chica'); }, { passive: true }); deslizar(v); tirarParaLeer(v);
 });
 // ---- ventanas que suben desde abajo y se cierran arrastrando
 function cerrarSuave(d, desde = 0) { if (!conMov() || !d.animate) return d.close(); if (d._cierra) return; d._cierra = true; const ab = innerWidth <= 760, a = d.animate([{ transform: ab ? `translateY(${desde}px)` : 'none', opacity: 1 }, { transform: ab ? 'translateY(100%)' : 'translateX(60px)', opacity: ab ? 1 : 0 }], { duration: ab ? 200 : 150, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }), fin = () => { if (d.open && d._cierra) d.close(); }; a.onfinish = fin; setTimeout(fin, 320); }
@@ -72,6 +72,17 @@ function deslizar(v) {
   let x0 = null, y0 = 0, t0 = 0; const corre = e => { for (let n = e; n && n !== v; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; };
   v.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = e.touches.length > 1 || t.clientX < 28 || t.clientX > innerWidth - 28 || e.target.closest('.leaflet-container,input,select,textarea,svg.juris') || corre(e.target) ? null : t.clientX; y0 = t.clientY; t0 = Date.now(); }, { passive: true });
   v.addEventListener('touchend', e => { if (x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null; if (Math.abs(dx) < 70 || Math.abs(dx) < 2.2 * Math.abs(dy) || Date.now() - t0 > 700) return; pasarA(dx < 0 ? 1 : -1); }, { passive: true });
+}
+// ---- en la pantalla principal, tirar hacia abajo hace lo mismo que el botón de actualizar
+function tirarParaLeer(v) {
+  const TOPE = 80; let x0 = 0, y0 = null, dy = 0, r = null; const saca = () => { const q = r; r = null; if (q) { q.style.transition = 'transform .2s, opacity .2s'; q.style.transform = 'translate(-50%,-60px)'; q.style.opacity = 0; setTimeout(() => q.remove(), 220); } };
+  v.addEventListener('touchstart', e => { const t = e.touches[0]; y0 = S.vista === 'inicio' && e.touches.length === 1 && v.scrollTop <= 0 && $('.cab .act') ? t.clientY : null; x0 = t.clientX; dy = 0; }, { passive: true });
+  v.addEventListener('touchmove', e => {
+    if (y0 === null) return; const t = e.touches[0]; dy = t.clientY - y0; if (e.touches.length > 1 || !r && (dy < -4 || v.scrollTop > 0 || Math.abs(t.clientX - x0) > Math.max(10, dy))) { y0 = null; return saca(); } if (dy < 8 && !r) return; if (e.cancelable) e.preventDefault();
+    if (!r) { r = el('div', { id: 'tira', role: 'status' }, el('i', {}, ico('lee')), el('span')); $('#marco main').append(r); } const p = Math.max(0, Math.min(1, dy / 2 / TOPE)); r.style.transform = `translate(-50%,${Math.min(TOPE, dy / 2) - 50}px)`; r.style.opacity = Math.min(1, p * 1.6); r.firstChild.style.transform = `rotate(${p * 330}deg)`; const y = p >= 1; r.classList.toggle('ya', y); r.lastChild.textContent = y ? 'Soltar para actualizar' : 'Actualizar';
+  }, { passive: false });
+  const suelta = si => { if (y0 === null) return; y0 = null; const ya = si && r && r.classList.contains('ya'); saca(); if (!ya) return; const b = $('.cab .act'); if (!b) return; if (b.classList.contains('gira')) return avisar('Ya se están actualizando los partes.'); if (navigator.vibrate) navigator.vibrate(15); b.click(); };
+  v.addEventListener('touchend', () => suelta(true), { passive: true }); v.addEventListener('touchcancel', () => suelta(false), { passive: true });
 }
 function pasarA(s) { const v = $('#vista'), g = [...v.querySelectorAll('.pver, .clases')].find(x => x.querySelector('[aria-pressed=true]') && !x.closest('.vitem,.ppanel') && x.querySelectorAll('[aria-pressed=true]').length === 1); if (!g) return false; const b = [...g.querySelectorAll('button')], n = b[b.findIndex(x => x.getAttribute('aria-pressed') === 'true') + s]; if (!n) return false; n.click(); if (conMov()) v.animate([{ transform: `translateX(${s * 36}px)`, opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.7,.3,1)' }); return true; }
 // ---- mapa en el tiempo
