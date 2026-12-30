@@ -34,6 +34,7 @@ from flask import Flask, Response, abort, g, jsonify, request, send_file, send_f
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import actualizar
+import avisos as avisos_pu
 import casilla
 import copia
 import correo
@@ -366,7 +367,7 @@ def recuperar_ocupadas(c):
 def leer_correo(quien="automático"):
     if not LECTURA.acquire(timeout=1):
         return {"error": "Ya se está leyendo la casilla. Los partes van apareciendo a medida que se leen."}
-    c = abrir()
+    c, primera = abrir(), []
     try:
         try:
             with candado:
@@ -381,6 +382,8 @@ def leer_correo(quien="automático"):
         if not todas:
             return {"error": "Falta configurar la casilla de Gmail."}
         conf = todas[0]
+        if any(not x.get("ultima") for x in todas) if conf.get("metodo") == "google" else not conf.get("ultimo_uid"):
+            primera.append(1)  # la primera lectura trae todo el año: eso no se avisa
         remitentes = {canon(k): v for k, v in cfg(c, "remitentes", REMITENTES).items()}
         cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0, "planilla": 0, "cumplimiento": 0, "radiograma": 0}
 
@@ -509,6 +512,16 @@ def leer_correo(quien="automático"):
             c.commit()
             return {"error": str(e)}
     finally:
+        try:
+            c.rollback()
+            with candado:
+                if primera:
+                    avisos_pu.sembrar(c)
+                    c.commit()
+                else:
+                    avisos_pu.revisar(c, cfg)
+        except Exception:
+            logging.exception("No se pudieron revisar los avisos de partes")
         c.close()
         AVANCE.clear()
         LECTURA.release()
@@ -1446,6 +1459,41 @@ def ver_config():
                    usuarios=[dict(u) for u in bd().execute("SELECT id,usuario,nombre,rol,cpr,activo FROM usuarios ORDER BY nombre")])
 
 
+@app.get("/api/avisos")
+@requiere("coordinacion", "turno")
+def ver_avisos():
+    return jsonify(conf=avisos_pu.leer_conf(cfg, bd()), motivos=list(avisos_pu.MOTIVOS.items()), pend=avisos_pu.pendientes(bd()), cada=avisos_pu.CADA)
+
+
+@app.put("/api/avisos")
+@requiere("coordinacion", "turno")
+def poner_avisos():
+    j, c = cuerpo(), bd()
+    cfg_poner(c, "avisos_pu", {"delitos": bool(j.get("delitos")), "graves": bool(j.get("graves")), "no": [k for k in j.get("no", []) if k in avisos_pu.MOTIVOS]})
+    c.commit()
+    if not j.get("graves"):  # al apagarlos se callan los que estaban sonando
+        avisos_pu.visto(c, [p["id"] for p in avisos_pu.pendientes(c, True)])
+    return jsonify(ok=True)
+
+
+@app.post("/api/avisos/visto")
+@requiere("coordinacion", "turno")
+def avisos_visto():
+    i = cuerpo().get("id")
+    avisos_pu.visto(bd(), None if i is None else [int(i)])
+    return jsonify(ok=True)
+
+
+@app.post("/api/avisos/probar")
+@requiere("coordinacion", "turno")
+def avisos_probar():
+    g_ = bool(cuerpo().get("grave"))
+    if g_:
+        avisos_pu.sonar(DATOS / "aviso.wav")
+    avisos_pu.notificar("PRUEBA: parte grave" if g_ else "PRUEBA: nuevo delito", "Así se ve y se escucha el aviso.")
+    return jsonify(ok=True, icono=bool(avisos_pu._equipo))
+
+
 @app.put("/api/config/correo")
 @requiere("coordinacion")
 def poner_correo():
@@ -1815,11 +1863,17 @@ def preparar():
     logging.basicConfig(filename=DATOS / "servidor.log", level=logging.INFO, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(message)s")
     registro.iniciar(DATOS)
+    c = abrir()
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE name='avisos_pu'").fetchone():  # la primera vez con esta versión: lo que ya estaba no suena
+        avisos_pu.sembrar(c)
+        c.commit()
+    c.close()
     if DEMO:
         import demo
         demo.cargar(sys.modules[__name__])
     else:
         threading.Thread(target=tarea_periodica, daemon=True).start()
+        threading.Thread(target=avisos_pu.vigilar, args=(abrir, DATOS), daemon=True).start()
 
 
 def servir():

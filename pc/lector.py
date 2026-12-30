@@ -412,6 +412,38 @@ TIPOS = [t[:3] for t in _TIPOS]
 CONTRAVENCIONES = [t[0] for t in _TIPOS if t[3]]
 OTRAS = [t[0] for t in _TIPOS if t[3] is None]
 
+# Partes graves: avisan con sonido fuerte. (clave, nombre, en la calificación, el extracto o la modalidad, en el relato)
+# _NOVE corta cuando el que choca es otro: "personal en móvil 29802 observa que un camión volcó" no es un accidente del móvil
+_NOVE = r"(?:(?!OBSERV|CONSTAT|ENTREVIST|CONCURR|CONSTITU|ARRIB|ACUD|HALLA|INTERCEPT|VISUALI|AVIST|ADVIERT|ADVIRT|DIVIS|TRASLAD|DIRIG|INFORMA|MANIFIEST|CAMION|(?<!SU )(?:AUTOMOVIL|\bAUTO\b|MOTO|VEHICULO|RODADO)|MASCULIN|FEMENIN|VICTIMA|IMPUTAD|DENUNCIANTE|CONDUCTOR|CIUDADAN)[^.;\n])"
+_MOV = r"(?:MOVIL(?:ES)?(?:\s+(?:POLICIAL(?:ES)?|OFICIAL|IDENTIFICABLE|NO\s+IDENTIFICABLE|DE\s+ESTE|DE\s+ESTA|DE\s+LA\s+DEPENDENCIA|(?:R\.?\s?O\.?|N\W|ORDEN|NRO)?[^\w\n]{0,4}\d{2}\.?\d{3}))|PATRULLERO|VEHICULO\s+(?:POLICIAL|OFICIAL)|\bR\.?\s?O\.?\W{0,6}\d{2}\.?\d{3})"
+_POL = r"(?:PERSONAL\s+POLICIAL|PERSONAL\s+DE\s+EST[EA]\s+(?:ELEMENTO|DEPENDENCIA|C\.?P\.?R)|EFECTIVOS?\s+POLICIAL(?:ES)?|\bNUMERARI[OA]S?\b|\b(?:EL|LA|LOS|UN|UNA|AL)\s+(?:EFECTIVOS?|POLICIAS?|OFICIAL(?:ES)?|SARGENTO|TENIENTE|SUBTENIENTE|CAPITAN|SUBCOMISARI[OA]|COMISARI[OA])\b)"
+_CHOC = r"(?:COLISION(?:A|AN|O|ARON|ANDO|AR)\b|CHOC(?:A|O|AN|ARON|ANDO|AR)\b|IMPACT(?:A|O|AN|ARON|ANDO|AR)\b|VUELCA|VOLC(?:O|ANDO|AR)\b|DESPIST(?:A|O|ANDO|AR)\b|EMBIST\w+|EMBEST\w+|PROTAGONI\w+|(?:SUFR|TUV|PARTICIP)\w+\s+(?:DE\s+|EN\s+)?(?:UN|EL)?\s*(?:ACCIDENTE|SINIESTRO|VUELCO|DESPISTE|COLISION)|PERD(?:IO|IENDO|ER)\s+EL\s+(?:CONTROL|DOMINIO)|PIERDE\s+EL\s+(?:CONTROL|DOMINIO))"
+_HER = r"(?:LESION|HERID|CONTUS|POLITRAUM|FRACTUR|TRAUMATISM|QUEMADUR|EXCORIACI|ESCORIACI|IMPACTO\s+DE\s+(?:BALA|ARMA))"
+_GRAVES = [
+    ("robo", "Robo calificado", r"ROBO[^.\n]{0,50}(?:CALIFICAD|AGRAVAD|ARMA|POBLADO|BANDA|ESCALAMIENTO|EFRACCION)|\bASALTO\b|ART\w*\W{0,4}16[67](?!\s*(?:TER|QUATER|BIS))\b[^\n]{0,30}(?:C\.?\s?P|CODIGO\s+PENAL)", r"(?:A\s+PUNTA\s+DE|ESGRIM\w+|APUNT(?:A|AN|O|ARON|ANDO)\w*|(?:AMENAZ|INTIMID|ABORD|REDUC|REDUJ)\w+[^.;\n]{0,50}\bCON)\s+[^.;\n]{0,30}(?:ARMA|PISTOLA|REVOLVER|ESCOPETA|CARABINA|CUCHILL)"),
+    ("libertad", "Privación de la libertad", r"PRIVACION\s+(?:ILEGITIMA\s+|ILEGAL\s+)?DE\s+(?:LA\s+|SU\s+)?LIBERTAD|SECUESTRO\s+(?:EXTORSIVO|DE\s+PERSONA)", r"PRIVACION\s+ILEG\w+\s+DE\s+(?:LA\s+|SU\s+)?LIBERTAD|SECUESTRO\s+EXTORSIVO|\bMANIAT\w+|\bREHEN(?:ES)?\b|(?:ATA(?:N|DO|DA|DOS|RON)|ENCERR\w+)[^.;\n]{0,30}DE\s+(?:PIES|MANOS)"),
+    ("movil", "Móvil policial en un accidente", r"(?:ACCIDENTE|SINIESTRO|COLISION|CHOQUE|VUELCO|DESPISTE)[^\n]{0,60}(?:\bMOVIL|PATRULLERO|VEHICULO\s+(?:POLICIAL|OFICIAL))|(?:\bMOVIL|PATRULLERO)[^\n]{0,60}(?:ACCIDENT|SINIESTR|COLISION|CHOQUE|VUELCO|DESPISTE)", _MOV + _NOVE + r"{0,110}" + _CHOC + r"|(?:COLISION|CHOC|IMPACT|EMBIST|EMBEST)\w*[^.;\n]{0,45}\b(?:CON|CONTRA|AL?|DEL?|POR)\s+(?:EL\s+|UN\s+|DICHO\s+|LA\s+PARTE\s+\w+\s+DEL\s+)?" + _MOV + r"|DANOS\s+[^.;\n]{0,30}(?:EN\s+EL|AL)\s+" + _MOV),
+    ("herido", "Personal policial herido", _HER + r"\w*[^\n]{0,30}(?:POLICIAL|EFECTIVO|NUMERARI)|(?:POLICIA(?:L|S)?|EFECTIVO|NUMERARI[OA])\s+(?:HERID|LESIONAD|FALLECID|BALEAD)", _POL + _NOVE + r"{0,80}(?:RESULT|SUFR|PRESENT|RECIB|PADEC)\w*\s+(?:(?!NO\b|SIN\b)[^.;\n]){0,40}" + _HER + r"|" + _HER + r"(?:AN|ARON|O|A|ANDO|IENDO|E|AD[OA]S?|OS?|AS?)?\s+(?:DE\s+)?(?:AL?|DEL)\s+(?:PERSONAL\s+POLICIAL|EFECTIVOS?\s+POLICIAL|NUMERARI|OFICIAL|SARGENTO|POLICIA\b)|(?:EFECTIVO|POLICIA|NUMERARI[OA]|OFICIAL)\s+(?:HERID[OA]|LESIONAD[OA])"),
+    ("denunciado", "Personal policial denunciado", r"ABUSO\s+DE\s+AUTORIDAD|APREMIOS|VEJACION|SEVERIDADES|INCUMPLIMIENTO\s+(?:DE\s+)?(?:LOS\s+)?DEBERES|MAL\s+DESEMPENO|\bA\.?G\.?A\.?I\b|ASUNTOS\s+INTERNOS", r"\bA\.?G\.?A\.?I\.?\b|ASUNTOS\s+INTERNOS|APREMIOS\s+ILEGALES|ABUSO\s+DE\s+AUTORIDAD|DENUNCI\w+\s+(?:PENAL\w*\s+)?(?:CONTRA|EN\s+CONTRA\s+DEL?|A\s+UN[OA]?)\s+(?:EL\s+|LA\s+|UN\s+|UNA\s+|AL\s+)?(?:PERSONAL\s+POLICIAL|EFECTIVOS?\b|NUMERARI|POLICIAS?\b|OFICIAL|SARGENTO)|(?:IMPUTAD[OA]|DENUNCIAD[OA]|SINDICAD[OA]|ACUSAD[OA]|DEMORAD[OA]|APREHENDID[OA])\s+(?:(?!POR\b)[^.;\n]){0,45}(?:EFECTIVO\s+POLICIAL|(?:EMPLEAD[OA]|FUNCIONARI[OA])\s+POLICIAL|NUMERARI[OA]|POLICIA\s+EN\s+ACTIVIDAD)"),
+    ("accidente", "Personal policial en un accidente", r"(?:ACCIDENTE|SINIESTRO|COLISION|CHOQUE|VUELCO|DESPISTE)[^\n]{0,60}(?:PERSONAL\s+POLICIAL|EFECTIVO|NUMERARI|IN\s+ITINERE)", _POL + _NOVE + r"{0,110}" + _CHOC + r"|IN\s+ITINERE|(?:ACCIDENTE|SINIESTRO|VUELCO|COLISION)[^.;\n]{0,40}(?:PROTAGONIZAD[OA]\s+POR|SUFRID[OA]\s+POR)\s+(?:EL\s+|LA\s+|UN\s+|UNA\s+)?(?:PERSONAL\s+POLICIAL|EFECTIVO|NUMERARI|OFICIAL|SARGENTO)"),
+]
+_POLICIA = r"\bPOLICIA|\bPOLICIAL|NUMERARI"
+
+
+def graves(d, personas=()):
+    """Por qué un parte es grave: lista de claves de _GRAVES, vacía si no lo es."""
+    cab, rel = norm("\n".join(d.get(k) or "" for k in ("calificacion", "extracto", "modalidad"))), norm(d.get("sintesis") or "")
+    r = [k for k, _, a, b in _GRAVES if re.search(a, cab) or re.search(b, rel)]
+    if "robo" in r and not (d.get("tipo") == "Robo" or re.search(r"ROBO|ASALTO", cab)):
+        r.remove("robo")
+    pol = [p for p in personas if re.search(_POLICIA, norm(p.get("ocupacion") or "")) and not re.search(r"RETIRAD|JUBILAD|\bEX\b", norm(p.get("ocupacion") or ""))]
+    if pol and d.get("tipo") == "Siniestro vial" and "accidente" not in r:
+        r.append("accidente")
+    if any(p.get("rol") == "Imputado" for p in pol) and "denunciado" not in r:
+        r.append("denunciado")
+    return r
+
+
 
 def clasificar(*textos):
     todo = norm(" ".join(t or "" for t in textos))

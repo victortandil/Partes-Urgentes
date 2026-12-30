@@ -288,5 +288,10 @@ window.Lector = (() => {
     return fe ? { cpr, fecha: fe, efectivos, superficie: sup, recorren: rec, total: tot || mv.size, km, moviles: [...mv.values()], avisos: av } : null;
   }
   const tablas = async b => { if (b[0] !== 0x50 || b[1] !== 0x4b) return ''; const z = await zip(b), s = []; if (!z['word/document.xml']) return ''; bloques(new DOMParser().parseFromString(new TextDecoder().decode(await z['word/document.xml']()), 'application/xml').documentElement, s, c => c.map(x => x.replace(/\s+/g, ' ').trim()).join('\t')); return s.join('\n'); };
-  return { texto, tablas, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
+  const GRV = R.graves.map(([k, n, a, b]) => [k, new RegExp(a), new RegExp(b)]), POLI_ = new RegExp(R.policia);
+  function graves(d, ps = []) { // por qué un parte es grave, igual que en la PC
+    const cab = norm(['calificacion', 'extracto', 'modalidad'].map(k => d[k] || '').join('\n')), rel = norm(d.sintesis || ''), r = GRV.filter(([, a, b]) => a.test(cab) || b.test(rel)).map(x => x[0]).filter(k => k !== 'robo' || d.tipo === 'Robo' || /ROBO|ASALTO/.test(cab)), pol = ps.filter(p => { const o = norm(p.ocupacion || ''); return POLI_.test(o) && !/RETIRAD|JUBILAD|\bEX\b/.test(o); });
+    if (pol.length && d.tipo === 'Siniestro vial' && !r.includes('accidente')) r.push('accidente'); if (pol.some(p => p.rol === 'Imputado') && !r.includes('denunciado')) r.push('denunciado'); return r;
+  }
+  return { graves, texto, tablas, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
 })();

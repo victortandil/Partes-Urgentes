@@ -128,7 +128,7 @@ public class Lectura extends Service {
     /** Salida definitiva: no vuelve a leer hasta que la persona abra la app. */
     static void salir(Context c) {
         MainActivity a = MainActivity.current;
-        terminar(c);
+        terminar(c); AvisoPU.todos(c);
         if (a != null) a.finishAndRemoveTask();
     }
 
@@ -183,7 +183,7 @@ public class Lectura extends Service {
     public static class Arranque extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
             String a = i.getAction();
-            if ((Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) && activa(c)) iniciar(c);
+            if ((Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) && activa(c)) { iniciar(c); AvisoPU.retomar(c); }
             if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) seActualizo(c);
         }
     }

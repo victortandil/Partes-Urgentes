@@ -134,7 +134,8 @@ public class MainActivity extends Activity {
     private File entrada() { return new File(getCacheDir(), "entrada.sipre"); }
     @SuppressWarnings("deprecation") private void recibir(Intent i) {
         if (i == null) return;
-        String d = i.getStringExtra("ir"); if ("control".equals(d) || "resumen".equals(d)) { destino = d; if (lista) js("ir", d); }
+        String d = i.getStringExtra("ir"); boolean pu = d != null && d.startsWith("pu:") && AvisoPU.valido(d.substring(3)); if (pu) AvisoPU.visto(this, d.substring(3));
+        if (pu || "control".equals(d) || "resumen".equals(d)) { destino = d; if (lista) js("ir", d); }
         Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
         if (u == null || !"content".equals(u.getScheme()) || (getPackageName() + ".archivos").equals(u.getAuthority())) return;
         io.execute(() -> {
@@ -345,6 +346,10 @@ public class MainActivity extends Activity {
             try (OutputStream o = c.getContentResolver().openOutputStream(Uri.parse(u), "wt")) { o.write(b); return true; }
             catch (Exception e) { Log.w(TAG, "copia automática: " + e); return false; }
         }
+        /** Parte urgente de un delito. Si es grave suena fuerte y se repite hasta que lo vean. */
+        @JavascriptInterface public void pu(String id, String titulo, String texto, boolean grave) { AvisoPU.poner(c, id, titulo, texto, grave); }
+        @JavascriptInterface public void puVisto(String id) { AvisoPU.visto(c, id); }
+        @JavascriptInterface public String puPend() { return AvisoPU.pendientes(c); }
         @JavascriptInterface public void resumen(String titulo, String texto) { Lectura.resumen(c, titulo, texto); }
         @JavascriptInterface public int minutos() { return Lectura.minutos(c); }
         @JavascriptInterface public void ponerMinutos(int m) { c.getMainExecutor().execute(() -> Lectura.minutos(c, m)); }

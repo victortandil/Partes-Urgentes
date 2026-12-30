@@ -20,6 +20,7 @@ jobs:
       - run: python pruebas/reglas.py --ver
       - run: python pruebas/paridad.py
       - run: python pruebas/normas.py
+      - run: python pruebas/avisos_pu.py
       - run: python pruebas/ocupada.py
       - run: python pruebas/sin_internet.py
       - run: python pruebas/sin_internet.py coordinacion

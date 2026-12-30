@@ -200,6 +200,25 @@ async function avisarResumen() { // una vez por día, en la primera lectura desp
   const h = BD.mem.meta.get('resumenHora'); if (h === undefined || h === null || !NC || !NC.resumen || !VIN || !S.u) return; const d = new Date(), k = iso(d); if (d.getHours() < h || d.getHours() > h + 6 || BD.mem.meta.get('resumen') === k || mesesLeer().some(faltaMes)) return;
   if (S.marca !== String(marca) && !$('dialog') && !S.ubicar) await refrescar(true); const t = textoResumen(await resumenDia()); BD.poner('meta', 'resumen', k); NC.resumen('Resumen del ' + fch(k), t);
 }
+// ---- partes urgentes de delitos. Los que ya estaban al empezar no se avisan
+const PU_DIAS = 3, confPU = () => ({ delitos: true, graves: true, no: [], ...(BD.mem.meta.get('puConf') || {}) }), MOTIVOS_PU = Object.fromEntries(REGLAS.graves.map(x => [x[0], x[1]]));
+const textoPU = (h, g) => [g.length ? 'PARTE GRAVE: ' + g.map(k => MOTIVOS_PU[k]).join(', ') : 'Nuevo delito: ' + h.tipo, `CPR ${h.cpr || 'sin identificar'}, ${h.nro ? `PU ${h.nro}/${h.anio}` : 'PU sin número'}. ${h.tipo}. ${h.fecha ? fch(h.fecha) : ''}${h.hora ? ' ' + h.hora : ''}. ${[h.lugar, h.localidad || h.partido].filter(Boolean).join(', ')}`.slice(0, 240)];
+const esD = h => !Lector.contravenciones.includes(h.tipo) && !Lector.otras.includes(h.tipo);
+function avisarPU(primera) {
+  const ya = BD.mem.meta.get('puAvis'); if (!ya || primera) { BD.poner('meta', 'puAvis', { v: HECHOS.map(h => h.id), g: ya ? ya.g : [] }); return 0; }
+  const v = new Set(ya.v), g = new Set(ya.g), lim = `${iso(mas(new Date(), -PU_DIAS))} 00:00`, f = confPU(), com = [], pend = []; let cambio = false;
+  for (const h of HECHOS) { const nuevo = !v.has(h.id); if (nuevo) { v.add(h.id); cambio = true; } if (!h.recibido || h.recibido < lim || g.has(h.id) || !nuevo && !(ya.r || []).includes(h.id)) continue;
+    const td = Lector.graves(h, h.personas || []), m = f.graves ? td.filter(k => !f.no.includes(k)) : []; if (td.length) { g.add(h.id); cambio = true; } if (m.length) pend.push([h, m]); else if (nuevo && f.delitos && esD(h)) com.push(h); }
+  // r: los que entraron en estos días. Si llega otra versión y ahora es grave, avisa
+  if (cambio) BD.poner('meta', 'puAvis', { v: [...v], g: [...g], r: HECHOS.filter(h => h.recibido >= lim && (!ya.v.includes(h.id) || (ya.r || []).includes(h.id))).map(h => h.id) });
+  const l = (BD.mem.meta.get('puPend') || []).slice(-60), pon = (id, t, x, m, cpr) => { l.push({ id, grave: m, titulo: t, texto: x, cpr, cuando: iso(new Date()) + ' ' + new Date().toTimeString().slice(0, 8) }); if (N && N.pu) N.pu(String(id), t, x, m.length > 0); };
+  for (const [h, m] of pend) pon(h.id, ...textoPU(h, m), m, h.cpr); if (com.length < 6) for (const h of com) pon(h.id, ...textoPU(h, []), [], h.cpr); else { for (const h of com.slice(1)) l.push({ id: h.id, grave: [], titulo: textoPU(h, [])[0], texto: textoPU(h, [])[1], cpr: h.cpr, cuando: '' }); pon(com[0].id, `${com.length} delitos nuevos`, com.slice(0, 5).map(h => textoPU(h, [])[1].slice(0, 80)).join('\n'), [], com[0].cpr); }
+  if (pend.length || com.length) { BD.poner('meta', 'puPend', l); if (!(N && !NP)) traerAvisos(); } return pend.length + com.length;
+}
+function pendPU() { // lo que se canceló desde la notificación deja de estar pendiente
+  const l = BD.mem.meta.get('puPend') || []; if (!N || !N.puPend) return l; let q; try { q = new Set(JSON.parse(N.puPend()).map(x => x.id)); } catch { return l; } const r = l.filter(p => !p.grave.length || q.has(String(p.id))); if (r.length !== l.length) BD.poner('meta', 'puPend', r); return r;
+}
+const irA = d => /^pu:\d{1,18}$/.test(d) ? abrirPU(d.slice(3)) : ir(d);
 async function avisarGraves() {
   if (!VIN || !S.u || BD.mem.meta.get('sinAvisos') || mesesLeer().some(faltaMes)) return; if (S.marca !== String(marca) && !$('dialog') && !S.ubicar) await refrescar(true);
   const g = (await traerControl()).l.filter(a => a.peso === 1 && !(a.f_ && a.f_.campo)), ya = BD.mem.meta.get('avisadas'), v = new Set(ya || []), lim = iso(mas(new Date(), -30)), nv = ya ? g.filter(a => !v.has(a.id) && a.f >= lim) : []; g.forEach(a => v.add(a.id)); if (!ya || g.some(a => !ya.includes(a.id))) BD.poner('meta', 'avisadas', [...v].slice(-3000));
@@ -217,7 +236,7 @@ const mesesLeer = () => { const h = new Date(); return Array.from({ length: cuan
 function sincronizar() {
   if (corriendo) return corriendo; if (!VIN) return Promise.resolve(0);
   return corriendo = (async () => {
-    SIN.error = ''; SIN.pausa = false; SIN.mes = null; SIN.estado = 'leyendo'; barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
+    SIN.error = ''; SIN.pausa = false; SIN.mes = null; SIN.estado = 'leyendo'; const primeraPU = mesesLeer().some(faltaMes) || casillas().some(b => !BD.mem.meta.get(mtDe(b, 'ultima'))); if (!primeraPU && !BD.mem.meta.get('puAvis')) avisarPU(true); barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
     for (const caja of casillas()) { LEE = caja; const ult = BD.mem.meta.get(MT('ultima')); try {
       if ((BD.mem.meta.get(MT('version')) || 1) < VERSION_LECTOR) BD.poner('meta', MT('version'), (await pedir('quien', {})).version || 1);
       const ver = BD.mem.meta.get(MT('version')); if (!ult) BD.poner('meta', MT('repaso'), ver);
@@ -237,7 +256,7 @@ function sincronizar() {
       if (!(e instanceof Corte)) { console.error(e); anotarFalla(e, 'lectura de la casilla'); } else Registro.anotar(e.tipo === 'red' ? 'conexion' : 'lectura', 'casilla', e.message); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = (varias() ? `${caja.c}: ` : '') + (e.tipo === 'clave' ? 'el lector de esta casilla tiene otro código.' : e instanceof Corte ? e.message : 'la lectura se cortó. Se vuelve a intentar en la próxima.').replace(/^./, c => varias() ? c : c.toUpperCase()); if (e.tipo === 'red') break;
     } }
     if (VIN && !SIN.error) SIN.estado = 'listo'; LEE = null; SIN.mes = null; corriendo = null; if (NP) NP.despierto(false);
-    if (VIN) mostrar(); const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => anotarFalla(e, 'resumen de la mañana')), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => anotarFalla(e, 'copia automática')), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => anotarFalla(e, 'alertas')), 300); return nv;
+    if (VIN) mostrar(); if (VIN && !SIN.error || VIN && !primeraPU) try { avisarPU(primeraPU); } catch (e) { anotarFalla(e, 'avisos de partes'); } const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => anotarFalla(e, 'resumen de la mañana')), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => anotarFalla(e, 'copia automática')), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => anotarFalla(e, 'alertas')), 300); return nv;
   })();
 }
 const horaDe = t => t ? `${fch(iso(new Date(t)))} ${new Date(t).toTimeString().slice(0, 5)}` : '';
@@ -288,6 +307,9 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   if (ruta === 'revisados') { const s = new Set(d.ids); for (const h of HECHOS) if (s.has(h.id)) { const e = BD.mem.edits.get(h.clave) || { datos: {} }; BD.poner('edits', h.clave, { ...e, visto: Math.max(0, h.archivos.length - 1) }); } armar(); marca++; return {}; }
   if (ruta === 'visitas') { if (metodo === 'GET') return [...BD.mem.meta].filter(([k, x]) => k.startsWith('vis|') && x).map(([, x]) => JSON.parse(JSON.stringify(x))); BD.poner('meta', 'vis|' + d.id, d.datos); return {}; }
   if (ruta === 'planillas') return JSON.parse(JSON.stringify(PLANILLAS));
+  if (ruta === 'avisos') { if (metodo === 'PUT') { const f = { delitos: !!d.delitos, graves: !!d.graves, no: (d.no || []).filter(k => k in MOTIVOS_PU) }; BD.poner('meta', 'puConf', f); if (!f.graves) for (const p of pendPU().filter(x => x.grave.length)) await API_PROPIA('avisos/visto', 'POST', { id: p.id }); return {}; } return { conf: confPU(), motivos: Object.entries(MOTIVOS_PU), pend: pendPU().slice().reverse(), cada: 300 }; }
+  if (ruta === 'avisos/visto') { const l = BD.mem.meta.get('puPend') || [], q = d.id === undefined || d.id === null ? l.map(p => p.id) : [d.id]; for (const i of q) if (N && N.puVisto) N.puVisto(String(i)); BD.poner('meta', 'puPend', l.filter(p => !q.includes(p.id))); return {}; }
+  if (ruta === 'avisos/probar') { if (!N || !N.pu) return { icono: false }; const id = Date.now(); N.pu(String(id), d.grave ? 'PRUEBA: parte grave' : 'PRUEBA: nuevo delito', 'Así se ve y se escucha el aviso.', !!d.grave); if (d.grave) { const l = BD.mem.meta.get('puPend') || []; BD.poner('meta', 'puPend', [...l, { id, grave: ['robo'], titulo: 'PRUEBA: parte grave', texto: 'Así se ve y se escucha el aviso.', cpr: '', cuando: '' }]); setTimeout(traerAvisos, 500); } return {}; }
   if (ruta === 'chip') return { hay: !(N && N.telefono) || N.telefono() };
   if (ruta === 'recursos') return RECURSOS;
   if (ruta === 'asuntos') return [...BD.mem.mails.values()].filter(m => m.cpr && !m.env && !m.nada).map(m => ({ c: m.cpr, a: m.asunto || '', f: horaMail(m.fecha) }));
@@ -516,7 +538,7 @@ verAjustes = () => {
     sec('Datos personales de los efectivos', el('p', {}, conPersonal() ? 'Cargados y cifrados en este teléfono.' : 'No están cargados en este teléfono.'), conPersonal() ? dos('Borrarlos de este teléfono', 'Tocar otra vez: se borran con las fotos', quitarPersonal) : el('button.btn', { onclick: activarPersonal }, 'Cargar datos personales')),
     cajaCopia(sec), cajaFallas(sec),
     NC && NC.resumen ? sec('Resumen de la mañana', el('label.c', {}, 'Avisar todos los días', el('select', { onchange: e => { const v = e.target.value; BD.poner('meta', 'resumenHora', v === '' ? null : +v); if (v !== '' && new Date().getHours() >= +v) BD.poner('meta', 'resumen', iso(new Date())); avisar('Guardado.'); } }, opciones([['', 'No avisar'], ...[5, 6, 7, 8, 9, 10].map(h => [String(h), `Desde las ${h}`])], String(BD.mem.meta.get('resumenHora') ?? '')))), el('p.sub', {}, 'Llega en la primera lectura después de esa hora: hechos desde ayer, quién no mandó planilla, alertas, pedidos que vencen y agenda. Hace falta que la app quede leyendo en segundo plano. También se ve en Más, Resumen del día.')) : null,
-    N && N.alerta ? sec('Alertas', el('label.k', {}, el('input', { type: 'checkbox', checked: !BD.mem.meta.get('sinAvisos'), onchange: e => { BD.poner('meta', 'sinAvisos', e.target.checked ? 0 : 1); avisar('Guardado.'); } }), 'Avisar en el teléfono ante una alerta de control de prioridad alta')) : null,
+    cajaAvisosPU(sec), N && N.alerta ? sec('Alertas', el('label.k', {}, el('input', { type: 'checkbox', checked: !BD.mem.meta.get('sinAvisos'), onchange: e => { BD.poner('meta', 'sinAvisos', e.target.checked ? 0 : 1); avisar('Guardado.'); } }), 'Avisar en el teléfono ante una alerta de control de prioridad alta')) : null,
     sec('Otros celulares', el('p', {}, 'Instalar la app, vincularla con un QR y pasarle los datos ya leídos.'), el('div.linea', {}, el('button.btn.p', { onclick: compartirApp }, 'Compartir la app'), el('button.btn', { onclick: () => mandarCopia() }, 'Enviar copia de los datos'), el('button.btn', { onclick: elegirCopia }, 'Abrir una copia')), el('p.sub', { style: 'margin-top:10px' }, 'Todos los celulares usan la misma clave. Si se pierde uno, hay que cambiarla y volver a vincular a los demás.')),
     sec('Versión', el('p', {}, 'Versión ' + VERSION_APP), el('button.btn', { onclick: intentar(async () => { avisar(await buscarVersion() ? `Hay una versión nueva: ${NUEVA.v}.` : 'Es la última versión.'); }) }, 'Buscar actualización'), el('label.k', { style: 'margin-top:12px' }, el('input', { type: 'checkbox', checked: !BD.mem.meta.get('sinAuto'), onchange: e => { BD.poner('meta', 'sinAuto', e.target.checked ? 0 : 1); avisar('Guardado.'); } }), 'Actualizar sola: busca al abrir y cada hora'), NP && NP.callada && NP.callada() < 2 ? el('p.sub', {}, NP.callada() ? 'La primera vez Android pide confirmar la instalación. Las siguientes suelen ir solas.' : 'Falta el permiso para instalar: Android lo pide al tocar Actualizar.') : null), apariencia()));
 };
@@ -542,7 +564,7 @@ let BUSCO = 0; function vigilarVersion() {
   if (!m || n > 2 || m < 2 && (document.hidden || Date.now() - ABRIO > 90000 || window.__pregunto)) return; window.__pregunto = true; BD.poner('meta', 'intentos', { v: NUEVA.v, n: n + 1 }); BAJA = 'Bajando la versión nueva...'; avisoVersion(); BD.cola.then(() => NP.instalar(NUEVA.url));
 }
 setInterval(vigilarVersion, 15000);
-window.__aviso = (t, a) => { if (t === 'nota') return avisar(a, 7000); if (t === 'ir') return S.u && ir(a); if (t === 'copia') return VIN ? copiaRecibida() : avisar('Primero hay que vincular este celular; la copia se carga sola después.', 9000); if (t === 'pct') BAJA = `Bajando la versión nueva: ${a} %`; else if (t === 'inst') BAJA = 'Instalando...'; else { BAJA = ''; if (t === 'error') avisar(a, 9000); } if ($('#marco')) avisoVersion(); };
+window.__aviso = (t, a) => { if (t === 'nota') return avisar(a, 7000); if (t === 'ir') return S.u && irA(a); if (t === 'copia') return VIN ? copiaRecibida() : avisar('Primero hay que vincular este celular; la copia se carga sola después.', 9000); if (t === 'pct') BAJA = `Bajando la versión nueva: ${a} %`; else if (t === 'inst') BAJA = 'Instalando...'; else { BAJA = ''; if (t === 'error') avisar(a, 9000); } if ($('#marco')) avisoVersion(); };
 
 
 (async () => {
@@ -553,5 +575,5 @@ window.__aviso = (t, a) => { if (t === 'nota') return avisar(a, 7000); if (t ===
   vigilarVersion();
   let v = null; try { v = JSON.parse(guardado.leer('vinculo')); } catch { /* sin vincular */ }
   if (!v || !v.n || !v.k || !/^[\w-]{40,60}$/.test(v.k)) { bienvenida(v ? 'La app cambió: ahora cada celular lee la casilla por su cuenta. Hay que vincularlo de nuevo.' : ''); return; }
-  VIN = v; if (NP && N.servicio) N.servicio(true); armar(); await arrancar(); releer(); sincronizar(); copiaRecibida(); if (NP && NP.destino) { const d = NP.destino(); if (d) ir(d); }
+  VIN = v; if (NP && N.servicio) N.servicio(true); armar(); await arrancar(); releer(); sincronizar(); copiaRecibida(); if (NP && NP.destino) { const d = NP.destino(); if (d) irA(d); }
 })();

@@ -23,14 +23,14 @@ def viva():
         return False
 
 
-def ventana():
+def ventana(ruta=""):
     """Abre la app en una ventana propia de Edge; si no está, en el navegador."""
     for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
         e = os.path.join(os.environ.get(v, ""), "Microsoft", "Edge", "Application", "msedge.exe")
         if os.path.isfile(e):
-            subprocess.Popen([e, f"--app={URL}", "--window-size=1320,880"])
+            subprocess.Popen([e, f"--app={URL}/{ruta}", "--window-size=1320,880"])
             return
-    webbrowser.open(URL)
+    webbrowser.open(f"{URL}/{ruta}")
 
 
 def main():
@@ -57,9 +57,12 @@ def main():
         threading.Event().wait()
     import pystray
     from PIL import Image
-    pystray.Icon("partes", Image.open(m.BASE / "static" / "icono.png"), PERFIL["app"], pystray.Menu(
+    i = pystray.Icon("partes", Image.open(m.BASE / "static" / "icono.png"), PERFIL["app"], pystray.Menu(
         pystray.MenuItem("Abrir " + PERFIL["app"], lambda i, _: ventana(), default=True),
-        pystray.MenuItem("Salir (deja de leer mails)", lambda i, _: (m.registro.cierre_normal(), i.stop(), os._exit(0))))).run()
+        pystray.MenuItem("Salir (deja de leer mails)", lambda i, _: (m.registro.cierre_normal(), i.stop(), os._exit(0)))))
+    import avisos
+    avisos.equipo(i, ventana)
+    i.run()
 
 
 if __name__ == "__main__":
