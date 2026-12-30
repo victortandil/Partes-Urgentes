@@ -193,6 +193,8 @@ window.Lector = (() => {
     const v = ps.filter(p => ['Víctima', 'Denunciante'].includes(p.rol)); if (v.length === 1 && new Set(h.map(x => x[1])).size === 1 && !ps.some(p => p.telefono)) v[0].telefono = h[0][1];
   }
   const quitar = (s, izq, der = izq) => s.replace(re(`^[${izq}]+`), '').replace(re(`[${der}]+$`), '');
+  // una orden de servicio también trae IPP, fiscalía y relato: se la reconoce por los títulos que un parte nunca tiene
+  const esOrden = n => new Set((n.match(/TIEMPO\s+DE\s+EJECUCION|AMBITO\s+JURISDICCIONAL|PERSONAL\s+Y\s+MEDIOS\s+(?:AFECTADOS|SOLICITADOS)|INSTRUCCIONES\s+DE\s+COORDINACION|DISPOSICION\s+OPERATIVA|JEFE\s+DEL\s+SERVICIO|SUPERVISOR(?:ES)?\s+DEL?\s+(?:SERVICIO|OPERATIVO)/g) || []).map(x => x.replace(/\s+/g, ' '))).size >= 3;
   function parte(tx, cab = '', archivo = '', asunto = '', cprMail = null) {
     let t = tx.replace(/(?:principio|final) del formulario/gi, '').replace(/^(\W*(?:nombres? y apellidos?|apellidos? y nombres?)(?:\s*\/\s*raz[oó]n social)?)[ \t]+(?=[^:\n]+$)/gim, '$1: ').replace(/^(\W*ocupaci[oó]n)[ \t]+(?=[^:\n]+$)/gim, '$1: ').replace(/^(\W*domicilio[^\n]*?)[ \t]*\n\W*altura\s*:\s*(\d{1,5})\W*$/gim, '$1 $2').replace(/\n\s*\n+/g, '\n').trim();
     const d = {}, L = { sustraidos: '', secuestrados: '', sintesis: '', personal: '', confeccion: '', firma: '' }, av = [], suel = []; let ps = [];
@@ -252,7 +254,7 @@ window.Lector = (() => {
     const una = s => s.replace(/\s+/g, ' ').trim();
     const r = { cpr, nro, anio, extracto: ext, tipo, fecha: fe, hora: ho, fecha_conocimiento: [cf, ch].filter(Boolean).join(' '), lugar, localidad: loc, partido, cuartel: cu, lat: co ? co[0] : null, lon: co ? co[1] : null, jurisdiccion: g('jurisdiccion'), juzgado: g('juzgado') || g('ministerio'), fiscalia: g('fiscalia'), calificacion: calif, ipp: ip ? ip[0].replace(/\s/g, '') : '', modalidad: g('modalidad'), zona, periodo, esclarecido: escl, sustraidos: L.sustraidos, secuestrados: L.secuestrados, sintesis: L.sintesis, personal: una(L.personal), confeccion: una(L.confeccion), firma: una(L.firma) };
     const lei = ['nro', 'fecha', 'calificacion', 'sintesis', 'lugar', 'extracto', 'ipp', 'fiscalia'].filter(k => r[k]).length, par = lei >= 4 || lei >= 2 && /PARTE\s+URGENTE|P\.\s?U\./.test(n);
-    return { datos: r, personas: ps, avisos: av, es_parte: par && !otro };
+    const orden = esOrden(n); return { datos: r, personas: ps, avisos: av, es_parte: par && !otro && !orden, orden };
   }
   // ---------------------------------------------------------- planilla diaria de móviles y choferes (control A.V.L.)
   const ESTADOS = [['radiado', /RADIAD/], ['combustible', /\bRAC\b|RACIONAM|COMBUSTIBLE/], ['mecanica', /MECANIC|TALLER|REPARACI|ROTO\b|AVERIAD/], ['personal', /FALTA\s+DE\s+(?:PERSONAL|CHOFER)|SIN\s+(?:PERSONAL|CHOFER)/], ['puesto', /PUESTO|VIGILANCIA|CUSTODIA/], ['recorre', /RECORRID/], ['gto', /\bG\.?\s?T\.?\s?O\b/], ['sin_avl', /NO\s+POSEE/], ['base', /\bBASE\b/]];

@@ -568,6 +568,11 @@ def buscar_telefonos(texto, personas):
         victimas[0]["telefono"] = hallados[0][1]
 
 
+def es_orden(n):
+    """Una orden de servicio también trae IPP, fiscalía y relato: se la reconoce por los títulos que un parte nunca tiene."""
+    return len({re.sub(r"\s+", " ", x) for x in re.findall(r"TIEMPO\s+DE\s+EJECUCION|AMBITO\s+JURISDICCIONAL|PERSONAL\s+Y\s+MEDIOS\s+(?:AFECTADOS|SOLICITADOS)|INSTRUCCIONES\s+DE\s+COORDINACION|DISPOSICION\s+OPERATIVA|JEFE\s+DEL\s+SERVICIO|SUPERVISOR(?:ES)?\s+DEL?\s+(?:SERVICIO|OPERATIVO)", n)}) >= 3
+
+
 def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente=None):
     """Devuelve dict con los datos, las personas y los avisos para revisar."""
     texto = re.sub(r"(?i)(?:principio|final) del formulario", "", texto)
@@ -734,8 +739,9 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     }
     leidos = sum(bool(r[k]) for k in ("nro", "fecha", "calificacion", "sintesis", "lugar", "extracto", "ipp", "fiscalia"))
     parece = leidos >= 4 or (leidos >= 2 and bool(re.search(r"PARTE\s+URGENTE|P\.\s?U\.", n)))
-    return {"datos": r, "personas": personas, "avisos": avisos, "es_parte": parece and not otro,
-            "otro_cpr": otro if parece else None}
+    orden = es_orden(n)
+    return {"datos": r, "personas": personas, "avisos": avisos, "es_parte": parece and not otro and not orden, "orden": orden,
+            "otro_cpr": otro if parece and not orden else None}
 
 
 

@@ -7,7 +7,7 @@ const mediana = l => { if (!l.length) return null; const s = [...l].sort((a, b) 
 // ---------------------------------------------------------------- órdenes y radiogramas: quién contestó en el mismo mail
 let ORD = null;
 async function traerOrdenes(fi) {
-  let l; try { l = await api('ordenes'); } catch { l = []; } fi = fi || await api('fichas'); const yo = d => /SCZSR|SUB ?-?COORD/.test(mayus(d).replace(/\./g, ''));
+  let l; try { l = await api('ordenes'); } catch { l = []; } fi = fi || await api('fichas'); const yo = d => { const q = mayus(d).replace(/\./g, ''), sub = /SCZSR|SUB ?-?COORD/.test(q); return ES_COORD ? !sub && /CZSR|COORD ?RURAL|COORDINACION/.test(q) : sub; };
   return ORD = l.map(o => {
     const p = o.m[0] || {}, propia = yo(o.de), resp = o.m.filter(x => x.id !== o.id && x.fecha >= o.fecha), marca = c => !!leeJ(fi[`O|${o.hilo}|${c}`]).ok, dias = Math.floor((Date.now() - o.fecha) / 864e5), base = { hilo: o.hilo, id: o.id, asunto: o.asunto.replace(/^(?:(?:re|rv|fwd?)\s*:\s*)+/i, ''), fecha: o.fecha, f: iso(new Date(o.fecha)), dias, propia, de: o.de.replace(/\s*<.*/, '').replace(/"/g, '') };
     if (propia) { if (p.id && p.id !== o.id && !yo(p.de)) return { ...base, resp: [] }; const quienes = [...new Set((o.para || '').split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(cprMail).filter(Boolean))]; return { ...base, resp: quienes.map(c => { const r = resp.find(x => cprMail(x.de) === c); return { c, t: r ? r.t : '', cuando: r ? r.fecha : null, mano: !r && marca(c) }; }) }; }

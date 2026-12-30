@@ -2,7 +2,7 @@
 // App del celular: lee la casilla por su cuenta, con el lector instalado en la cuenta de Google,
 // interpreta los partes en el teléfono y los guarda cifrados. No depende de la PC ni de otro servidor.
 const N = window.Nativo || null, NP = window.NativoPantalla || null, EN_PRUEBA = N ? N.prueba() : !!window.__prueba;
-const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 5, VERSION_LECTOR = 4; // VERSION: del lector de partes
+const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 6, VERSION_LECTOR = 4; // VERSION: del lector de partes
 const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), poner: (k, v) => N ? N.guardar(k, v) : v === null ? localStorage.removeItem('s-' + k) : localStorage.setItem('s-' + k, v) };
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla. mas: las otras casillas de la dependencia
@@ -56,7 +56,7 @@ function armar() {
     const res = BD.mem.edits.has('R|' + k); if (x.error) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: x.error }); continue; }
     if (x.libro || x.radio) { const b = { cpr: ES_COORD && x.libro && x.cprDoc || x.cprMail || x.cprDoc || null, recibido: x.hora || x.fecha, nombre: x.archivo, asunto: x.asunto || '', de: x.cprMail && x.de || '' }; if (x.recibido > (x.radio && (conPersonal() || VELOC.test(Lector.norm((x.asunto || '') + ' ' + x.archivo + ' ' + x.radio.slice(0, 1500)))) ? viejo - 270 * 864e5 : viejo)) x.libro ? RECURSOS.libros.push({ ...b, hojas: x.libro }) : RECURSOS.radios.push({ ...b, texto: x.radio }); continue; }
     if (x.plan) { PLANILLAS.push({ ...x.plan, recibido: x.hora || x.fecha, nombre: x.archivo }); continue; }
-    if (!x.r.es_parte) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: 'El documento no parece un parte urgente' }); continue; }
+    if (!x.r.es_parte) { if (x.importa && !res && !x.r.orden) PENDIENTES.push({ ...x, id: k, detalle: 'El documento no parece un parte urgente' }); continue; }
     const d = x.r.datos, ps = x.r.personas, av = [...x.r.avisos], a = { hash: k, nombre: x.archivo, recibido: x.fecha, bajar: !(BD.mem.mails.get(x.mid) || {}).manual };
     const clave = d.cpr && d.nro && d.anio ? `${d.cpr}|${d.nro}|${d.anio}` : null, ig = clave && por.get(clave) || [], v = ig.find(h => mismoHecho(h, d, ps));
     if (v) {
@@ -315,7 +315,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   if (ruta === 'chip') return { hay: !(N && N.telefono) || N.telefono() };
   if (ruta === 'recursos') return RECURSOS;
   if (ruta === 'lectura') { // cuántos mails se revisaron, cuántos dejaron algo cargado y cuántos quedaron afuera
-    const por = {}, res = {}, n = {}, suma = (o, k) => { o[k] = (o[k] || 0) + 1; }, con = new Set(); let pend = 0; for (const x of BD.mem.docs.values()) { if (x.mid) con.add(x.mid); suma(res, x.error ? 'sin_leer' : x.libro ? 'cumplimiento' : x.radio ? 'radiograma' : x.plan ? 'planilla' : x.r && x.r.es_parte ? 'nuevo' : 'no_es_parte'); }
+    const por = {}, res = {}, n = {}, suma = (o, k) => { o[k] = (o[k] || 0) + 1; }, con = new Set(); let pend = 0; for (const x of BD.mem.docs.values()) { if (x.mid) con.add(x.mid); suma(res, x.error ? 'sin_leer' : x.libro ? 'cumplimiento' : x.radio ? 'radiograma' : x.plan ? 'planilla' : x.r && x.r.es_parte ? 'nuevo' : x.r && x.r.orden ? 'orden' : 'no_es_parte'); }
     for (const [k, m] of BD.mem.mails) { if (m.manual) continue; suma(n, (/^(k[0-9a-f]{8}):/.exec(k) || [0, ''])[1]); if (!m.listo) pend++; else if (m.env) suma(por, 'env'); else if (m.rep) suma(por, 'rep'); else if (m.nada) suma(por, m.por || 'ant'); else if (!con.has(k)) suma(por, 'sin'); }
     return { desde: iso(mesesLeer().pop()), total: Object.values(n).reduce((a, x) => a + x, 0), cargados: [...con].filter(k => { const m = BD.mem.mails.get(k); return m && m.listo && !m.env && !m.manual; }).length, por, res, pend, google: true, casillas: casillas().map(b => ({ t: b.t, c: b.o || b.c, n: n[b.t] || 0 })) }; }
   if (ruta === 'lectura/antes') { const b = casillas().find(x => x.t === (d.t || '')) || falla('Esa casilla ya no está conectada.'), r = await pedir('listar', { ...xls(), desde: 946684800, hasta: seg(mesesLeer().pop()), pag: d.pag }, b); return { n: r.ids.length, pag: r.pag }; }
@@ -345,7 +345,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   }
   if (a === 'correos') {
     if (sub) { BD.poner('edits', 'R|' + decodeURIComponent(id), { resuelto: true }); armar(); marca++; return {}; }
-    return [...PENDIENTES.map(x => ({ id: encodeURIComponent(x.id), de: x.de, asunto: x.asunto, fecha: x.fecha, archivo: x.archivo, tiene: false, resultado: 'sin_leer', detalle: x.detalle, pendiente: 1 })), ...[...BD.mem.docs.values()].sort((x, y) => y.recibido - x.recibido).slice(0, 100).map(x => ({ fecha: x.fecha, de: x.de || 'Cargado a mano', archivo: x.archivo, resultado: x.error ? 'sin_leer' : x.libro ? 'cumplimiento' : x.radio ? 'radiograma' : x.r.es_parte ? 'nuevo' : 'no_es_parte' }))];
+    return [...PENDIENTES.map(x => ({ id: encodeURIComponent(x.id), de: x.de, asunto: x.asunto, fecha: x.fecha, archivo: x.archivo, tiene: false, resultado: 'sin_leer', detalle: x.detalle, pendiente: 1 })), ...[...BD.mem.docs.values()].sort((x, y) => y.recibido - x.recibido).slice(0, 100).map(x => ({ fecha: x.fecha, de: x.de || 'Cargado a mano', archivo: x.archivo, resultado: x.error ? 'sin_leer' : x.libro ? 'cumplimiento' : x.radio ? 'radiograma' : x.r.es_parte ? 'nuevo' : x.r.orden ? 'orden' : 'no_es_parte' }))];
   }
   falla('No disponible en el celular.');
 };

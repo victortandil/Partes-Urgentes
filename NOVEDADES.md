@@ -1,3 +1,7 @@
+- Más, Órdenes de servicio: quedan todas registradas, con las vigentes y las próximas primero. De cada una: qué servicio es, cuándo, dónde, quién pone el personal, qué se pide, quién está a cargo y qué informó cada CPR
+- Avisa si a una orden le falta el número, la fecha o el jefe del servicio, si las fechas no coinciden y si nadie informó que se cumplió
+- Las órdenes de servicio ya no entran como partes. Las que habían entrado se sacan solas de los hechos y las estadísticas
+- Radiogramas de inicio, fin y suspensión de operativos con su propio tema. Los resultados informados (personas, vehículos, camiones, infracciones) se suman
 - Ajustes, "Ver resumen de la lectura": cuántos mails se revisaron en cada casilla, cuántos dejaron algo cargado y cuántos quedaron afuera y por qué. También cuenta los que hay antes del período elegido
 - PC conectada con contraseña de aplicación: ahora lee todo el correo, también lo archivado en etiquetas. Antes leía solo Recibidos
 - Imputados: quien figura notificado del art. 60 del CPP o de la formación de causa cuenta como imputado, también con abreviaturas (not. art. 60, not 60)

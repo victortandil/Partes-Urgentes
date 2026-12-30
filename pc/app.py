@@ -258,6 +258,8 @@ def guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto="", cpr_
     """previos: hechos que ya estaban en la PC y que una copia del celular no tiene que cambiar."""
     archivo = None if not ruta or ruta.startswith("mail:") else ruta
     r = lector.leer_parte(texto, encabezado, nombre, asunto, cpr_remitente)
+    if exigir_parte and r["orden"]:
+        return "orden", "Es una orden de servicio: está en Más, Órdenes de servicio", None
     if exigir_parte and not r["es_parte"]:
         return "no_es_parte", f"Es de otro CPR ({r['otro_cpr']})" if r["otro_cpr"] else "El documento no parece un parte urgente", None
     d, avisos = r["datos"], r["avisos"] + list(avisos_extra)
@@ -560,6 +562,28 @@ def respaldar():
         v.unlink()
 
 
+def sacar_ordenes():
+    """Una sola vez: las órdenes de servicio que habían entrado como partes dejan de contarse como hechos."""
+    c = abrir()
+    try:
+        if cfg(c, "sin_ordenes"):
+            return
+        campos = "COALESCE(extracto,'')||' '||COALESCE(sintesis,'')||' '||COALESCE(modalidad,'')||' '||COALESCE(calificacion,'')||' '||COALESCE(personal,'')"
+        for h in c.execute(f"SELECT id,archivo,{campos} t FROM hechos WHERE editado=0 AND archivo IS NOT NULL AND ({campos} LIKE '%JURISDICCIONAL%' OR {campos} LIKE '%EJECUCI%' OR {campos} LIKE '%MEDIOS AFECTADOS%' OR {campos} LIKE '%COORDINACION%')").fetchall():
+            try:
+                t = " ".join(lector.texto_de_archivo((DATOS / "originales" / h["archivo"]).read_bytes()))
+            except (OSError, lector.NoLegible):
+                t = h["t"]
+            if lector.es_orden(lector.norm(t)):
+                c.execute("DELETE FROM personas WHERE hecho_id=?", (h["id"],))
+                c.execute("DELETE FROM hechos WHERE id=?", (h["id"],))
+                c.execute("UPDATE correos SET resultado='orden',pendiente=0,hecho_id=NULL WHERE hecho_id=?", (h["id"],))
+        cfg_poner(c, "sin_ordenes", True)
+        c.commit()
+    finally:
+        c.close()
+
+
 def completar_telefonos():
     """Una sola vez: agrega los teléfonos a los partes cargados con el lector anterior."""
     c = abrir()
@@ -605,6 +629,7 @@ def reclasificar():
 def tarea_periodica():
     try:
         completar_telefonos()
+        sacar_ordenes()
         reclasificar()
     except Exception:
         logging.exception("Error completando teléfonos")

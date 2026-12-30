@@ -24,6 +24,7 @@ jobs:
       - run: python pruebas/avisos_pu.py
       - run: python pruebas/cpr.py
       - run: python pruebas/aprehendidos.py
+      - run: python pruebas/servicios.py
       - run: python pruebas/ocupada.py
       - run: python pruebas/sin_internet.py
       - run: python pruebas/sin_internet.py coordinacion
