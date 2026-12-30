@@ -1,3 +1,4 @@
+- Celular: en Ajustes, Casillas de las oficinas, un botón lee el código de la PC y suma las casillas que falten, sin borrar los datos
 - Los partes viejos que entran al leer más meses ya no se cuentan como novedades
 - Cada parte, orden, planilla y radiograma dice qué mail lo trajo: quién lo mandó, cuándo, el asunto y en qué casilla está, con el enlace para abrirlo. Con más de una casilla conectada, también figura en las listas
 - En la pantalla principal, deslizar hacia abajo actualiza los mails, igual que el botón
