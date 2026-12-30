@@ -37,6 +37,18 @@ def motivo(t):
     return "Gmail no aceptó esa dirección con esa contraseña de aplicación. Revisar que la contraseña se haya creado en esta misma cuenta y que siga vigente: si se cambió la contraseña de la cuenta, hay que crear otra."
 
 
+def todo_el_correo(m):
+    """Nombre de la carpeta que reúne todo, también lo archivado y lo que está en etiquetas. Cambia con el idioma de la cuenta."""
+    try:
+        for x in m.list()[1] or []:
+            t = re.search(rb'\(([^)]*)\) (?:"[^"]*"|NIL) (.+)$', x if isinstance(x, bytes) else b"")
+            if t and b"\\All" in t[1].split():
+                return t[2].strip().strip(b'"').decode("ascii")
+    except (imaplib.IMAP4.error, UnicodeError, OSError):
+        pass
+    return None
+
+
 def conectar(usuario, clave, carpeta="INBOX"):
     usuario, clave = limpiar(usuario), limpiar(clave)
     if not re.fullmatch(r"[A-Za-z]{16}", clave):
@@ -50,6 +62,8 @@ def conectar(usuario, clave, carpeta="INBOX"):
         m.login(usuario, clave)
     except (imaplib.IMAP4.error, UnicodeError) as e:
         raise ErrorCorreo(motivo(str(e)))
+    if carpeta.upper() == "INBOX":  # Recibidos no incluye los mails archivados en etiquetas
+        carpeta = todo_el_correo(m) or carpeta
     nombre = '"' + carpeta.replace("\\", "").replace('"', "") + '"'
     try:
         ok, _ = m.select(nombre, readonly=True)
@@ -58,6 +72,7 @@ def conectar(usuario, clave, carpeta="INBOX"):
     if ok != "OK":
         m.logout()
         raise ErrorCorreo(f"No existe la carpeta o etiqueta «{carpeta}» en Gmail.")
+    m.carpeta_abierta = carpeta
     return m
 
 
@@ -85,6 +100,7 @@ def leer_nuevos(cfg, procesar, avanzar):
     try:
         validez = (m.response("UIDVALIDITY")[1] or [b""])[0]
         validez = validez.decode() if isinstance(validez, bytes) else str(validez)
+        validez = f"{m.carpeta_abierta}|{validez}"  # si cambia la carpeta, los números son otros
         ultimo = int(cfg.get("ultimo_uid") or 0) if cfg.get("uidvalidity") == validez else 0
         d = date.fromisoformat(cfg["desde"])
         desde = f"{d.day:02d}-{MESES[d.month - 1]}-{d.year}"
@@ -105,8 +121,9 @@ def leer_nuevos(cfg, procesar, avanzar):
                     raise ErrorCorreo("Gmail cortó la descarga de un mail; se reintenta en la próxima lectura.")
                 msg = email.message_from_bytes(crudo, policy=email.policy.default)
                 adj = adjuntos(msg)
-                if adj:
-                    procesar(datos_mail(msg), adj)
+                info = datos_mail(msg)
+                if adj and info["de"] != limpiar(cfg["usuario"]).lower():  # lo que mandó la propia casilla no es un parte recibido
+                    procesar(info, adj)
             avanzar(validez, u)
         return len(uids)
     except (imaplib.IMAP4.error, OSError) as e:

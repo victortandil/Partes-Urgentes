@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS ordenes(id TEXT PRIMARY KEY, fecha INTEGER, datos TEX
 CREATE TABLE IF NOT EXISTS documentos(clave TEXT PRIMARY KEY, datos TEXT);
 CREATE TABLE IF NOT EXISTS agenda(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
 CREATE TABLE IF NOT EXISTS mails_leidos(id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS mails_afuera(id TEXT PRIMARY KEY, por TEXT);
 CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT);
 CREATE TABLE IF NOT EXISTS auditoria(id INTEGER PRIMARY KEY, cuando TEXT, usuario TEXT, accion TEXT, detalle TEXT);
 """
@@ -411,6 +412,7 @@ def leer_correo(quien="automático"):
             cpr = remitentes.get(canon(info["de"])) if remitentes else info.get("cpr") or cpr_por_direccion(info["de"])
             conocido = bool(cpr)
             hay_word = any(k == "word" for k, _, _ in adj)
+            queda = "pdf"  # por qué quedó afuera, si no deja nada
             for clase, nombre, datos in adj:
                 # por la misma casilla llegan planillas y radiogramas: solo reclama lo que se anuncia como parte
                 rotulo = lector.norm(info["asunto"] + " " + nombre)
@@ -439,11 +441,15 @@ def leer_correo(quien="automático"):
                 if res in cuenta:
                     cuenta[res] += 1
                 ya = c.execute("SELECT 1 FROM correos WHERE mid=? AND archivo=?", (info["mid"], nombre)).fetchone()
-                if not ya:
+                if ya:
+                    queda = queda and "rep"
+                else:
+                    queda = ""
                     c.execute("INSERT INTO correos(mid,de,asunto,fecha,archivo,ruta,resultado,detalle,pendiente,hecho_id) "
                               "VALUES(?,?,?,?,?,?,?,?,?,?)", (info["mid"], info["de"], info["asunto"], info["fecha"], nombre,
                                                               ruta, res, det, pendiente, hid))
             c.commit()
+            return queda
 
         def avanzar(validez, uid):
             guardado = cfg(c, "correo")
@@ -451,8 +457,9 @@ def leer_correo(quien="automático"):
             cfg_poner(c, "correo", guardado)
             c.commit()
 
-        def anotar(ids, ultima):
+        def anotar(ids, ultima, por=None):
             c.executemany("INSERT OR IGNORE INTO mails_leidos VALUES(?)", [(i,) for i in ids])
+            c.executemany("INSERT OR REPLACE INTO mails_afuera VALUES(?,?)", list((por or {}).items()))
             if ultima:
                 guardar_casilla(c, conf.get("tag"), ultima=ultima, **{k: conf[k] for k in ("repaso", "version") if k in conf})
             c.commit()
@@ -485,6 +492,7 @@ def leer_correo(quien="automático"):
 
                             def leido(i):
                                 c.execute("INSERT OR IGNORE INTO mails_leidos VALUES(?)", (i,))
+                                c.execute("INSERT OR REPLACE INTO mails_afuera VALUES(?,?)", (i, "env"))
                                 c.commit()
                             casilla.leer_enviados(conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(), propio, leido)
                             if conf.get("enviados"):
@@ -1429,6 +1437,36 @@ def correos():
         "ORDER BY pendiente DESC, fecha DESC, id DESC LIMIT 200")])
 
 
+@app.get("/api/lectura")
+@requiere(*GESTION)
+def resumen_lectura():
+    """Cuántos mails se revisaron, cuántos dejaron algo cargado y cuántos quedaron afuera."""
+    c = bd()
+    uno = lambda q: c.execute(q).fetchone()[0]
+    n = {(k or ""): v for k, v in c.execute("SELECT CASE WHEN instr(id,':')>0 THEN substr(id,1,instr(id,':')-1) ELSE '' END, count(*) FROM mails_leidos GROUP BY 1")}
+    x = cfg(c, "correo") or {}
+    return jsonify(desde=x.get("desde", ""), total=uno("SELECT count(*) FROM mails_leidos"), cargados=uno("SELECT count(DISTINCT mid) FROM correos"),
+                   por=dict(c.execute("SELECT por,count(*) FROM mails_afuera GROUP BY por").fetchall()), pend=0, leyendo=AVANCE.get("x"),
+                   res=dict(c.execute("SELECT resultado,count(*) FROM correos GROUP BY resultado").fetchall()), google=x.get("metodo") == "google",
+                   casillas=[{"t": y.get("tag", ""), "c": y.get("oficina") or y.get("casilla") or y.get("usuario", ""), "n": n.get(y.get("tag", ""), 0)} for y in casillas(c)])
+
+
+@app.post("/api/lectura/antes")
+@requiere(*GESTION)
+def lectura_antes():
+    """Cuántos mails con adjuntos hay antes del período que se lee. De a cien, sin bajar ninguno."""
+    j, c = cuerpo(), bd()
+    try:
+        conf = next((x for x in casillas(c, True) if x.get("tag", "") == str(j.get("t", ""))), None)
+        if not conf or conf.get("metodo") != "google":
+            return falla("Esa casilla no está conectada con el lector de Google.")
+        hasta = int(datetime.combine(date.fromisoformat(conf["desde"]), datetime.min.time(), casilla.ARGENTINA).timestamp())
+        r = casilla.hablar(conf, "listar", desde=946684800, hasta=hasta, pag=j.get("pag"), **({"xls": True} if conf.get("version", 1) >= 2 else {}))
+        return jsonify(n=len(r["ids"]), pag=r.get("pag"))
+    except (correo.ErrorCorreo, secreto.NoSePuede) as e:
+        return falla(str(e))
+
+
 @app.get("/api/correos/<int:i>/archivo")
 @requiere(*GESTION)
 def correo_archivo(i):
@@ -1610,6 +1648,7 @@ def poner_lector():
                 n["ultima"], n["repaso"] = viejo.get("ultima"), viejo.get("repaso", 0)
             elif viejo.get("casilla") != n["casilla"]:
                 c.execute("DELETE FROM mails_leidos")
+                c.execute("DELETE FROM mails_afuera")
             cfg_poner(c, "correo", n)
             auditar(c, g.u["usuario"], "Configuración de mail", n["casilla"])
             c.commit()

@@ -1,3 +1,5 @@
+- Ajustes, "Ver resumen de la lectura": cuántos mails se revisaron en cada casilla, cuántos dejaron algo cargado y cuántos quedaron afuera y por qué. También cuenta los que hay antes del período elegido
+- PC conectada con contraseña de aplicación: ahora lee todo el correo, también lo archivado en etiquetas. Antes leía solo Recibidos
 - Imputados: quien figura notificado del art. 60 del CPP o de la formación de causa cuenta como imputado, también con abreviaturas (not. art. 60, not 60)
 - Aprehendidos: se cuentan las personas, aunque el parte diga después que recuperaron la libertad. Están en Estadísticas, en las comparativas entre los CPR, en el informe mensual, en el resumen semanal y en cada parte
 - Una infracción a la Ley 22.421 junto con otra norma se clasifica como caza, y no como tránsito

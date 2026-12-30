@@ -178,6 +178,11 @@ def interesa(de, asunto, conocido, fecha=0):
     return bool(conocido) and (not RUIDO.search(a) or fecha / 1000 > time.time() - (400 if re.search(r"EXCES\w*.{0,20}VELOC", a) else DIAS_PLANILLAS) * 86400)
 
 
+def porque(de, propio, conocido):
+    """Por qué un mail con adjuntos quedó afuera: es propio, no es de un CPR ni parece un parte, o es una planilla vieja."""
+    return "propio" if propio else "viejo" if conocido else "otro"
+
+
 def leer_agenda(conf, ya):
     """Invitaciones, reuniones y actos del último año. Hace falta el lector 3."""
     if conf.get("version", 1) < 3:
@@ -290,7 +295,7 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
     conf["repaso"] = 3 if conf["version"] >= 2 else 1  # 3: también traslados y carrera del personal
     casilla, cola = propias(conf), []
     for k in range(0, len(faltan), 50):
-        ajenos = []
+        ajenos, por = [], {}
         for m in pide("datos", ids=faltan[k:k + 50])["mails"]:
             dir_ = email.utils.parseaddr(m["de"])[1].lower()
             cpr = conocido(m["de"])
@@ -298,7 +303,8 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
                 cola.append((m["fecha"], m["id"], m, dir_, cpr))
             else:
                 ajenos.append(m["id"])
-        avanzar(ajenos, None)
+                por[m["id"]] = porque(m["de"], dir_ in casilla, cpr or superior(m["de"]))
+        avanzar(ajenos, None, por)
     cola = sorted({x[1]: x for x in cola}.values(), key=lambda x: x[:2])  # de lo más viejo a lo más nuevo: una versión corregida pisa a la anterior
     total = len(cola)
     avance(0, total)
@@ -310,10 +316,11 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
         for m in r:
             f, i, d, dir_, cpr = g[m["id"]]
             adj = [("pdf" if a["pdf"] else "word", a["nombre"], base64.b64decode(a["b64"] + "==") if a.get("b64") else b"") for a in m["adj"]]
+            q = "sin"
             if adj:
-                procesar({"mid": d["mid"].strip() or "g:" + i, "de": dir_, "asunto": d["asunto"][:300], "cpr": cpr,
+                q = procesar({"mid": d["mid"].strip() or "g:" + i, "de": dir_, "asunto": d["asunto"][:300], "cpr": cpr,
                           "fecha": datetime.fromtimestamp(f / 1000, ARGENTINA).strftime("%Y-%m-%d %H:%M")}, adj)
-            avanzar([i], None)
+            avanzar([i], None, {i: q} if q else None)
         hechos = {m["id"] for m in r}
         cola = [x for x in cola if x[1] not in hechos]
         avance(total - len(cola), total)
