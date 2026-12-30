@@ -14,7 +14,7 @@ function palabraV(x) { // solo si la diferencia no está en la terminación, que
 }
 const largo = q => q.replace(/[A-Z]{6,}/g, palabraV).replace(/\b(V|R|D)\.\s?(T|N)\.\s?(V|O|I)\b\.?(?=\s*(?:[,;:)]|\S))/g, (x, a, b, c) => /^(?:VTV|RTO|DNI)$/.test(a + b + c) ? a + b + c : x).replace(RX_LARGA, (_, k) => LARGA_M.get(k));
 // ---------------------------------------------------------------- jerarquía y nombre
-const NO_NOM = new Set('DE DEL LA LAS LOS EL EN Y E A AL CON POR QUE QUIEN SR SRA DR DRA JEFE JEFA CARGO CPR RO MOVIL ORDEN NRO SERVICIO GUARDIA ACTUANTE INTERVINIENTE INSTRUCTOR SECRETARIO ENCARGADO ENCARGADA NUMERARIO DESTINO TURNO OFICINA CHOFER ACOMPANANTE FIRMA FIRMADO FDO SELLO TITULAR INTERINO COMANDO PATRULLA RURAL SUPERINTENDENCIA COORDINADOR SUBCOORDINADOR DNI LEGAJO LEG CUARTO OPERATIVO'.split(' '));
+const NO_NOM = new Set('DE DEL LA LAS LOS EL EN Y E A AL CON POR QUE QUIEN SR SRA DR DRA JEFE JEFA CARGO CPR RO MOVIL ORDEN NRO SERVICIO GUARDIA ACTUANTE INTERVINIENTE INSTRUCTOR SECRETARIO ENCARGADO ENCARGADA NUMERARIO DESTINO TURNO OFICINA CHOFER ACOMPANANTE FIRMA FIRMADO FDO SELLO TITULAR INTERINO COMANDO PATRULLA RURAL SUPERINTENDENCIA COORDINADOR SUBCOORDINADOR DNI LEGAJO LEG CUARTO OPERATIVO FISCAL OBRA TECNICO JUDICIAL'.split(' '));
 // cada rango seguido de un nombre: { i, f, k (jerarquía), w (palabras del nombre) }
 function rangosEn(t) {
   const q = mayus(t || ''), W = [...q.matchAll(/[A-Z0-9]+/g)].map(m => ({ s: m[0], i: m.index, f: m.index + m[0].length })), pega = (a, b) => /^[ \t.°º\-]{0,4}$/.test(q.slice(a.f, b.i)), r = [];

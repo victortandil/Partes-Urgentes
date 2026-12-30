@@ -1,3 +1,6 @@
+- Al tocar un CPR en el mapa del inicio se abre su página: quién está a cargo ahora, jefe, segundo jefe y jefes de turno, con Hechos, Infracciones y Otros
+- Radiogramas de jefe a cargo: se lee quién queda a cargo, desde cuándo y hasta cuándo. Aparece en la página del CPR, en Hechos y como marca en la ficha del efectivo mientras dura
+- Campo y producción de cada partido: explotaciones, engordes a corral, criaderos, remates y consignatarios, frigoríficos, acopios de cereal, transportes, canteras, barracas y acopio de caza, cotos. Cada tarjeta abre la lista, y cada uno su ficha con razón social, CUIT, representante, dirección, teléfono, mail y mapa. Lo que falte se completa a mano o se pide por mail al CPR
 - Avisos de partes urgentes: una notificación por cada delito que llega. Se va al tocarla o al ver el parte. Se configura en Ajustes
 - Aviso fuerte para los graves: suena como una alarma y se repite cada 5 minutos hasta que se vea o se cancele. Robo calificado, privación de la libertad, móvil policial en un accidente y personal policial herido, denunciado o en un accidente. Cada motivo se puede apagar
 - En la PC, el grave abre además un cartel que queda arriba de todo

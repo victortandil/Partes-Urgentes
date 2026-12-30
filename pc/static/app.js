@@ -217,7 +217,7 @@ function verInicio() {
       d24.length ? el('p.det', {}, frase(d24) + '.') : s7.length ? el('p.det', {}, `En los últimos 7 días: ${frase(s7)}.`) : null,
       S.hechos.length ? el('p.det', {}, el('b', {}, i24.length ? nombrar(i24.length, 'I') : 'Sin infracciones'), ' en las últimas 24 horas', i24.length ? `: ${frase(i24).replace(/Infracción (?:de )?/g, '')}.` : '.', o24 ? ` Además, ${nombrar(o24, 'O')}.` : '') : null,
       el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), el('button', { onclick: () => irGuia() }, 'Guía de control'), gestiona() && !S.est.demo && !S.est.correo_listo ? el('button', { onclick: () => ir('ajustes') }, 'Conectar la casilla') : null, botonSalir())),
-    jurisdiccion(por, mx, c => irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }))),
+    jurisdiccion(por, mx, c => gestiona() ? irCpr(c) : irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }))),
   el('div.pag', {}, el('div.kpis', {},
     kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores, ${D(mes).length} en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, () => irA('hechos', { per: '7' })), kpi('Infracciones en 7 días', i7.length, `${I(t14).length} en los 7 días anteriores`, () => irA('hechos', { per: '7', clase: 'I' })),
     kpi('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => irA('hechos', { per: 'anio' })),
@@ -383,7 +383,7 @@ function verHechos() {
   let hs = actuales(); const n = hs.length, cu = c => { const v = S.f.clase; S.f.clase = c; const x = filtrar(...rango()).length; S.f.clase = v; return x; };
   if (S.soloSin) hs = hs.filter(h => h.lat === null);
   const lim = S.lim || 200;
-  $('#vista').replaceChildren(el('div.clases', { role: 'group', 'aria-label': 'Hechos o infracciones' }, CLASES.slice(0, 3).map(([c, t]) => el('button', { 'aria-pressed': String(S.f.clase === c), onclick: () => { S.f.clase = c; S.f.tipo = ''; S.soloSin = false; filtros(); pintar(); } }, t.replace(' (delitos)', '').replace('Otras intervenciones', 'Otras'), el('b', {}, String(cu(c)))))), el('div.linea.hbar', {},
+  $('#vista').replaceChildren(el('div.clases', { role: 'group', 'aria-label': 'Hechos o infracciones' }, CLASES.slice(0, 3).map(([c, t]) => el('button', { 'aria-pressed': String(S.f.clase === c), onclick: () => { S.f.clase = c; S.f.tipo = ''; S.soloSin = false; filtros(); pintar(); } }, t.replace(' (delitos)', '').replace('Otras intervenciones', 'Otras'), el('b', {}, String(cu(c)))))), S.f.cpr && gestiona() ? REC ? regla(lineaMando, S.f.cpr) : (traerRecursos().then(() => { if (S.vista === 'hechos' && !$('dialog')) verHechos(); }).catch(() => {}), null) : null, el('div.linea.hbar', {},
     el('b', {}, S.soloSin ? `${hs.length} sin coordenadas` : nombrar(n)),
     S.soloSin ? el('button.btn', { onclick: () => { S.soloSin = false; pintar(); } }, 'Ver todos') : null,
     el('button.btn', { 'aria-label': 'Bajar para Excel', disabled: !hs.length, onclick: intentar(async () => { const b = await api('exportar', 'POST', { ids: hs.map(h => h.id) }); await guardarArchivo(b, `hechos-${iso(new Date())}.csv`); }) }, 'Excel'),
