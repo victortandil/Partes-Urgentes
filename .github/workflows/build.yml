@@ -28,6 +28,10 @@ jobs:
       - run: python pruebas/cop.py
       - run: python pruebas/tipos.py
       - run: python pruebas/medida.py
+      - run: python pruebas/mapa_inicio.py
+      - run: python pruebas/mapa_inicio.py
+        env:
+          PARTES_PERFIL: coordinacion
       - run: python pruebas/tandas.py
       - run: python pruebas/avisos_pantalla.py
       - run: python pruebas/ocupada.py

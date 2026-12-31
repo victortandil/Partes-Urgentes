@@ -1,3 +1,4 @@
+- Pantalla principal: el mapa muestra en cada partido los hechos y las infracciones del año en curso. El borde va en rojo si hubo hechos en los últimos 7 días y en naranja si los hubo en los últimos 30
 - Los informes en PDF llevan los gráficos de la pantalla: tortas, barras, columnas por día o mes, líneas de evolución, cuadros por horario y porcentajes. Vale para el informe a medida y para los demás
 - Informe a medida: si de una torta se eligen solo algunas porciones, el resto figura en gris como "Los que no se eligieron", para que los porcentajes no engañen
 - En los PDF, un título ya no queda solo al pie de una hoja
