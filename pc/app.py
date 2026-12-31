@@ -758,7 +758,7 @@ def _cabeceras(r):
     r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     r.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com https://wms.ign.gob.ar; "
-        "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+        "style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
     if request.path.startswith("/api/"):
         r.headers["Cache-Control"] = "no-store"
     return r

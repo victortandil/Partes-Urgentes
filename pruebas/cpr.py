@@ -18,11 +18,40 @@ T=[("Informo a Ud. qué en fecha y hora se encuentra a cargo de este Comando de 
 ("Sale móvil R.O. 45.101 a cargo de Sargento Leg. 900.091 PRUEBA LUIS a la ciudad de Tandil.",""),
 ("Se informa que se suspende operativo. Fdo. Capitan SUPUESTO PEDRO, jefe de turno.",""),
 ("Se encuentra a cargo de esta dependencia Subcomisario INVENTADA MARIANELA hasta nuevo aviso.","")]
+# lo que dice el aviso de inicio sobre el final. Fecha del radiograma: jueves 24/12/2026
+F=[("a partir del día de la fecha, desde las 20:00 horas, y durante el día de mañana viernes 25 del corriente mes y año, queda a cargo de despacho",'2026-12-24','20:00','2026-12-25','23:59'),
+("a partir del día de la fecha hasta el día 7/1/2027 hará uso de licencia",'2026-12-24','','2027-01-07','23:59'),
+("comienza a usufructuar JPK desde el 28/12/2026 por el término de catorce (14) días",'2026-12-28','','2027-01-10','23:59'),
+("hará uso de 14 días de vacaciones a partir del día 28 del corriente",'2026-12-28','','2027-01-10','23:59'),
+("usufructuará quince días de licencia anual, a partir de la fecha",'2026-12-24','','2027-01-07','23:59'),
+("inicia vacaciones desde el 26 de diciembre, debiendo reintegrarse el día 9 de enero a las 08:00 hs",'2026-12-26','','2027-01-09','08:00'),
+("queda a cargo desde las 08:00 hs del día 26/12 hasta las 08:00 hs del día 27/12",'2026-12-26','08:00','2026-12-27','08:00'),
+("estará a cargo los días 24 y 25 de diciembre",'2026-12-24','','2026-12-25','23:59'),
+("licencia del 28 de diciembre al 10 de enero de 2027",'2026-12-28','','2027-01-10','23:59'),
+("licencia del 26 al 30 de diciembre",'2026-12-26','','2026-12-30','23:59'),
+("desde la fecha a las 20:00 hs por 48 horas",'2026-12-24','20:00','2026-12-26','20:00'),
+("queda a cargo durante el día de la fecha",'2026-12-24','','2026-12-24','23:59'),
+("queda a cargo hasta mañana a las 08:00 hs",'2026-12-24','','2026-12-25','08:00'),
+("queda a cargo hasta el lunes a las 8 hs",'2026-12-24','','2026-12-28','08:00'),
+("queda a cargo desde el viernes 25 hasta el domingo 27",'2026-12-25','','2026-12-27','23:59'),
+("inicia una semana de licencia desde el 04/01/2027",'2027-01-04','','2027-01-10','23:59'),
+("hará uso de 7 días de licencia desde el 26/12/2026, restándole 14 días",'2026-12-26','','2027-01-01','23:59'),
+("queda a cargo hasta nuevo aviso",'2026-12-24','','',''),
+("queda a cargo de la dependencia, tel 2281-400401, según nota 45/2026 y Resolución 1050/09",'2026-12-24','','',''),
+("se presentó a las 14:30 horas en la dependencia",'2026-12-24','','','')]
 with sync_playwright() as p:
     g=p.chromium.launch().new_page(viewport={'width':412,'height':1300}); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.goto('http://127.0.0.1:8393/'); time.sleep(1.5)
     r=g.evaluate("""T=>{S.est={...(S.est||{}),contravenciones:Lector.contravenciones,otras:Lector.otras,cprs:Lector.cprs,tipos:Lector.tipos};S.u={rol:'coordinacion'};DOCS=new Map();PLAN=[];PLAN.marca=S.marca;const P=(l,n,j,f,c='Juárez')=>({t:'personal',cpr:c,legajo:l,nombre:n,jer:j,funcion:f,regimen:'',horario:'',telefono:'2281-15-400111',rec:iso(new Date())+' 08:00'});
       REC=Object.fromEntries('movil auto conducir licencia arma chaleco fono datos carrera equipo total operativo contacto traslado junta hist operHist recHist licHist'.split(' ').map(x=>[x,[]]));REC.marca=S.marca;REC.mvs=new Map();REC.direcciones={};REC.avisos=[];REC.radios=[];REC.personal=[P('900080','Ficticio Juan','Comisario','JEFE'),P('900084','Inventada Marianela','Subcomisario','2DA JEFA'),P('900090','Supuesto Pedro','Capitán','JEFE DE TURNO'),P('900615','Modelo Falso Pedro Tomas','Oficial Ayudante','OFICIAL DE SERVICIO')];S.hechos=[];unificar(REC,PLAN);
       return T.map(([t,a],i)=>{const r=Recursos.radio({cpr:'Juárez',nombre:'RADIOGRAMA 7.doc',asunto:a,recibido:'2026-12-24 21:00',texto:'RADIOGRAMA 7/26\\nPROCEDENCIA: CPR JUAREZ\\nFECHA: 24/12/2026\\nHORARIO: 20:00\\nTRANSMITIÓ: AYUDANTE MODELO TOMÁS\\nTEXTO: '+t});const x=Jefes.leer(r);return [r.tipo,x&&(x.vuelve?'vuelve':[x.l,x.n,x.k,x.a,x.ha,x.b,x.hb,x.tel].join('|')),i?'':conVinculos(r.firma,r.cpr,[],true).map(z=>z.dataset?z.dataset.leg+'/'+(z.querySelector('.ins')||{}).title:z).join('')]})}""",T)
+    for (t,*e),x in zip(F,g.evaluate("F=>F.map(x=>{const p=Periodo.leer(x[0],'2026-12-24','20:50');return [p.a,p.ha,p.b,p.hb,p.modo]})",F)): ok('período: '+t[:70], x[:4]==e, (x,e))
+    z=g.evaluate("""()=>{const R=(t,a='')=>Recursos.radio({cpr:'Bolívar',nombre:'RAD 154.doc',asunto:a,recibido:'2026-12-24 20:52',texto:'RADIOGRAMA 154/26\\nPROCEDENCIA: CPR BOLIVAR\\nFECHA: 24/12/2026\\nHORARIO: 20:50\\nTRANSMITIÓ: AYUDANTE MODELO\\nTEXTO: '+t}),j=R('Comunico a usted que, a partir del día de la fecha, desde las 20:00 horas, y durante el día de mañana viernes 25 del corriente mes y año, queda a cargo de despacho como Jefe de Turno SUBCOMISARIO LEG. 900.084 INVENTADA MARIANELA, Tel.: 2281-400401.-'),x=Jefes.leer(j),v=R('El Sargento Leg. 900.090 SUPUESTO PEDRO comienza sus vacaciones a partir del día 28 del corriente por el término de catorce (14) días.'),k=R('Queda a cargo de esta dependencia Subcomisario Leg. 900.084 INVENTADA MARIANELA desde el 26/12/2026 hasta el 30/12/2026, por vacaciones del titular.');
+      const g0=REC;REC={...REC,radios:[j]};const h=t=>{const y=Jefes.hoy('Bolívar',t);return y?y.l:''};const o={t:j.tipo,p:[x.a,x.ha,x.b,x.hb].join(' '),lap:Jefes.lapso(x),h:[h('2026-12-24 21:00'),h('2026-12-25 22:00'),h('2026-12-26 00:01'),h('2026-12-31 16:00')],v:[v.tipo,v.sit,v.desde,v.hasta],k:[k.tipo,k.sit]};REC=g0;
+      const est=(hoy,li,ra)=>Recursos.estado({libros:li,radios:ra},[],hoy),ra=[{cpr:'Bolívar',nombre:'RAD 9.doc',asunto:'',recibido:'2026-12-01 10:00',texto:'RADIOGRAMA 9/26\\nFECHA: 01/12/2026\\nHORARIO: 10:00\\nTEXTO: El Sargento Leg. 900.090 SUPUESTO PEDRO comienza JPK a partir de la fecha por catorce (14) días.'}];
+      o.d=est('2026-12-10',[],ra).licencia.length;o.e=est('2026-12-20',[],ra).licencia.length;
+      const S=(t)=>salidas('Bolívar','2026-01-01',{radios:[R(t)]}).map(s=>[!!s.vuelta,s.abierta,!!s.fin].join());o.s=[S('Sale móvil R.O. 45.101 a la ciudad de Tandil, regresando en el día.'),S('Sale móvil R.O. 45.101 a la ciudad de Tandil por diligencias.')];return o}""")
+    ok('jefe de turno con el final en el mismo aviso', z['t']=='Jefe a cargo' and z['p']=='2026-12-24 20:00 2026-12-25 23:59' and z['h']==['900084','900084','',''], z)
+    ok('vacaciones con la duración', z['v']==['Licencia anual','Licencia anual','2026-12-28','2027-01-10'], z['v']); ok('el que reemplaza no figura de vacaciones', z['k']==['Jefe a cargo',''], z['k']); ok('las vacaciones terminan solas', z['d']==1 and z['e']==0, z); ok('salida con el regreso ya avisado', z['s'][0]==['false,false,true'], z['s'])
     ok('reconoce a quien transmite solo como Ayudante', '900615/Oficial Ayudante' in r[0][2], r[0])
     for i, l in ((0,'900084'),(1,'900084'),(2,'900090'),(3,'900090')): ok(f'jefe a cargo, forma {i+1}', r[i][1] and r[i][1].split('|')[0]==l, r[i])
     ok('reasume la jefatura', r[4][1]=='vuelve', r[4]); ok('un móvil a cargo de alguien no es jefe', not r[5][1], r[5]); ok('la firma del jefe de turno no es jefe a cargo', not r[6][1], r[6])

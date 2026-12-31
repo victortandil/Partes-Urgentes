@@ -149,7 +149,7 @@ async function arrancar() {
   if ($('dialog')) $('dialog').remove();
   if (!S.est.instalado) return acceso(true);
   if (!S.u) return acceso(false);
-  try { S.hechos = imputar(sanos(await api('hechos'))); } catch (e) { $('#app').replaceChildren(el('div.vacio', {}, e.message, el('p', {}, el('button.btn', { onclick: arrancar }, 'Reintentar')))); return; } S.marca = S.est.marca;
+  try { S.hechos = imputar(reusar(sanos(await api('hechos')))); } catch (e) { $('#app').replaceChildren(el('div.vacio', {}, e.message, el('p', {}, el('button.btn', { onclick: arrancar }, 'Reintentar')))); return; } S.marca = S.est.marca;
   marco();
 }
 function acceso(nuevo) {
@@ -210,18 +210,28 @@ function pintar(entrar) {
   if (!['mapa', 'prevencion'].includes(S.vista)) quitarMapa(); const vv = S.vista; document.body.dataset.vista = vv; try { const r = ({ inicio: verInicio, mapa: verMapa, hechos: verHechos, datos: verDatos, prevencion: verPrevencion, personas: verPersonas, moviles: verMoviles, recursos: verRecursos, vencer: verVencer, radios: verRadios, control: verControl, visita: verVisita, resumen: verResumen, novedades: verNovedades, agenda: verAgenda, servicios: verServicios, localidades: verLocalidades, buscar: verBuscar, guia: verGuia, revisar: verRevisar, ajustes: verAjustes })[vv](entrar); if (r && r.catch) r.catch(e => noSePudo(vv, e, entrar)); } catch (e) { noSePudo(vv, e, entrar); }
 }
 async function refrescar(forzar) {
-  if (!S.u) return;
+  if (!S.u) return; ULT_REF = Date.now();
   try {
     const e = await api('estado'); if (!e.usuario) return arrancar();
     const cambio = e.marca !== S.marca, antes = S.hechos.length, pend = S.est.pendientes !== e.pendientes; S.est = e; franja('fsrv', ''); AL_ARMAR.forEach(f => f());
     if (cambio || forzar) {
-      S.hechos = imputar(sanos(await api('hechos'))); S.marca = e.marca;
+      const l = await api('hechos'); await respiro(); const m = reusar(sanos(l)); await respiro(); imputar(m); await respiro(); S.hechos = m; S.marca = e.marca;
       if (!forzar && S.hechos.length > antes) avisar(S.hechos.length - antes === 1 ? 'Ingresó un parte nuevo.' : `Ingresaron ${S.hechos.length - antes} partes nuevos.`);
     }
     if ((cambio || forzar || pend) && !S.ubicar && (S.vista !== 'ajustes')) pintar(false);
   } catch (e) { anotarFalla(e, 'actualizar'); if (!window.API_PROPIA && /No hay conexión con la PC/.test(e.message)) franja('fsrv', { t: 'El programa no responde', sub: 'Lo que está en pantalla es lo último que llegó. Si sigue así, cerrar y volver a abrir la app', tipo: 'mal' }, el('button.btn', { onclick: intentar(() => refrescar(true)) }, 'Reintentar')); if (forzar) avisar(e.message); }
 }
-setInterval(() => { if (!document.hidden) refrescar(false); }, 60000);
+// ---- que la pantalla no se trabe mientras entran partes: lo pesado espera a que nadie la esté tocando y se hace de a partes
+let TOQUE = 0, RESPIRO = 0, ULT_REF = Date.now(); for (const t of ['pointerdown', 'touchmove', 'wheel', 'keydown', 'scroll']) addEventListener(t, () => { TOQUE = Date.now(); }, { passive: true, capture: true });
+const cargando = () => { const m = $('#marco'); return !!m && m.hasAttribute('data-lee'); }, quieta = ms => document.hidden || Date.now() - TOQUE > ms, CANAL = new MessageChannel(), COLA_R = []; CANAL.port1.onmessage = () => { const f = COLA_R.shift(); if (f) f(); };
+// deja que el equipo atienda los toques entre un pedazo de trabajo y el siguiente. Con espera, además aguarda a que se deje de tocar, hasta dos segundos
+async function respiro(espera) { if (espera && !document.hidden) for (let i = 0; i < 8 && !quieta(500); i++) await new Promise(r => setTimeout(r, 250)); if (performance.now() - RESPIRO < 20) return; await new Promise(r => { COLA_R.push(r); CANAL.port2.postMessage(0); }); RESPIRO = performance.now(); }
+// un trabajo largo escrito con pausas (yield): todo junto, o de a pedazos
+const deCorrido = g => { let r; do r = g.next(); while (!r.done); return r.value; }, aPasos = async g => { for (;;) { const r = g.next(); if (r.done) return r.value; if (performance.now() - RESPIRO >= 20) await respiro(true); } };
+function* reglaP(f) { try { yield* f(); } catch (e) { regla(() => { throw e; }); } } // como regla, para trabajos con pausas
+// los partes que no cambiaron siguen siendo los mismos objetos: así no se vuelve a analizar todo cada vez que entra uno
+let IGUALES = new Map(); function reusar(l) { const m = new Map(), r = l.map(h => { const t = JSON.stringify(h), v = IGUALES.get(h.id), x = v && v[0] === t ? v : [t, h]; m.set(h.id, x); return x[1]; }); IGUALES = m; return r; }
+setInterval(() => { const t = Date.now() - ULT_REF; if (!document.hidden && t >= 60000 && (quieta(4000) || t > 180000)) refrescar(false); }, 5000);
 
 // ---------------------------------------------------------------- pantalla principal
 function verInicio() {
@@ -229,8 +239,7 @@ function verInicio() {
   const lim = new Date(+hoy - 864e5), d1 = S.hechos.filter(h => { if (!h.fecha) return false; const [H, M] = (h.hora || '12:00').split(':').map(Number), t = dia(h.fecha); t.setHours(H, M); return t >= lim && t <= hoy; });
   const D = l => l.filter(esDelito), I = l => l.filter(contrav), t7 = dias(7), s7 = D(t7), i7 = I(t7), t14 = S.hechos.filter(h => h.fecha && h.fecha >= iso(mas(hoy, -13)) && h.fecha <= iso(mas(hoy, -7))), a7 = D(t14), t30 = dias(30), m30 = D(t30), mes = S.hechos.filter(h => h.fecha && h.fecha.slice(0, 7) === iso(hoy).slice(0, 7)), d24 = D(d1), i24 = I(d1), o24 = d1.length - d24.length - i24.length;
   const irA = (v, f) => { Object.assign(S.f, { q: '', clase: 'D', tipo: '', cpr: '' }, f); filtros(); ir(v); }, frase = l => contar(l, h => h.tipo).slice(0, 4).map(([t, n]) => `${t} ${n}`).join(', ');
-  const cprs = S.u.rol === 'cpr' ? [S.u.cpr] : S.est.cprs, por = Object.fromEntries(cprs.map(c => [c, m30.filter(h => h.cpr === c).length])), anio = String(hoy.getFullYear()), a7d = iso(mas(hoy, -6)), a30d = iso(mas(hoy, -29)), delA = S.hechos.filter(h => h.fecha && h.fecha <= iso(hoy) && h.fecha.startsWith(anio));
-  const mapaA = Object.fromEntries(cprs.map(c => { const l = delA.filter(h => h.cpr === c), u = m30.filter(h => h.cpr === c).reduce((m, h) => h.fecha > m ? h.fecha : m, ''); return [c, { h: D(l).length, i: I(l).length, b: u >= a7d ? 'sem' : u >= a30d ? 'mes' : '' }]; }));
+  const cprs = S.u.rol === 'cpr' ? [S.u.cpr] : S.est.cprs, por = Object.fromEntries(cprs.map(c => [c, m30.filter(h => h.cpr === c).length]));
   const ult = S.hechos.filter(h => esDelito(h) && h.fecha && h.fecha <= iso(hoy)).slice(0, 5), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
   const kpi = (t, n, d, f) => el('button.caja.kpi', { style: 'text-align:left', onclick: f }, el('span.sub', {}, t), el('strong', {}, String(n)), el('span.sub', {}, d));
   $('#vista').replaceChildren(el('section.porta', {}, paisaje(),
@@ -240,7 +249,7 @@ function verInicio() {
       d24.length ? el('p.det', {}, frase(d24) + '.') : s7.length ? el('p.det', {}, `En los últimos 7 días: ${frase(s7)}.`) : null,
       S.hechos.length ? el('p.det', {}, el('b', {}, i24.length ? nombrar(i24.length, 'I') : 'Sin infracciones'), ' en las últimas 24 horas', i24.length ? `: ${frase(i24).replace(/Infracción (?:de )?/g, '')}.` : '.', o24 ? ` Además, ${nombrar(o24, 'O')}.` : '') : null,
       el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), el('button', { onclick: () => irGuia() }, 'Guía de control'), gestiona() && !S.est.demo && !S.est.correo_listo ? el('button', { onclick: () => ir('ajustes') }, 'Conectar la casilla') : null, botonSalir())),
-    jurisdiccion(mapaA, anio, c => gestiona() ? irCpr(c) : irA('hechos', { per: 'anio', cpr: S.u.rol === 'cpr' ? '' : c }))),
+    jurisdiccion(cprs, (c, m) => gestiona() ? irCpr(c) : irA('hechos', { per: 'todo', clase: m === 'i' ? 'I' : 'D', cpr: S.u.rol === 'cpr' ? '' : c }))),
   el('div.pag', {}, el('div.kpis', {},
     kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores, ${D(mes).length} en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, () => irA('hechos', { per: '7' })), kpi('Infracciones en 7 días', i7.length, `${I(t14).length} en los 7 días anteriores`, () => irA('hechos', { per: '7', clase: 'I' })),
     kpi('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => verNumero('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))))),
@@ -254,24 +263,9 @@ function botonSalir() {
   const f = salirApp(); if (!f) return null; const t = () => Date.now() - SALE < 6000 ? 'Confirmar: deja de leer' : 'Salir', poner = () => document.querySelectorAll('.bsalir').forEach(b => { b.textContent = t(); });
   return el('button.bsalir', { onclick: async e => { if (Date.now() - SALE > 6000) { SALE = Date.now(); poner(); setTimeout(poner, 6100); return; } await intentar(f)(e); } }, t());
 }
-// los partidos de la jurisdicción, más claros cuantos más hechos
-// y, más oscuros y sin número, los de la Sub Coordinación Olavarría: de esos no llegan partes a esta casilla
+// los de la Sub Coordinación Olavarría, que en Gestión van más oscuros y sin número: de esos no llegan partes a esta casilla. El mapa está en mapa_inicio.js
 const OLAVARRIA = Object.fromEntries(Object.entries(CARTO_CPR).filter(([, c]) => !CPRS_P.includes(c)));
 // por: { cpr: { h: hechos del año, i: infracciones del año, b: 'sem' | 'mes' | '' según cuándo fue el último hecho } }
-const CORRE_J = { Alvear: [-14, -12], Tapalqué: [2, 14], Laprida: [-8, 8], Juárez: [4, 8], Azul: [0, -4] };
-function jurisdiccion(por, anio, alTocar) {
-  const mx = Math.max(1, ...Object.values(por).map(x => x.h)), DICE = { sem: ', con hechos en los últimos 7 días', mes: ', con hechos en los últimos 30 días', '': ', sin hechos en los últimos 30 días' };
-  const P = CARTO.partidos.filter(p => p[1]), V = CARTO.partidos.filter(p => OLAVARRIA[p[0]]), k = Math.cos(37 * Math.PI / 180), pts = [...P, ...V].flatMap(p => p[2].flat()), x0 = Math.min(...pts.map(p => p[1])), x1 = Math.max(...pts.map(p => p[1])), y0 = Math.min(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[0]));
-  const H = 460, e = H / (y1 - y0), W = (x1 - x0) * k * e, X = b => ((b - x0) * k * e).toFixed(1), Y = a => ((y1 - a) * e).toFixed(1);
-  return el('figure', {}, svg('svg', { class: 'juris' + (ES_COORD ? ' once' : ''), viewBox: `-6 -4 ${(W + 12).toFixed(0)} ${H + 8}`, role: 'group', 'aria-label': PERFIL.titulo + `: hechos e infracciones de ${anio} por partido` }, ...V.map(([n, , pol, c]) => svg('g', { class: 'vec' }, svg('title', {}, `${OLAVARRIA[n]}, ${PERFIL.vecinos}`), svg('path', { d: pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join('') }), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 6 }, OLAVARRIA[n]))), ...P.map(([n, , pol, c], j) => {
-    const cpr = CARTO_CPR[n] || n, q = por[cpr], v = q && q.h, d = pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join(''), r = v / mx, t = v === undefined ? .06 : r < .5 ? .1 + .44 * r : .62 + .6 * (r - .5), f = () => { if (v !== undefined) alTocar(cpr); };
-    return svg('g', { class: t > .55 ? 'osc' : '', tabindex: 0, role: 'button', 'aria-label': q ? `${n}: ${nombrar(q.h, 'D')} y ${nombrar(q.i, 'I')} en ${anio}${DICE[q.b]}` : n, onclick: f, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } } },
-      ...[svg('path', { style: `fill:color-mix(in srgb,var(--jur) ${Math.round(t * 100)}%,var(--marca))`, d }), q && q.b ? [svg('clipPath', { id: 'jur' + j }, svg('path', { d })), svg('path', { class: 'bor ' + q.b, d, 'clip-path': `url(#jur${j})` })] : null, null].flat().filter(Boolean));
-  }), ...P.map(([n, , , c]) => { // los textos van encima de todos los partidos; algunos se corren para que no se pisen con el vecino
-    const cpr = CARTO_CPR[n] || n, q = por[cpr], [dx, dy] = CORRE_J[cpr] || [0, 0], x = (+X(c[1]) + dx).toFixed(1), v = q ? q.h / mx : 0, t = q ? v < .5 ? .1 + .44 * v : .62 + .6 * (v - .5) : 0;
-    return svg('g', { class: 'txj' + (t > .55 ? ' osc' : ''), 'aria-hidden': 'true' }, svg('text', { x, y: (+Y(c[0]) + dy - (q ? 17 : 0)).toFixed(1) }, svg('tspan', { class: 'c' }, ES_COORD ? cpr : n), ...(q ? [svg('tspan', { class: 'n', x, dy: '.98em' }, milP(q.h)), svg('tspan', { class: 'i', x, dy: '1.2em' }, `${milP(q.i)} infr.`)] : [])));
-  })), el('figcaption', {}, el('span', {}, `Año ${anio}: número grande, hechos (delitos); abajo, infracciones`), el('span', {}, el('i.sem'), 'Con hechos en la última semana'), el('span', {}, el('i.mes'), 'Con hechos en el último mes'), V.length ? el('span', {}, el('i'), PERFIL.vecinos) : null));
-}
 
 // ---------------------------------------------------------------- filtros
 function rango() {

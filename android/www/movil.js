@@ -180,6 +180,7 @@ async function interpretarRecurso(x, b) {
 async function anotar(mid, m, adj) {
   const pdf = adj.filter(a => a.pdf), word = adj.filter(a => !a.pdf); let i = 0;
   for (const a of word.length ? word : m.env ? [] : pdf) {
+    await respiro();
     const nom = a.nombre, rot = Lector.norm(m.asunto + ' ' + nom), x = { mid, i: Math.min(i, 7), archivo: nom, asunto: m.asunto, de: m.de, cprMail: m.cpr, url: '', recibido: +new Date(m.fecha) || 0, fecha: iso(new Date(m.fecha)), importa: /\bP\.?\s?U\b|PARTE\s+URG/.test(rot) && !RUIDO.test(rot) };
     if (a.pdf) x.error = 'Llegó en PDF: hay que cargarlo a mano'; else if (a.error) x.error = a.error;
     else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (varias()) { const z = await repetido(b, m, `${mid}#${i}`); if (z.rep) { i++; continue; } x.h = z.h; HUE.set(z.h, `${mid}#${i}`); } if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } if (m.env) { i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
@@ -196,8 +197,8 @@ async function vaciarCola() {
     for (let g; (g = [...libre.keys()].filter(i => !BD.mem.mails.get(i).listo || libre.delete(i) && 0).slice(0, 6)).length;) {
       const m = new Map(g.map(i => [i, libre.get(i)])); g.forEach(i => libre.delete(i));
       const r = (await pedir('bajar', { ids: g, ...xls() })).mails; if (!r.length) throw new Corte('El lector no entregó los adjuntos. Se vuelve a intentar en la próxima lectura.');
-      for (const x of r) { await anotar(x.id, m.get(x.id), x.adj); m.delete(x.id); n++; } m.forEach((v, k) => libre.set(k, v)); barra();
-      if (n < 20 || Date.now() - t > 12000) { t = Date.now(); mostrar(); }
+      for (const x of r) { await respiro(true); await anotar(x.id, m.get(x.id), x.adj); m.delete(x.id); n++; } m.forEach((v, k) => libre.set(k, v)); barra();
+      mostrarLuego();
     }
   };
   await Promise.all([obrero(), obrero(), obrero()]);
@@ -211,7 +212,7 @@ async function leerEnviados() {
   let t = Date.now(); for (const [id, m] of [...BD.mem.mails].filter(([k, x]) => x.env && !x.listo && deLEE(k)).sort((a, b) => a[1].fecha < b[1].fecha ? 1 : -1)) {
     try { const r = (await pedir('bajar', { ids: [id], ...xls() })).mails; if (!r.length) throw new Corte('El lector no entregó los adjuntos.'); await anotar(id, m, r[0].adj); }
     catch (e) { if (!VIN || e.tipo) throw e; const n = (m.falla || 0) + 1; Registro.anotar('lectura', 'planilla enviada por la ' + PROPIA_M, `${e.message} Intento ${n} de 6.`); BD.poner('mails', id, { ...m, falla: n, listo: n >= 6 }); }
-    if (Date.now() - t > 8000) { t = Date.now(); mostrar(); }
+    mostrarLuego();
   }
 }
 // órdenes y radiogramas de los últimos 90 días y quién los contestó
@@ -255,6 +256,14 @@ async function avisarGraves() {
 async function leerAgenda() {
   const l = BD.mem.meta.get('agenda') || [], ya = new Set(BD.mem.meta.get('agendaIds') || []), u = BD.mem.meta.get(MT('agendaUlt')), h = Date.now(), faltan = []; let pag; do { const p = await pedir('listar', { agenda: true, desde: seg(u ? u - 5 * 864e5 : h - 365 * 864e5), pag }); faltan.push(...p.ids.filter(i => !ya.has(i))); pag = p.pag; } while (pag);
   for (let i = 0; i < faltan.length; i += 20) { const g = faltan.slice(i, i + 20); l.push(...(await pedir('textos', { ids: g })).mails.filter(m => !casillas().some(b => b.c && m.de.toLowerCase().includes(b.c.toLowerCase())) && !l.some(x => x.asunto === m.asunto && x.de === m.de && Math.abs(x.fecha - m.fecha) < 6e4))); g.forEach(x => ya.add(x)); BD.poner('meta', 'agenda', l); BD.poner('meta', 'agendaIds', [...ya]); } BD.poner('meta', MT('agendaUlt'), h);
+}
+// mientras se lee: junta lo que va entrando y lo muestra cuando nadie está tocando la pantalla. Cuanto más tarda en un equipo, menos seguido lo hace
+let MOS = null, ULT_MOS = 0, COSTO = 0;
+function mostrarLuego() {
+  if (MOS) return; const t0 = Date.now(), va = () => {
+    MOS = null; if (!VIN || SIN.estado !== 'leyendo') return; const h = Date.now(), cada = HECHOS.length < 20 ? 3000 : Math.max(30000, 30 * COSTO); // al terminar se muestra todo igual
+    if (document.hidden || h - ULT_MOS < cada || !quieta(4000) && h - Math.max(t0, ULT_MOS) < 240000) { MOS = setTimeout(va, 1000); return; } const p = performance.now(); mostrar(); COSTO = performance.now() - p; ULT_MOS = Date.now();
+  }; va();
 }
 function mostrar() { armar(); marca++; if (!$('#marco')) return; if (S.ubicar || $('dialog') || (document.activeElement && document.activeElement.closest('#filtros'))) return; S.marca = String(marca); refrescar(true).then(() => { if ($('#filtros')) filtros(); }); }
 const MESN = 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');

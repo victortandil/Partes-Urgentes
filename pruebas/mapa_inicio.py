@@ -1,5 +1,6 @@
-"""Mapa de la pantalla principal: hechos e infracciones del año y borde según el último hecho. Datos inventados."""
-import os, sys, time
+"""Mapa de la pantalla principal: hechos, infracciones y clima, colores por puesto y gestos. Datos inventados."""
+import json, os, sys
+from urllib.parse import parse_qs, urlparse
 import servir_movil
 from playwright.sync_api import sync_playwright
 CAP = sys.argv[1] if len(sys.argv) > 1 else ''
@@ -10,17 +11,39 @@ def ok(t, v, x=''):
 with sync_playwright() as p:
     nav = p.chromium.launch()
     for an, al in ((412, 900), (1280, 900)):
-        c = nav.new_context(viewport={'width': an, 'height': al}); g = c.new_page(); er = []; g.on('pageerror', lambda e: er.append(str(e.stack)[:400]))
-        g.clock.install(time='2026-10-20T12:00:00-03:00'); g.goto('http://127.0.0.1:8399/'); g.clock.run_for(2000); time.sleep(1)
-        g.evaluate("""()=>{S.est={...(S.est||{}),contravenciones:Lector.contravenciones,otras:Lector.otras,cprs:CPRS_P,tipos:Lector.tipos};S.u={rol:'coordinacion'};let id=0;const l=[],H=(cpr,tipo,f)=>l.push({id:++id,nro:id,anio:2026,cpr,tipo,fecha:f,hora:'10:00',sintesis:'x',lat:null,lon:null,avisos:[],archivos:[],imputados:0,recibido:f+' 10:00',estado:'ok'});
-          const n=CPRS_P,D=['2026-10-14','2026-10-13','2026-09-21','2026-09-20'];D.forEach((f,i)=>{H(n[i],'Robo',f);for(let j=0;j<(i===0?1200:3);j++)H(n[i],'Infracción SENASA','2026-10-19')});H(n[0],'Hurto','2025-12-31');H(n[0],'Infracción SENASA','2025-12-30');H(n[0],'Hurto','2026-01-01');H(n[4],'Infracción SENASA','2026-10-20');S.hechos=imputar(l);api=async r=>r==='avisos'?{pend:[],conf:{}}:{};marco();ir('inicio')}""")
-        g.clock.run_for(1500); time.sleep(.6)
-        r = g.evaluate("(()=>{const T=[...document.querySelectorAll('svg.juris .txj')];return [...document.querySelectorAll('svg.juris g[role=button]')].map((x,i)=>[x.getAttribute('aria-label'),T[i].querySelector('.n').textContent,T[i].querySelector('.i').textContent,(x.querySelector('.bor')||{getAttribute(){return ''}}).getAttribute('class')])})()"); C = g.evaluate('CPRS_P'); q = {k: next((x for x in r if x[0].replace('Benito ', '').startswith(k)), None) for k in C}
-        ok(f'{an}: solo los del año', q[C[0]] and q[C[0]][1:3] == ['2', '1.200 infr.'], r)
-        ok(f'{an}: rojo la última semana, naranja el último mes', [q[k][3] for k in C[:5]] == ['bor sem', 'bor mes', 'bor mes', '', ''], r)
-        ok(f'{an}: una infracción no pinta el borde', q[C[4]][1:] == ['0', '1 infr.', ''], q[C[4]])
-        t = g.inner_text('figcaption'); ok(f'{an}: la leyenda lo explica', 'Año 2026' in t and 'última semana' in t and 'último mes' in t, t)
-        z = g.evaluate("(()=>{const c=[...document.querySelectorAll('svg.juris .txj text')].map(t=>[t.textContent,t.getBoundingClientRect()]),r=[];c.forEach(([n,a],i)=>c.forEach(([m,b],j)=>{if(j>i&&a.left<b.right&&b.left<a.right&&a.top<b.bottom-3&&b.top<a.bottom-3)r.push(n+' / '+m)}));return r})()"); ok(f'{an}: los textos no se pisan', not z, z)
-        if CAP: g.screenshot(path=f'{CAP}/i_{PF}_{an}.png')
-        g.evaluate("S.u={rol:'cpr',cpr:CPRS_P[1]};marco();ir('inicio')"); g.clock.run_for(800); ok(f'{an}: el CPR ve solo lo suyo', g.locator('svg.juris .n').count() == 1); ok(f'{an}: sin errores', not er, er); c.close()
+        c = nav.new_context(viewport={'width': an, 'height': al}, bypass_csp=False); g = c.new_page(); er = []; g.on('pageerror', lambda e: er.append(str(e.stack)[:400]))
+        CLIMA = {'n': 0, 'ok': True}; K = [0, 2, 3, 45, 61, 95, 71, 1, 82, 0, 3]
+        def clima(r):
+            CLIMA['n'] += 1; CLIMA['u'] = r.request.url
+            if not CLIMA['ok']: return r.abort()
+            n = len(parse_qs(urlparse(r.request.url).query)['latitude'][0].split(',')); D = ['2026-10-%d' % x for x in range(17, 24)]
+            r.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*'}, content_type='application/json', body=json.dumps([{'current': {'temperature_2m': 21.4 + i, 'relative_humidity_2m': 60, 'apparent_temperature': 20.1, 'weather_code': K[i % 11], 'wind_speed_10m': 18.6 + i, 'wind_direction_10m': 135, 'wind_gusts_10m': 40, 'is_day': int(i != 9)}, 'daily': {'time': D, 'weather_code': [3] * 7, 'temperature_2m_max': [25] * 7, 'temperature_2m_min': [9] * 7, 'precipitation_sum': [1, 2, 3.5, 12.4, 0, 0, 7], 'precipitation_probability_max': [50] * 7}} for i in range(n)]))
+        g.route('https://api.open-meteo.com/**', clima)
+        g.goto('http://127.0.0.1:8399/'); g.wait_for_timeout(1500)
+        g.evaluate("""()=>{const D0=Date;window.Date=class extends D0{constructor(...a){a.length?super(...a):super('2026-10-20T12:00:00-03:00')}};window.Date.now=()=>D0.now();
+          S.est={...(S.est||{}),contravenciones:Lector.contravenciones,otras:Lector.otras,cprs:CPRS_P,tipos:Lector.tipos};S.u={rol:'coordinacion'};let id=0;const l=[],H=(cpr,tipo,f)=>l.push({id:++id,nro:id,anio:2026,cpr,tipo,fecha:f,hora:'10:00',sintesis:'x',lat:null,lon:null,avisos:[],archivos:[],imputados:0,recibido:f+' 10:00',estado:'ok'});
+          CPRS_P.forEach((c,i)=>{for(let j=0;j<20-i;j++)H(c,'Robo',j%2?'2025-11-05':'2026-05-05');for(let j=0;j<(i?i*3:1200);j++)H(c,'Infracción SENASA','2026-04-04')});S.hechos=imputar(l);api=async r=>r==='avisos'?{pend:[],conf:{}}:{};marco();ir('inicio')}""")
+        g.wait_for_timeout(1000); C = g.evaluate('CPRS_P'); N = len(C)
+        lee = lambda: g.evaluate("(()=>{const T=[...document.querySelectorAll('svg.juris .txj')],r={};[...document.querySelectorAll('svg.juris g[role=button]')].forEach((x,i)=>{const b=x.querySelector('.bor');r[CARTO_CPR[x.getAttribute('aria-label').split(':')[0]]]=[(T[i].querySelector('.n')||{}).textContent,b?b.getAttribute('class').slice(4):'',T[i].querySelectorAll('.i').length]});return r})()")
+        pisa = lambda: g.evaluate("(()=>{const c=[...document.querySelectorAll('svg.juris .txj')].map(t=>[t.textContent,t.getBoundingClientRect()]),r=[];c.forEach(([n,a],i)=>c.forEach(([m,b],j)=>{if(j>i&&a.left<b.right-3&&b.left<a.right-3&&a.top<b.bottom-4&&b.top<a.bottom-4)r.push(n+' / '+m)}));return r})()")
+        def foto(n):
+            if CAP: g.evaluate("document.querySelector('.porta figure').scrollIntoView({block:'center'})"); g.wait_for_timeout(200); g.locator('.porta figure').screenshot(path=f'{CAP}/j_{PF}_{an}_{n}.png')
+        modo = lambda: g.evaluate('JUR.m')
+        def desliza(dx, dy):
+            g.evaluate("document.querySelector('.porta figure').scrollIntoView({block:'center'})"); b = g.locator('svg.juris').bounding_box(); x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
+            g.mouse.move(x, y); g.mouse.down()
+            for i in range(1, 6): g.mouse.move(x + dx * i / 5, y + dy * i / 5)
+            g.mouse.up(); g.wait_for_timeout(900)
+        r = lee(); medio = ['' for _ in C[3:-1]]
+        ok(f'{an}: hechos de todos los años, sin infracciones', [r[c][0] for c in C] == [str(20 - i) for i in range(N)] and not any(r[c][2] for c in C), r)
+        ok(f'{an}: colores de más a menos', [r[c][1] for c in C] == ['rojo', 'naranja', 'amarillo', *medio, 'verde'], r); ok(f'{an}: hechos, no se pisan', not pisa(), pisa()); foto('h')
+        desliza(-120, 0); r = lee(); o = sorted(C, key=lambda c: -int(r[c][0].replace('.', '')))
+        ok(f'{an}: de costado pasa a infracciones', modo() == 'i' and r[C[0]][0] == '1.200', r); ok(f'{an}: colores invertidos', [r[c][1] for c in o] == ['verde', 'amarillo', 'naranja', *medio, 'rojo'], r); ok(f'{an}: deslizar no abre nada', g.evaluate('S.vista') == 'inicio' and g.locator('dialog').count() == 0); foto('i')
+        desliza(120, 0); ok(f'{an}: para el otro lado vuelve', modo() == 'h'); desliza(15, 0); ok(f'{an}: un toque corrido no lo da vuelta', modo() == 'h'); desliza(0, 120); desliza(0, -120); ok(f'{an}: para arriba y abajo no cambia', modo() == 'h')
+        CLIMA['ok'] = False; desliza(120, 0); g.wait_for_timeout(300); ok(f'{an}: sin internet lo dice', modo() == 'c' and 'No se pudo bajar' in g.inner_text('figcaption'), g.inner_text('figcaption')); g.evaluate("()=>{JUR.mal=0;}"); CLIMA['ok'] = True
+        desliza(-120, 0); ok(f'{an}: después del clima vuelven los hechos', modo() == 'h'); desliza(120, 0); g.wait_for_timeout(500); t = g.evaluate("document.querySelector('svg.juris').textContent"); ok(f'{an}: clima en los once', modo() == 'c' and g.locator('svg.juris .g').count() == 11 and '12,4 mm' in t and 'SE 19 km/h' in t and '21°' in t, t); ok(f'{an}: clima, no se pisan', not pisa(), pisa()); foto('c')
+        ok(f'{an}: solo se manda la ubicación de los partidos', set(parse_qs(urlparse(CLIMA['u']).query)) == {'latitude', 'longitude', 'current', 'daily', 'past_days', 'forecast_days', 'timezone'}, CLIMA['u'])
+        n = CLIMA['n']; g.locator('.jmod button', has_text='Infracciones').click(); g.wait_for_timeout(800); g.locator('.jmod button', has_text='Clima').click(); g.wait_for_timeout(800); ok(f'{an}: con los botones, sin volver a bajar', modo() == 'c' and CLIMA['n'] == n, (modo(), CLIMA['n'], n))
+        g.locator('svg.juris g[role=button]').first.click(); g.wait_for_timeout(400); x = g.inner_text('dialog'); ok(f'{an}: ficha del clima', '6,5 mm' in x and 'Próximos días' in x and 'Open-Meteo' in x, x); CAP and g.screenshot(path=f'{CAP}/j_{PF}_{an}_f.png'); g.evaluate("$('dialog').close()")
+        g.evaluate("()=>{JUR.m='h';S.u={rol:'cpr',cpr:CPRS_P[1]};marco();ir('inicio')}"); g.wait_for_timeout(500); ok(f'{an}: el CPR ve solo lo suyo y sin puesto', g.locator('svg.juris .n').count() == 1 and g.locator('svg.juris .bor').count() == 0); ok(f'{an}: sin errores', not er, er); c.close()
 print('TODO BIEN' if not mal else f'FALLARON {len(mal)}: {mal}'); sys.exit(1 if mal else 0)

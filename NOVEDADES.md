@@ -1,3 +1,8 @@
+- La pantalla ya no se traba mientras se leen muchos mails: los partes que no cambiaron no se vuelven a analizar, lo pesado se hace de a pedazos y espera a que nadie esté tocando la pantalla. Mientras se lee, la lista se actualiza más espaciada y al terminar queda completa
+- Mapa principal: se da vuelta deslizando de costado, o con los botones, entre hechos, infracciones y clima. Cuenta todos los datos leídos. En hechos, borde rojo al que más tiene, naranja al segundo, amarillo al tercero y verde al que menos; en infracciones, al revés
+- Mapa principal: clima de cada partido con ícono, temperatura, lluvia del día y viento. Al tocarlo muestra más datos y los próximos días
+- Jefes de turno, licencias, vacaciones y salidas de móviles: si el aviso de inicio ya dice cuándo termina ("durante el día de mañana", "por catorce días", "hasta el lunes a las 8"), terminan solos ese día, sin esperar otro radiograma
+- Ya no se reclama el alta de vacaciones y licencias comunes terminadas; se sigue pidiendo en las carpetas médicas
 - Pantalla principal: el mapa muestra en cada partido los hechos y las infracciones del año en curso. El borde va en rojo si hubo hechos en los últimos 7 días y en naranja si los hubo en los últimos 30
 - Los informes en PDF llevan los gráficos de la pantalla: tortas, barras, columnas por día o mes, líneas de evolución, cuadros por horario y porcentajes. Vale para el informe a medida y para los demás
 - Informe a medida: si de una torta se eligen solo algunas porciones, el resto figura en gris como "Los que no se eligieron", para que los porcentajes no engañen
