@@ -25,7 +25,7 @@ with sync_playwright() as p:
       const base=S.hechos;api=async r=>{const m=/^hechos\\/(\\d+)/.exec(r);return m?{...base.find(h=>h.id===+m[1]),personas:[{rol:'Imputado',nombre:'PRIMERO FALSO'},{rol:'Imputado',nombre:'SEGUNDO FALSO'},{rol:'Víctima',nombre:'OTRO FALSO'}]}:r==='avisos'?{pend:[],conf:{}}:r==='hechos'?base:{}};
       S.f.clase='D';S.f.per='30';S.dat.v='partes';ir('datos');return S.hechos.map(h=>h.imputados).join()}""")
     ok('la notificación del art. 60 cuenta como hecho con imputado', r.split(',')[1] == '1', r); time.sleep(1); foto(g, 'a1'); t = g.inner_text('main').replace('\n', ' ')
-    ok('estadísticas con aprehendidos', 'Aprehendidos' in t and 'Aprehendidos por CPR' in t, t[:500]); g.locator('button.kpi').first.click(); time.sleep(.5); foto(g, 'a2'); ok('la tarjeta abre los partes', '2 aprehendidos' in g.inner_text('dialog'), g.inner_text('dialog'))
+    ok('estadísticas con aprehendidos', 'Aprehendidos' in t and 'Aprehendidos por CPR' in t, t[:500]); g.locator('button.kpi', has_text='Aprehendidos').click(); time.sleep(.5); foto(g, 'a2'); ok('la tarjeta abre los partes', '2 aprehendidos' in g.inner_text('dialog'), g.inner_text('dialog'))
     g.locator('dialog').get_by_text('PU 1').first.click(); time.sleep(1); foto(g, 'a3'); t = g.inner_text('dialog'); ok('la ficha marca a cada aprehendido', t.count('Aprehendido') >= 3 and 'también habla de libertad' in t, t[:700])
     for k in ('resu', 'trab', 'fren'):
         g.evaluate("k=>{if($('dialog'))$('dialog').close();S.dat.v='cmp';S.dat.t=k;S.dat.fc=k==='fren'?'Tandil':'';ir('datos')}", k); time.sleep(1.2); foto(g, 'a_' + k); t = g.inner_text('main'); ok(f'comparativa {k} con imputados y aprehendidos', 'Aprehendidos' in t and 'Imputados' in t, t[:500])

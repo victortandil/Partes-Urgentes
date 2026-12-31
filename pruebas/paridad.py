@@ -9,6 +9,7 @@ hay = {p.name for p in (R / "pc/static").glob("*.js")}
 ok("las mismas pantallas, en el mismo orden", [x for x in PC if x not in SOLO_PC] == [x for x in AN if x not in SOLO_AN], set(PC) ^ set(AN)); ok("ningún archivo quedó afuera", hay <= set(PC), hay - set(PC))
 P = {n: json.loads(re.search(r"PERFIL = (\{.*\})", lee(f"perfiles/{n}.js"), re.S)[1]) for n in ("tandil", "coordinacion")}; A, B = P["tandil"], P["coordinacion"]
 ok("los dos perfiles tienen los mismos datos", set(A) == set(B), set(A) ^ set(B)); ok("no se pisan entre sí", all(A[k] != B[k] for k in ("id", "app", "puerto", "carpeta", "instalador", "apk"))); ok("el perfil de Gestión es el de siempre", lee("perfiles/tandil.js") == lee("pc/static/perfil.js"))
+nf = re.findall(r"^(?:async )?function (\w+)", "\n".join(lee(f"pc/static/{x}") for x in PC if x in hay), re.M); ok("ninguna función pisa a otra con el mismo nombre", len(nf) == len(set(nf)), sorted({x for x in nf if nf.count(x) > 1}))
 # lo que pide la pantalla lo tienen que atender la PC y el celular
 comun = "".join(lee(f"pc/static/{x}") for x in PC if x in hay and x not in SOLO_PC); pide = {re.split(r"[/$]", x)[0] for x in re.findall(r"api\([`'\"]([\w/${}.]+)", comun)}
 atiende = {x.split("/")[0] for x in re.findall(r'@app\.\w+\("/api/([^"]+)"', lee("pc/app.py"))}; cel = {x.split("/")[0] for x in re.findall(r"(?:ruta|a) === '([\w/]+)'", lee("android/www/movil.js"))}

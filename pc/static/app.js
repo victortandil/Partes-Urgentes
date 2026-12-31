@@ -242,8 +242,8 @@ function verInicio() {
     jurisdiccion(por, mx, c => gestiona() ? irCpr(c) : irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }))),
   el('div.pag', {}, el('div.kpis', {},
     kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores, ${D(mes).length} en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, () => irA('hechos', { per: '7' })), kpi('Infracciones en 7 días', i7.length, `${I(t14).length} en los 7 días anteriores`, () => irA('hechos', { per: '7', clase: 'I' })),
-    kpi('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => irA('hechos', { per: 'anio' })),
-    gestiona() ? kpi('Para revisar', porRevisar(), 'para resolver acá, últimos 60 días', () => ir('revisar')) : kpi('Sin coordenadas', S.hechos.filter(h => h.lat === null).length, 'no aparecen en el mapa', () => irA('hechos', { per: 'todo', clase: '' }))),
+    kpi('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => verNumero('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))))),
+    gestiona() ? kpi('Para revisar', porRevisar(), 'para resolver acá, últimos 60 días', () => ir('revisar')) : kpi('Sin coordenadas', S.hechos.filter(h => h.lat === null).length, 'no aparecen en el mapa', () => verNumero('Sin coordenadas', S.hechos.filter(h => h.lat === null)))),
   el('section', { id: 'agehoy' }), el('section', { id: 'osshoy' }), el('section', { id: 'movhoy' }), el('section', { id: 'venhoy' }), el('section', { id: 'ctlhoy' }), el('div.dos', {}, el('section', {}, el('h2.s', {}, 'Últimos hechos'), el('div.caja.lista', {}, ult.length ? ult.map(fila) : el('p.sub', { style: 'padding:16px;margin:0' }, 'Sin hechos cargados.'))),
     el('section', {}, el('h2.s', {}, 'Últimos 30 días por CPR'), el('div.caja', { style: 'padding:6px 16px' }, el('table.cprs', {}, el('tr', {}, el('th', {}, 'CPR'), el('th.nn', {}, 'Hechos'), el('th.nn', {}, 'Infrac.'), el('th.nn', {}, 'Último hecho')), cprs.map(c => { const u = S.hechos.find(h => h.cpr === c && esDelito(h) && h.fecha && h.fecha <= iso(hoy)); return el('tr', {}, el('td', {}, el('button', { onclick: () => irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }) }, c)), el('td.nn', {}, String(por[c])), el('td.nn', {}, String(I(t30).filter(h => h.cpr === c).length)), el('td.nn', {}, u ? hace(u.fecha) : 'Sin datos')); })))))));
   resumenMoviles(); resumenVencer(); resumenControl(); if (gestiona()) { resumenAgenda(); resumenOS().catch(e => anotarFalla(e, 'órdenes de servicio')); }
@@ -416,6 +416,17 @@ function verHechos() {
 
 // ---------------------------------------------------------------- estadísticas
 const contar = (l, f) => { const m = new Map(); l.forEach(x => { const k = f(x); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
+// desde cuándo hay partes de corrido (de un CPR o de todos): un parte viejo suelto no alcanza para comparar con un período anterior
+function hayDesde(c) {
+  if (hayDesde.de !== S.hechos || hayDesde.n !== S.hechos.length) { hayDesde.de = S.hechos; hayDesde.n = S.hechos.length; hayDesde.m = new Map(); } const g = hayDesde.m, k = c || ''; if (g.has(k)) return g.get(k); const act = iso(new Date()), m = new Map(); for (const h of S.hechos) if (h.fecha && h.fecha <= act && (!c || h.cpr === c)) { const x = h.fecha.slice(0, 7), y = m.get(x) || [0, h.fecha]; y[0]++; if (h.fecha < y[1]) y[1] = h.fecha; m.set(x, y); }
+  const l = [...m].sort((a, b) => a[0] < b[0] ? -1 : 1), v = l.filter(x => x[0] < act.slice(0, 7)).slice(-12).map(x => x[1][0]).sort((a, b) => a - b), piso = Math.max(1, (v[v.length >> 1] || 0) * .3), i = l.findIndex(([, y], j) => y[0] >= piso && (!l[j + 1] || l[j + 1][1][0] >= piso)), r = i < 0 ? '9' : l[i][1][1].slice(8) <= '05' ? l[i][0] + '-01' : l[i][1][1]; g.set(k, r); return r;
+}
+// variación contra el período anterior: solo si ese período está entero, y en porcentaje solo si había al menos diez casos
+const variaP = (x, y, hay) => !hay ? '' : y < 10 || x > 4 * y ? ` (antes ${y})` : (d => d ? ` (${d > 0 ? '+' : ''}${d} %)` : ' (igual)')(Math.round(100 * (x - y) / y));
+// el informe de un número: de qué está hecho y todos sus partes
+function verNumero(t, l, sub) {
+  const o = [...l].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')), en = f => contar(o, f).slice(0, 8).map(([k, n]) => `${k} ${n}`).join(', '); return ventana(t, [sub, nombrar(o.length)].filter(Boolean).join('. '), o.length ? [S.u.rol !== 'cpr' && new Set(o.map(h => h.cpr)).size > 1 ? el('p', {}, el('b', {}, 'Por CPR: '), en(h => h.cpr || 'Sin identificar') + '.') : null, new Set(o.map(h => h.tipo)).size > 1 ? el('p', {}, el('b', {}, 'Por tipo: '), en(h => h.tipo) + '.') : null, secV('Partes', o.map(h => parteV(h)), 40)] : el('p.sub', {}, 'Nada para mostrar.'), [botonPdf()]);
+}
 function barras(tit, datos, total, alTocar) {
   const max = Math.max(1, ...datos.map(d => d[1]));
   return el('section.caja', {}, el('h2', {}, tit), datos.length ? datos.map(([k, n]) => el(alTocar ? 'button.barra' : 'div.barra', { title: `${k}: ${n} (${Math.round(100 * n / total)} %)`, onclick: alTocar ? () => alTocar(k) : null },
@@ -437,32 +448,33 @@ function verDatos() {
   let dif = 'en todo el registro';
   if (ini && fin) {
     const d = Math.round((dia(fin) - dia(ini)) / 864e5) + 1, a0 = iso(mas(dia(ini), -d)), a1 = iso(mas(dia(ini), -1)), ant = filtrar(a0, a1).length;
-    const cubre = S.hechos.some(h => h.fecha && h.fecha <= a0);
+    const cubre = hayDesde(S.f.cpr) <= a0;
     dif = cubre ? `${ant} en el período anterior` : 'sin período anterior completo para comparar';
   }
   const Nom = { D: 'Hechos', I: 'Infracciones', O: 'Otras intervenciones', '': 'Partes' }[S.f.clase], cl = c => hs.filter(h => clase(h) === c).length, del = hs.filter(esDelito), imp = del.filter(h => h.imputados).length, escl = del.filter(h => h.esclarecido).length, ds = serie(hs, ini, fin), mx = Math.max(1, ...ds.map(d => d[1])), salto = Math.ceil(ds.length / (innerWidth < 760 ? 7 : 14));
   const mt = Array.from({ length: 7 }, () => Array(8).fill(0)); let ch = 0;
   hs.forEach(h => { if (h.fecha && h.hora) { ch++; mt[(dia(h.fecha).getDay() + 6) % 7][Math.floor(+h.hora.slice(0, 2) / 3)]++; } });
   const mm = Math.max(1, ...mt.flat()), tono = x => x ? 1 + Math.min(4, Math.floor(x / mm * 4.99)) : 0;
-  const zonas = contar(hs, h => (h.partido || h.localidad) && h.cuartel ? `${h.partido || h.localidad}, cuartel ${h.cuartel}` : '').slice(0, 10);
+  const zonaD = h => (h.partido || h.localidad) && h.cuartel ? `${h.partido || h.localidad}, cuartel ${h.cuartel}` : '', zonas = contar(hs, zonaD).slice(0, 10);
   const lista = l => (l.length > 12 ? [...l.slice(0, 11), ['Los demás', l.slice(11).reduce((a, b) => a + b[1], 0)]] : l);
-  const tocar = k => x => { if (x === 'Los demás' || x === 'Sin identificar') return; S.f[k] = S.f[k] === x ? '' : x; filtros(); pintar(); };
+  const perT = ini ? `Del ${fch(ini)} al ${fch(fin || iso(new Date()))}` : 'Todo lo leído', ver = (t, l) => l.length ? () => verNumero(t, l, perT) : null;
+  const tocar = (k, tit) => x => { const nom = lista(contar(hs, h => h.tipo)).slice(0, -1).map(y => y[0]), l = hs.filter(h => x === 'Los demás' ? !nom.includes(h.tipo) : (h[k] || 'Sin identificar') === x), d = verNumero(`${tit}: ${x}`, l, perT); if (x === 'Los demás' || x === 'Sin identificar') return; d.querySelector('.dp').append(el('button.btn', { onclick: () => { d.close(); S.f[k] = S.f[k] === x ? '' : x; filtros(); pintar(); } }, S.f[k] === x ? 'Sacar el filtro' : 'Filtrar toda la pantalla')); };
   v.replaceChildren(el('div.pag', {},
-    el('div.kpis', {}, [[Nom, n, dif], ...(S.f.clase === '' ? [['Hechos', del.length, `${imp} con imputado, ${escl} esclarecidos`], ['Infracciones', cl('I'), 'SENASA, tránsito, guías, código rural y otras'], ['Otras intervenciones', cl('O'), 'siniestros, paraderos, hallazgos']] : S.f.clase === 'D' ? [['Con imputado', imp, `${sumaIm(del)} ${sumaIm(del) === 1 ? 'imputado' : 'imputados'} en total`], ['Esclarecidos', escl, 'según los partes']] : []), ...(S.f.clase !== 'I' || sumaAp(hs) ? [['Aprehendidos', sumaAp(hs), conAp(hs).length ? `en ${conAp(hs).length} ${conAp(hs).length === 1 ? 'parte' : 'partes'}. Ver` : 'según los partes', conAp(hs).length ? () => verAp(hs) : null]] : []), ['Sin coordenadas', hs.filter(h => h.lat === null).length, 'no aparecen en el mapa']]
-      .map(([a, b, c, f]) => el(f ? 'button.caja.kpi' : 'div.caja.kpi', f ? { type: 'button', onclick: f } : {}, el('span.sub', {}, a), el('strong', {}, String(b)), el('span.sub', {}, c)))),
+    el('div.kpis', {}, [[Nom, n, dif, ver(Nom, hs)], ...(S.f.clase === '' ? [['Hechos', del.length, `${imp} con imputado, ${escl} esclarecidos`, ver('Hechos', del)], ['Infracciones', cl('I'), 'SENASA, tránsito, guías, código rural y otras', ver('Infracciones', hs.filter(contrav))], ['Otras intervenciones', cl('O'), 'siniestros, paraderos, hallazgos', ver('Otras intervenciones', hs.filter(h => clase(h) === 'O'))]] : S.f.clase === 'D' ? [['Con imputado', imp, `${sumaIm(del)} ${sumaIm(del) === 1 ? 'imputado' : 'imputados'} en total`, ver('Hechos con imputado', del.filter(h => h.imputados))], ['Esclarecidos', escl, 'según los partes', ver('Hechos esclarecidos', del.filter(h => h.esclarecido))]] : []), ...(S.f.clase !== 'I' || sumaAp(hs) ? [['Aprehendidos', sumaAp(hs), conAp(hs).length ? `en ${conAp(hs).length} ${conAp(hs).length === 1 ? 'parte' : 'partes'}. Ver` : 'según los partes', conAp(hs).length ? () => verAp(hs) : null]] : []), ['Sin coordenadas', hs.filter(h => h.lat === null).length, 'no aparecen en el mapa', ver('Sin coordenadas', hs.filter(h => h.lat === null))]]
+      .map(([a, b, c, f]) => el(f ? 'button.caja.kpi' : 'div.caja.kpi', f ? { type: 'button', onclick: f } : {}, el('span.sub', {}, a), el('strong', { 'data-n': b }, String(b)), el('span.sub', {}, c)))),
     el('section.caja', { style: 'margin-bottom:14px' }, el('h2', {}, `${Nom} por ${ds.unidad}`),
       el('div.cols', {}, ds.map(([t, c, i]) => el('div', { title: `${ds.unidad === 'mes' ? t + ' ' + i.slice(0, 4) : fch(i)}: ${c}` }, ds.length <= 16 && c ? String(c) : ds.length > 16 && c === mx ? String(c) : null, el('i', { style: `height:${c / mx * 85}%` })))),
       el('div.colx', {}, ds.map(([t], i) => el('span', {}, i % salto ? '' : t)))),
     el('div.dos', {},
-      barras('Tipo', lista(contar(hs, h => h.tipo)), n, tocar('tipo')),
-      S.u.rol === 'cpr' ? null : barras('CPR', contar(hs, h => h.cpr || 'Sin identificar'), n, tocar('cpr')),
+      barras('Tipo', lista(contar(hs, h => h.tipo)), n, tocar('tipo', 'Tipo')),
+      S.u.rol === 'cpr' ? null : barras('CPR', contar(hs, h => h.cpr || 'Sin identificar'), n, tocar('cpr', 'CPR')),
       S.u.rol === 'cpr' || !sumaAp(hs) ? null : barras('Aprehendidos por CPR', S.est.cprs.map(c => [c, sumaAp(hs.filter(h => h.cpr === c))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), sumaAp(hs), c => verAp(hs.filter(h => h.cpr === c), 'CPR ' + c)),
       el('section.caja', {}, el('h2', {}, 'Día y franja horaria'), el('div.matriz', {}, el('span'), [0, 3, 6, 9, 12, 15, 18, 21].map(x => el('span.t', {}, `${x}-${x + 3}`)),
         mt.map((f, i) => [el('span.t', {}, DIAS[i]), f.map((x, j) => { const t = tono(x); return el('span', { title: `${DIAS[i]} de ${j * 3} a ${j * 3 + 3} hs: ${x}`, style: `background:var(--m${t});color:${t > 3 ? 'var(--sup)' : 'var(--tinta)'}` }, x ? String(x) : ''); })])),
         el('p.sub', { style: 'margin:10px 0 0' }, `Sobre ${ch} partes con hora informada.`)),
       S.f.clase === 'I' ? barras('Vehículo', contar(hs, vehT), n, k => verLista(k, '', hs.filter(h => vehT(h) === k).map(h => parteV(h)))) : null,
       cajaNormas(hs),
-      barras(`Cuarteles con más ${Nom.toLowerCase()}`, zonas, n, null))));
+      barras(`Cuarteles con más ${Nom.toLowerCase()}`, zonas, n, x => verNumero(x, hs.filter(h => zonaD(h) === x), perT)))));
 }
 
 // ---------------------------------------------------------------- revisar

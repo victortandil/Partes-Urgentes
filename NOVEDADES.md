@@ -1,3 +1,8 @@
+- Estadísticas: corregidos los porcentajes de la comparación. Ya no se compara contra un período que la app no tiene leído entero (de ahí salían valores como +53100 %), ni se calculan infracciones por operativo si el CPR casi no informó operativos. El informe explica cómo sale cada renglón
+- Todas las tarjetas, barras y cuadros de Estadísticas con números se tocan y abren el informe de ese número, con sus partes
+- Informe a medida: cada renglón de Estadísticas tiene un tilde. Se eligen los que hagan falta, de cualquier tarjeta o solapa, y salen juntos en un solo PDF. El tilde del título elige toda la tarjeta
+- Infracciones por ordenanza municipal: se compara lo narrado con la ordenanza del partido y se cita la norma y el artículo aplicado o sugerido. Avisa si la ordenanza es de otro partido, si está derogada o si falta su texto. El listado está en Control, Encuadre de las infracciones
+- Corregido: al tocar un operativo informado o de una orden se abría una ventana sin datos
 - Ajustes, Qué mails leer: se elige qué tipos controla cada equipo (partes, planillas de AVL, personal, radiogramas, órdenes, C.O.P. y otros). Los adjuntos de los demás no se bajan. Si después se marca otro tipo, se recuperan los que se habían salteado
 - Con varias casillas conectadas, ahí mismo se elige cuáles lee cada equipo. La que no se marca sigue conectada y se puede retomar
 - Corregido: en el celular, la barra de avance podía tardar mucho en aparecer. Ahora sale desde el comienzo, y también hay una para las órdenes de servicio y los C.O.P.

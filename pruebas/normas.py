@@ -48,7 +48,7 @@ C = [
  (T, "ART. 40 INC. A LEY 24.449", "Conducía sin carnet y sin seguro.", "inciso", "tlic tseg", ""),
  (T, "ART. 40 INC. A LEY 24.449", "Circulaba con carnet de conducir vencido.", "ok", "tlic", ""),
  (T, "ART. 40 INC. A LEY 24.449", "No posee registro.", "ok", "tlic", ""),
- (T, "Infracción Ley 24.449", "Circulaba por camino rural enlodado dentro de las 72 horas posteriores a las lluvias.", "no", "tbar", "ordenanza"),
+ (T, "Infracción Ley 24.449", "Circulaba por camino rural enlodado dentro de las 72 horas posteriores a las lluvias.", "no", "tbar", "11.862"),
 ]
 # incisos escritos de cualquier forma: pegados, sin comas, sin comillas
 I = [('Art. 34; 40 inc. “A”“C” ley de tránsito N° 24.449','34 40a 40c'),('ART 40 INC "A""C" LEY 24.449','40a 40c'),('ART 40 INC A C LEY 24.449','40a 40c'),('ART 40 INC AC LEY 24.449','40a 40c'),('ART 40 INC. ABC LEY 24.449','40a 40b 40c'),('ART 40 INC A,C Y D LEY 24.449','40a 40c 40d'),('ART 40 INC A-C LEY 24.449','40a 40c'),('ART 40 INC A/C LEY 24.449','40a 40c'),('ART. 40 INC. “A Y B” LEY 24.449','40a 40b'),('ART 40 INCISO A) C) LEY 24.449','40a 40c'),('ART 40 "A" "C" LEY 24.449','40a 40c'),('ART 40 A Y C LEY 24.449','40a 40c'),('ART. 40 INC A INC C LEY 24.449','40a 40c'),('INCISOS A Y C DEL ART. 40 LEY 24.449','40a 40c'),('ART 40 INC C Y A LEY 24.449','40c 40a'),('ART 40 INC. A. C. LEY 24.449','40a 40c'),
