@@ -1,14 +1,12 @@
 'use strict';
 // El mapa de la pantalla principal tiene tres caras: hechos, infracciones y clima. Se pasa de una a otra deslizando de costado o con los botones
-// En las dos primeras el borde marca el puesto de cada CPR con todo lo leído: los tres primeros y el último
+// En las dos primeras el borde marca en qué rango está cada CPR, con todo lo leído: cuatro partes iguales entre cero y el que más tiene
 const CARAS_J = ['h', 'i', 'c'], JUR = { m: 'h', clima: null, pide: null, mal: 0 };
 const CORRE_J = { Alvear: [-14, -12], Tapalqué: [2, 14], Laprida: [-8, 8], Juárez: [4, 8], Azul: [0, -4] };
-const COL_J = { rojo: '#e3241b', naranja: '#ff8c1a', amarillo: '#ffe135', verde: '#2fc653' }, PODIO = { h: ['rojo', 'naranja', 'amarillo', 'verde'], i: ['verde', 'amarillo', 'naranja', 'rojo'] };
-// puesto de cada uno: 0, 1 y 2 los que más tienen, 3 el que menos, null los del medio. Con el mismo número va el mismo color
-function puestosJ(por) {
-  const v = Object.values(por), mn = Math.min(...v), mx = Math.max(...v); if (v.length < 2 || mn === mx) return {};
-  return Object.fromEntries(Object.entries(por).map(([c, n]) => { const p = v.filter(x => x > n).length; return [c, n === mn ? 3 : p < 3 ? p : null]; }));
-}
+const COL_J = { rojo: '#e3241b', naranja: '#ff8c1a', amarillo: '#ffe135', verde: '#2fc653' }, PODIO = { h: ['verde', 'amarillo', 'naranja', 'rojo'], i: ['rojo', 'naranja', 'amarillo', 'verde'] };
+// los cuatro rangos, de menos a más: [desde, hasta]. Con números chicos alguno puede quedar vacío
+function rangosJ(mx) { const c = [-1, Math.floor(mx / 4), Math.floor(mx / 2), Math.floor(mx * 3 / 4), mx]; return [0, 1, 2, 3].map(i => [c[i] + 1, c[i + 1]]); }
+const rangoJ = (v, R) => R.findIndex(([a, b]) => v >= a && v <= b);
 // ---- clima: Open-Meteo, gratuito y sin cuenta. Solo se le manda la ubicación de los partidos
 const CIELO = [[[0], 'Despejado', 'sol'], [[1], 'Mayormente despejado', 'sol'], [[2], 'Parcialmente nublado', 'algo'], [[3], 'Nublado', 'nube'], [[45, 48], 'Niebla', 'niebla'], [[51, 53, 55, 56, 57], 'Llovizna', 'lluvia'], [[61, 63, 66, 80, 81], 'Lluvia', 'lluvia'], [[65, 67, 82], 'Lluvia fuerte', 'lluvia'], [[71, 73, 75, 77, 85, 86], 'Nieve', 'nieve'], [[95], 'Tormenta', 'rayo'], [[96, 99], 'Tormenta con granizo', 'rayo']];
 const cieloC = k => CIELO.find(x => x[0].includes(k)) || [[], 'Sin dato', 'nube'], RUMBO_J = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], rumboJ = g => RUMBO_J[Math.round(g / 45) % 8], mmJ = n => typeof n === 'number' ? `${n.toLocaleString('es-AR', { maximumFractionDigits: 1 })} mm` : 'sin dato', enteroJ = (n, u = '') => typeof n === 'number' ? Math.round(n) + u : 'sin dato';
@@ -39,7 +37,7 @@ function verClima(c, n) {
 }
 // ---- dibujo
 function jurisdiccion(cprs, alTocar) {
-  const m = JUR.m, cl = m === 'c', hoy = iso(new Date()), por = cl ? {} : Object.fromEntries(cprs.map(c => [c, S.hechos.filter(h => h.cpr === c && !(h.fecha && h.fecha > hoy) && (m === 'h' ? esDelito(h) : contrav(h))).length])), pu = puestosJ(por), mx = Math.max(1, ...Object.values(por)), PU = ['el que más tiene', 'el segundo', 'el tercero', 'el que menos tiene'];
+  const m = JUR.m, cl = m === 'c', hoy = iso(new Date()), por = cl ? {} : Object.fromEntries(cprs.map(c => [c, S.hechos.filter(h => h.cpr === c && !(h.fecha && h.fecha > hoy) && (m === 'h' ? esDelito(h) : contrav(h))).length])), mx = Math.max(1, ...Object.values(por)), RG = cl || Object.keys(por).length < 2 ? [] : rangosJ(Math.max(0, ...Object.values(por))), pu = Object.fromEntries(Object.entries(por).map(([c, v]) => [c, RG.length ? rangoJ(v, RG) : -1])), txR = ([a, b]) => a === b ? milP(a) : `${milP(a)} a ${milP(b)}`;
   const T = CARTO.partidos, P = cl ? T.filter(p => p[1] || OLAVARRIA[p[0]]) : T.filter(p => p[1]), V = cl ? [] : T.filter(p => OLAVARRIA[p[0]]), k = Math.cos(37 * Math.PI / 180), pts = [...P, ...V].flatMap(p => p[2].flat()), x0 = Math.min(...pts.map(p => p[1])), x1 = Math.max(...pts.map(p => p[1])), y0 = Math.min(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[0]));
   const H = 460, e = H / (y1 - y0), W = (x1 - x0) * k * e, X = b => ((b - x0) * k * e).toFixed(1), Y = a => ((y1 - a) * e).toFixed(1), traza = pol => pol.map(r => 'M' + r.map(p => `${X(p[1])} ${Y(p[0])}`).join('L') + 'Z').join(''), corto = ES_COORD || cl, claro = cpr => { if (cl) return .1; const v = por[cpr]; if (v === undefined) return .06; const r = v / mx; return r < .5 ? .1 + .44 * r : .62 + .6 * (r - .5); };
   if (cl && climaViejo() && Date.now() - JUR.mal >= 6e4) traerClima().then(() => { if (JUR.m === 'c' && S.vista === 'inicio') cambiarJ(); });
@@ -47,8 +45,8 @@ function jurisdiccion(cprs, alTocar) {
     ...V.map(([n, , pol, c]) => svg('g', { class: 'vec' }, svg('title', {}, `${OLAVARRIA[n]}, ${PERFIL.vecinos}`), svg('path', { d: traza(pol) }), svg('text', { class: 'c', x: X(c[1]), y: +Y(c[0]) + 6 }, OLAVARRIA[n]))),
     ...P.map(([n, , pol, c], j) => {
       const cpr = CARTO_CPR[n] || n, v = por[cpr], d = traza(pol), p = pu[cpr], z = cl && JUR.clima && JUR.clima.d[cpr], f = () => { if (cl) verClima(cpr, n); else if (v !== undefined) alTocar(cpr, m); };
-      return svg('g', { class: claro(cpr) > .55 ? 'osc' : '', tabindex: 0, role: 'button', 'aria-label': cl ? `${n}: ${z ? `${cieloC(z.a.weather_code)[1]}, ${enteroJ(z.a.temperature_2m, ' grados')}` : 'sin datos del clima'}` : v === undefined ? n : `${n}: ${nombrar(v, m === 'h' ? 'D' : 'I')}${p === undefined || p === null ? '' : ', ' + PU[p]}`, onclick: f, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } } },
-        svg('path', { style: `fill:color-mix(in srgb,var(--jur) ${Math.round(claro(cpr) * 100)}%,var(--marca))`, d }), ...(!cl && p !== undefined && p !== null ? [svg('clipPath', { id: 'jur' + j }, svg('path', { d })), svg('path', { class: 'bor ' + PODIO[m][p], style: `--b:${COL_J[PODIO[m][p]]}`, d, 'clip-path': `url(#jur${j})` })] : []));
+      return svg('g', { class: claro(cpr) > .55 ? 'osc' : '', tabindex: 0, role: 'button', 'aria-label': cl ? `${n}: ${z ? `${cieloC(z.a.weather_code)[1]}, ${enteroJ(z.a.temperature_2m, ' grados')}` : 'sin datos del clima'}` : v === undefined ? n : `${n}: ${nombrar(v, m === 'h' ? 'D' : 'I')}${p >= 0 ? `, borde ${PODIO[m][p]}, de ${txR(RG[p])}` : ''}`, onclick: f, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } } },
+        svg('path', { style: `fill:color-mix(in srgb,var(--jur) ${Math.round(claro(cpr) * 100)}%,var(--marca))`, d }), ...(!cl && p >= 0 ? [svg('clipPath', { id: 'jur' + j }, svg('path', { d })), svg('path', { class: 'bor ' + PODIO[m][p], style: `--b:${COL_J[PODIO[m][p]]}`, d, 'clip-path': `url(#jur${j})` })] : []));
     }),
     ...P.map(([n, , , c]) => { // los textos van encima de todos los partidos; algunos se corren para que no se pisen con el vecino
       const cpr = CARTO_CPR[n] || n, [dx, dy] = CORRE_J[cpr] || [0, 0], x = +X(c[1]) + dx, y = +Y(c[0]) + dy, v = por[cpr], z = cl && JUR.clima && JUR.clima.d[cpr], g = { class: 'txj' + (claro(cpr) > .55 ? ' osc' : ''), 'aria-hidden': 'true' }, nom = svg('tspan', { class: 'c' }, corto ? cpr : n);
@@ -56,9 +54,9 @@ function jurisdiccion(cprs, alTocar) {
       if (!z) return svg('g', g, svg('text', { x: x.toFixed(1), y: y.toFixed(1) }, nom)); const X0 = x.toFixed(1), h = hoyClima(z);
       return svg('g', g, svg('text', { x: X0, y: (y - 27).toFixed(1) }, nom), svg('g', { transform: `translate(${(x - 42).toFixed(1)} ${(y - 24).toFixed(1)})` }, ...iconoCielo(z.a.weather_code, z.a.is_day)), svg('text', { class: 'g', x: (x + 21).toFixed(1), y: y.toFixed(1) }, enteroJ(z.a.temperature_2m, '°')), svg('text', { class: 'i', x: X0 }, svg('tspan', { x: X0, y: (y + 23).toFixed(1) }, mmJ(z.d.precipitation_sum[h])), svg('tspan', { x: X0, dy: '1.12em' }, `${rumboJ(z.a.wind_direction_10m)} ${enteroJ(z.a.wind_speed_10m)} km/h`)));
     }));
-  const cu = Object.values(pu), ley = m === 'h' ? ['Más hechos', 'Segundo', 'Tercero', 'Menos hechos'] : ['Más infracciones', 'Segundo', 'Tercero', 'Menos infracciones'], boton = (t, q) => el('button', { type: 'button', 'aria-pressed': String(m === q), onclick: () => { if (JUR.m !== q) irJ(q); } }, t);
+  const boton = (t, q) => el('button', { type: 'button', 'aria-pressed': String(m === q), onclick: () => { if (JUR.m !== q) irJ(q); } }, t);
   const pie = cl ? [el('span', {}, !JUR.clima ? Date.now() - JUR.mal < 6e4 ? 'No se pudo bajar el clima. Revisar la conexión a internet' : 'Bajando el clima...' : `Temperatura y viento de las ${horaClima()}, y lluvia de todo el día de hoy${climaViejo() && JUR.mal ? '. Sin conexión: es lo último que se bajó' : ''}`), JUR.clima ? el('span', {}, 'Datos: Open-Meteo.com') : null]
-    : [el('span', {}, m === 'h' ? 'Hechos (delitos), con todos los datos leídos' : 'Infracciones, con todos los datos leídos'), ley.map((t, q) => cu.includes(q) ? el('span', {}, el('i.bo', { style: `--b:${COL_J[PODIO[m][q]]}` }), t) : null), V.length ? el('span', {}, el('i'), PERFIL.vecinos) : null];
+    : [el('span', {}, m === 'h' ? 'Hechos (delitos), con todos los datos leídos' : 'Infracciones, con todos los datos leídos'), RG.map((r, q) => r[1] >= r[0] ? el('span', {}, el('i.bo', { style: `--b:${COL_J[PODIO[m][q]]}` }), txR(r)) : null).reverse(), V.length ? el('span', {}, el('i'), PERFIL.vecinos) : null];
   const f = el('figure', {}, s, el('div.jmod', { role: 'group', 'aria-label': 'Qué muestra el mapa' }, boton('Hechos', 'h'), boton('Infracciones', 'i'), boton('Clima', 'c')), el('figcaption', {}, pie)); f.rehacer = () => jurisdiccion(cprs, alTocar); girarJ(s); return f;
 }
 function cambiarJ() { const f = $('.porta figure'); if (!f || !f.rehacer) return null; const n = f.rehacer(); f.replaceWith(n); return n.querySelector('svg.juris'); }

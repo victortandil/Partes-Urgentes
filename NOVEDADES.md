@@ -1,3 +1,5 @@
+- Mapa principal: todos los partidos tienen color, según el rango en que están. Los rangos dividen en cuatro partes iguales desde cero hasta el que más tiene, y figuran en la leyenda
+- Mapa principal: líneas de color y de división más finas
 - La pantalla ya no se traba mientras se leen muchos mails: los partes que no cambiaron no se vuelven a analizar, lo pesado se hace de a pedazos y espera a que nadie esté tocando la pantalla. Mientras se lee, la lista se actualiza más espaciada y al terminar queda completa
 - Mapa principal: se da vuelta deslizando de costado, o con los botones, entre hechos, infracciones y clima. Cuenta todos los datos leídos. En hechos, borde rojo al que más tiene, naranja al segundo, amarillo al tercero y verde al que menos; en infracciones, al revés
 - Mapa principal: clima de cada partido con ícono, temperatura, lluvia del día y viento. Al tocarlo muestra más datos y los próximos días

@@ -151,7 +151,7 @@ dt{color:var(--tinta2);font-size:13px;padding-top:1px}dd{margin:0;overflow-wrap:
 .porta .dia{color:var(--oro);font-weight:600;margin:0 0 6px}.porta .res{font-size:clamp(19px,2.2vw,25px);font-weight:600;line-height:1.25;margin:0 0 8px;text-wrap:balance}.porta .det{color:#ffffffd1;margin:0 0 20px;max-width:52ch}
 .porta .acc2{display:flex;gap:10px;flex-wrap:wrap}.porta .acc2 button{min-height:44px;padding:0 18px;border-radius:6px;border:1px solid #ffffff66;background:transparent;color:#fff;font-weight:600}.porta .acc2 button.p{background:#fff;color:#12202e;border-color:#fff}
 .juris{width:100%;height:auto;max-height:430px;display:block}
-.juris g{cursor:pointer}.juris path{stroke:var(--marca);stroke-width:3;fill:var(--jur)}.juris g:hover path,.juris g:focus-visible path{stroke:var(--oro)}.juris g:focus{outline:none}
+.juris g{cursor:pointer}.juris path{stroke:var(--marca);stroke-width:1.5;fill:var(--jur)}.juris g:hover path,.juris g:focus-visible path{stroke:var(--oro)}.juris g:focus{outline:none}
 .juris text{fill:#fff;text-anchor:middle;font-weight:600;pointer-events:none}.juris .n{font-size:32px;font-weight:700}.juris .c{font-size:15px}
 .juris .osc text{fill:#12202e}
 .porta figure{margin:0}.porta figcaption{color:#ffffffc4;font-size:13px;text-align:center;margin-top:4px}
@@ -386,7 +386,7 @@ body[data-vista=mapa] #flota{bottom:74px}#vista{overscroll-behavior-y:contain}
 .elr{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--linea)}.elr>span:first-child{flex:1;min-width:0}.elr .sub{display:block}.elv{font-variant-numeric:tabular-nums;font-weight:600;max-width:45%;text-align:right}.elr .btn{flex:none}
 tr:has(>td>.selc)>td{vertical-align:middle}
 /* mapa principal: tres caras (hechos, infracciones y clima) que se dan vuelta deslizando de costado */
-.juris{touch-action:pan-y;user-select:none;-webkit-user-select:none}.juris path.bor,.juris g:hover path.bor,.juris g:focus-visible path.bor{fill:none;stroke:var(--b);stroke-width:12;stroke-linejoin:round;pointer-events:none}
+.juris{touch-action:pan-y;user-select:none;-webkit-user-select:none}.juris path.bor,.juris g:hover path.bor,.juris g:focus-visible path.bor{fill:none;stroke:var(--b);stroke-width:6;stroke-linejoin:round;pointer-events:none}
 .juris .txj{pointer-events:none}.juris .n{font-size:32px}.juris .i{font-size:14.5px}.juris .g{font-size:23px;font-weight:700}.juris.once .i{font-size:12px}.juris.once .g{font-size:19px}@media (max-width:760px){.juris .n{font-size:36px}.juris .c{font-size:19px}.juris .i{font-size:16px}.juris.once .n{font-size:27px}.juris.once .c{font-size:15.5px}.juris.once .i{font-size:13px}}
 .juris.cl g:not(.txj) path{cursor:pointer}.jmod{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.jmod button{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid #ffffff66;background:#0c1a2c66;color:#fff;font:inherit;font-size:14px;cursor:pointer}.jmod button[aria-pressed=true]{background:#fff;color:#12202e;font-weight:600}
 .porta figcaption i.bo{background:none;border:3px solid var(--b)}
