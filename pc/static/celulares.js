@@ -37,7 +37,8 @@ AL_ARMAR.push(avisoVersion);
 let ABIERTA = false, MIRANDO = null;
 AL_ARMAR.push(() => {
   const l = S.est.leyendo; if (!gestiona()) return;
-  franja('fleer', l ? l[1] ? textoLee(l) : { t: 'Contando los mails', sub: `${milP(l[0])} encontrados`, tipo: 'lee' } : ''); if (!document.querySelector('.act.gira')) leyendoAhora(l);
+  if (S.est.pausa) { ABIERTA = true; franja('fleer', franjaPausa(S.est.pausa), botonPausa(true)); if (!document.querySelector('.act.gira')) leyendoAhora(false); return; }
+  franja('fleer', l ? l[1] ? textoLee(l) : { t: 'Contando los mails', sub: `${milP(l[0])} encontrados`, tipo: 'lee' } : '', botonPausa(false)); if (!document.querySelector('.act.gira')) leyendoAhora(l);
   if (l && !MIRANDO) MIRANDO = setTimeout(() => { MIRANDO = null; refrescar(false); }, 4000);
   if (!ABIERTA && S.est.correo_listo) { ABIERTA = true; api('correo/leer', 'POST', {}).then(r => { refrescar(false); if (r.nuevo) avisar(r.nuevo === 1 ? 'Llegó 1 parte nuevo.' : `Llegaron ${r.nuevo} partes nuevos.`); }).catch(() => refrescar(false)); setTimeout(() => refrescar(false), 6000); }
 });

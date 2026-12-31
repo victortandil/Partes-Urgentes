@@ -39,7 +39,7 @@ http.createServer((q, r) => {
     if (q.url.startsWith('/eco')) { const t = salida.get(q.url); salida.delete(q.url); return fin(t ? 200 : 404, t || ''); }
     if (q.url === '/exec' && q.method === 'POST') {
       if (modo === 'ingreso') return fin(200, '<html>accounts.google.com</html>', { 'Content-Type': 'text/html' }); if (modo === 'caido') return fin(500, 'x');
-      if (!/^text\/plain/.test(q.headers['content-type'] || '')) return fin(400, 'x'); const t = JSON.parse(b).t; if (t in cuenta) cuenta[t]++;
+      if (!/^text\/plain/.test(q.headers['content-type'] || '')) return fin(400, 'x'); const t = JSON.parse(b).t; if (t in cuenta) cuenta[t]++; if (modo === 'lento' && t === 'bajar') { const h = Date.now() + 350; while (Date.now() < h); } // para que la lectura dure
       const fr = /^(minuto|dia):(\d+)$/.exec(modo); if (fr && (t === 'datos' || t === 'bajar') && +fr[2] > 0) { modo = `${fr[1]}:${fr[2] - 1}`; const k = '/eco?' + crypto.randomUUID(); salida.set(k, JSON.stringify({ error: 'gmail', detalle: fr[1] === 'dia' ? 'Service invoked too many times for one day: gmail.' : "API call to gmail.users.messages.get failed with error: Quota exceeded for quota metric 'Queries' and limit 'Queries per minute per user'" })); return fin(302, '', { Location: k }); }
       CTX.pedido = b; const o = vm.runInContext('doPost({ postData: { contents: pedido } })', CTX).t, k = '/eco?' + crypto.randomUUID(); salida.set(k, o); return fin(302, '', { Location: k });
     }

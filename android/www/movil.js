@@ -128,12 +128,18 @@ async function pedir(t, d, b) { // con varias casillas, el identificador dice de
   if (!b || !b.t) return pedirA(t, d, b); const sin = i => i.slice(b.t.length + 1), con = i => b.t + ':' + i, e = { ...d }; if (d.id) e.id = sin(d.id); if (d.ids) e.ids = d.ids.map(sin); const r = await pedirA(t, e, b);
   if (r.ids) r.ids = r.ids.map(con); if (r.mails) r.mails.forEach(m => { m.id = con(m.id); }); if (r.hilos) r.hilos.forEach(o => { o.id = con(o.id); o.hilo = con(o.hilo); }); return r;
 }
+// la pausa queda guardada en el teléfono: vale también para la lectura en segundo plano. No frena lo que se busca o se abre a mano
+const pausada = () => { try { return JSON.parse(guardado.leer('pausaLee') || 'null'); } catch { return null; } }, sigueLee = () => { if (corriendo && pausada()) throw new Corte('La lectura está en pausa.', 'pausa'); };
+async function pausarCel(si) {
+  if (si) { const a = avanceCel(); guardado.poner('pausaLee', JSON.stringify({ x: a && a[1] ? a.slice(0, 2) : null })); barra(); return {}; }
+  guardado.poner('pausaLee', null); S.est.pausa = null; if (corriendo) await corriendo.catch(() => { }); sincronizar(); barra(); return {};
+}
 async function pedirA(t, d0, b) {
   const { libre, ...d } = d0; // contar no hace fila detrás de las descargas: gasta muy poco
   let frenos = 0;
   let ult = new Corte('Google no responde en este momento. La lectura sigue desde donde quedó.');
   for (let i = 0; i < 3; i++) {
-    if (i) await esperar(EN_PRUEBA ? 400 : 2500 * i); if (!VIN) throw new Corte('Lectura detenida.'); if (libre) ritmoDe(b.t).usos.push([Date.now(), gasto(t, d)]); else await cupo(gasto(t, d), ritmoDe(b.t));
+    sigueLee(); if (i) await esperar(EN_PRUEBA ? 400 : 2500 * i); if (!VIN) throw new Corte('Lectura detenida.'); if (libre) ritmoDe(b.t).usos.push([Date.now(), gasto(t, d)]); else await cupo(gasto(t, d), ritmoDe(b.t)); sigueLee();
     const c = new AbortController(), r = setTimeout(() => c.abort(), 330000); let j;
     try { const x = await fetch(b.u, { method: 'POST', body: JSON.stringify({ k: VIN.k, t, e: eqId(), ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: c.signal, cache: 'no-store', credentials: 'omit' }); j = await x.json(); }
     catch (e) { ult = navigator.onLine === false || e instanceof TypeError ? new Corte('Sin conexión con Google.', 'red') : new Corte('El lector de la casilla respondió algo inesperado. Revisarlo desde la PC, Ajustes, Casilla de Gmail.'); continue; } finally { clearTimeout(r); }
@@ -171,9 +177,9 @@ let HUE = null; async function repetido(b, m, id) { // el mismo archivo reenviad
 let CUENTA = null; const MUES = [];
 async function contarTodo() {
   const l = activas().filter(b => mesesLeer().some(d => !BD.mem.meta.has(mtDe(b, claveMes(d))))); if (!l.length) return; const c = CUENTA = { ids: new Set(), fin: false }; MUES.length = 0;
-  const una = async b => { let pag; do { let r, k = 0; for (;;) try { r = await pedir('listar', { ...((BD.mem.meta.get(mtDe(b, 'version')) || 1) >= 2 ? { xls: true, omitir: omitirX().source } : {}), desde: seg(mesesLeer().pop()), pag, libre: true }, b); break; } catch (e) { if (CUENTA !== c || !VIN || ++k > 4) throw e; await esperar(EN_PRUEBA ? 300 : 20000 * k); } r.ids.forEach(i => c.ids.add(i)); pag = r.pag; if (CUENTA !== c || !VIN) return; } while (pag); };
+  const una = async b => { let pag; do { let r, k = 0; for (;;) try { r = await pedir('listar', { ...((BD.mem.meta.get(mtDe(b, 'version')) || 1) >= 2 ? { xls: true, omitir: omitirX().source } : {}), desde: seg(mesesLeer().pop()), pag, libre: true }, b); break; } catch (e) { if (CUENTA !== c || !VIN || e.tipo === 'pausa' || ++k > 4) throw e; await esperar(EN_PRUEBA ? 300 : 20000 * k); } r.ids.forEach(i => c.ids.add(i)); pag = r.pag; if (CUENTA !== c || !VIN) return; } while (pag); };
   try { await Promise.all(l.map(una)); if (CUENTA === c && VIN) { c.fin = true; BD.poner('meta', 'cuentaT', c.ids.size); barra(); } }
-  catch (e) { if (CUENTA === c) c.falla = true; if (VIN) Registro.anotar('lectura', 'contar los mails', e.message); } // sin el total se sigue leyendo igual
+  catch (e) { if (CUENTA === c) c.falla = true; if (VIN && e.tipo !== 'pausa') Registro.anotar('lectura', 'contar los mails', e.message); } // sin el total se sigue leyendo igual
 }
 function avanceCel() { // [revisados, total, segundos que faltan], o nada si todavía no se sabe el total
   if (!CUENTA) return null; if (!CUENTA.fin) { const T = BD.mem.meta.get('cuentaT'); if (!T) return null; let y = 0; for (const m of BD.mem.mails.values()) if (m.listo && !m.env && !m.manual) y++; return y < T ? [y, T, null] : null; } if (!CUENTA.ids.size) return null; const t = CUENTA.ids.size; let n = 0; for (const i of CUENTA.ids) { const m = BD.mem.mails.get(i); if (m && m.listo) n++; }
@@ -311,7 +317,7 @@ const MESN = 'enero febrero marzo abril mayo junio julio agosto septiembre octub
 const atras = () => +(guardado.leer('meses') || 12), cuantosMeses = () => atras() === 12 ? 12 : atras() + 1; // el mes en curso y los anteriores
 const mesesLeer = () => { const h = new Date(); return Array.from({ length: cuantosMeses() }, (_, i) => new Date(h.getFullYear(), h.getMonth() - i, 1)); }, claveMes = d => `mes-${d.getFullYear()}-${d.getMonth()}`;
 function sincronizar() {
-  if (corriendo) return corriendo; if (!VIN) return Promise.resolve(0);
+  if (corriendo) return corriendo; if (!VIN) return Promise.resolve(0); if (pausada()) { SIN.estado = 'pausa'; SIN.error = ''; barra(); return Promise.resolve(0); }
   return corriendo = (async () => {
     SIN.error = ''; SIN.pausa = false; SIN.mes = null; SIN.estado = 'leyendo'; const leidaPU = b => BD.mem.meta.get(mtDe(b, 'ultima')) && mesesLeer().every(d => BD.mem.meta.has(mtDe(b, claveMes(d)))), empPU = activas().filter(b => !leidaPU(b)), todasPU = empPU.length === activas().length; if (!todasPU && !BD.mem.meta.get('puAvis')) avisarPU(true); // la primera lectura de una casilla no se avisa, y una que no conecta no frena los avisos de las otras
     CUENTA = null; contarTodo(); barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
@@ -331,10 +337,10 @@ function sincronizar() {
       }
       BD.poner('meta', MT('ultima'), +h);
     } catch (e) {
-      if (e.tipo === 'clave' && !caja.t) { LEE = null; corriendo = null; if (NP) NP.despierto(false); await bloquear(); return 0; } if (!VIN) break;
+      if (e.tipo === 'clave' && !caja.t) { LEE = null; corriendo = null; if (NP) NP.despierto(false); await bloquear(); return 0; } if (!VIN) break; if (e.tipo === 'pausa') { SIN.estado = 'pausa'; break; }
       if (!(e instanceof Corte)) { console.error(e); anotarFalla(e, 'lectura de la casilla'); } else Registro.anotar(e.tipo === 'red' ? 'conexion' : 'lectura', 'casilla', e.message); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = (varias() ? `${caja.c}: ` : '') + (e.tipo === 'clave' ? 'el lector de esta casilla tiene otro código.' : e instanceof Corte ? e.message : 'la lectura se cortó. Se vuelve a intentar en la próxima.').replace(/^./, c => varias() ? c : c.toUpperCase()); if (e.tipo === 'red') break;
     } }
-    if (VIN && !SIN.error) SIN.estado = 'listo'; LEE = null; SIN.mes = null; corriendo = null; CUENTA = null; if (NP) NP.despierto(false);
+    if (VIN && !SIN.error && SIN.estado !== 'pausa') SIN.estado = 'listo'; LEE = null; SIN.mes = null; corriendo = null; CUENTA = null; if (NP) NP.despierto(false);
     if (VIN) mostrar(); if (VIN) try { const fin = empPU.some(leidaPU); if (fin || !todasPU) avisarPU(fin); } catch (e) { anotarFalla(e, 'avisos de partes'); } const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => anotarFalla(e, 'resumen de la mañana')), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => anotarFalla(e, 'copia automática')), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => anotarFalla(e, 'alertas')), 300); return nv;
   })();
 }
@@ -343,23 +349,24 @@ const horaDe = t => t ? `${fch(iso(new Date(t)))} ${new Date(t).toTimeString().s
 let NUEVOS = 0, dicho = '';
 function contarEstado() {
   if (!N || !N.estado || !VIN) return; const f = faltan(true).length, u = BD.mem.meta.get('ultima'), h = u ? new Date(u).toTimeString().slice(0, 5) : '', nv = NUEVOS ? `${NUEVOS} ${NUEVOS === 1 ? 'parte nuevo' : 'partes nuevos'} sin ver. ` : '';
-  const avN = SIN.estado === 'leyendo' && mesesLeer().some(faltaMes) && avanceCel(), [t, x] = SIN.estado === 'leyendo' ? ['leyendo', avN ? `Leyendo: ${textoLee(avN).t}` : f ? `Leyendo la casilla: ${f} ${f === 1 ? 'mail' : 'mails'} en cola` : 'Buscando partes nuevos'] : SIN.estado === 'sinred' ? ['error', `${nv}Sin conexión.${h ? ` Última lectura ${h}` : ''}`] : SIN.estado === 'error' ? ['error', `${nv}No se pudo leer. Se reintenta en la próxima`] : ['espera', `${nv}En espera.${h ? ` Última lectura ${h}` : ''}`];
+  const avN = SIN.estado === 'leyendo' && mesesLeer().some(faltaMes) && avanceCel(), [t, x] = pausada() ? ['espera', `${nv}Lectura en pausa. No entran partes nuevos`] : SIN.estado === 'leyendo' ? ['leyendo', avN ? `Leyendo: ${textoLee(avN).t}` : f ? `Leyendo la casilla: ${f} ${f === 1 ? 'mail' : 'mails'} en cola` : 'Buscando partes nuevos'] : SIN.estado === 'sinred' ? ['error', `${nv}Sin conexión.${h ? ` Última lectura ${h}` : ''}`] : SIN.estado === 'error' ? ['error', `${nv}No se pudo leer. Se reintenta en la próxima`] : ['espera', `${nv}En espera.${h ? ` Última lectura ${h}` : ''}`];
   if (dicho !== t + x) { dicho = t + x; N.estado(t, x); }
 }
 window.__leer = () => { if (VIN) { dicho = ''; sincronizar(); } else if (N && N.servicio) N.servicio(false); };
 function barra() {
   contarEstado(); if (!$('#marco')) return; const f = faltan(true).length, u = BD.mem.meta.get('ultima'), nm = mesesLeer().filter(faltaMes).length;
-  const lee = SIN.estado === 'leyendo', tot = cuantosMeses(); leyendoAhora(lee);
+  const lee = SIN.estado === 'leyendo', tot = cuantosMeses(); const pz = pausada(), bp = botonPausa(false); S.est.pausa = pz; leyendoAhora(lee && !pz);
   franja('fcopia', u || nm < tot ? '' : { t: '¿Le pasaron una copia de los datos?', sub: 'Abrirla evita leer todo de nuevo' }, el('button.btn', { onclick: () => elegirCopia() }, 'Abrir copia'));
-  if (lee && SIN.pausa) return franja('fred', { t: 'Google pide ir más despacio', sub: `Sigue sola en un minuto. ${HECHOS.length} hechos cargados`, tipo: 'lee' });
+  if (pz) return franja('fred', franjaPausa(pz), botonPausa(true));
+  if (lee && SIN.pausa) return franja('fred', { t: 'Google pide ir más despacio', sub: `Sigue sola en un minuto. ${HECHOS.length} hechos cargados`, tipo: 'lee' }, bp);
   if (lee && u && !nm && !f) return franja('fred', ''); // una revisión corta: alcanza con la línea que se mueve en la cabecera
-  const av = lee && nm && avanceCel(); if (av) { const x = textoLee(av); return franja('fred', { ...x, sub: `${x.sub}. ${HECHOS.length} hechos cargados. Se puede minimizar` }); }
-  if (lee && nm) { const p = 100 * (tot - nm) / tot, c = CUENTA && !CUENTA.falla; return franja('fred', { t: `${Math.floor(p)} % de los meses${c ? '. Contando los mails' : ''}`, sub: `${c && CUENTA.ids.size ? `${milP(CUENTA.ids.size)} encontrados. ` : ''}${HECHOS.length} hechos cargados. ${nm === 1 ? 'Falta 1 mes' : `Faltan ${nm} meses`}`, pct: Math.max(1, p), color: true, tipo: 'lee' }); }
-  if (lee) return franja('fred', { t: `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}${varias() && LEE ? ` de ${LEE.o || LEE.c}` : ''}`, sub: `${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}${nm ? `. ${nm === 1 ? 'Falta 1 mes' : `Faltan ${nm} meses`}. Se puede minimizar` : ''}`, pct: nm ? 100 * (tot - nm) / tot : null, tipo: 'lee' });
+  const av = lee && nm && avanceCel(); if (av) { const x = textoLee(av); return franja('fred', { ...x, sub: `${x.sub}. ${HECHOS.length} hechos cargados. Se puede minimizar` }, bp); }
+  if (lee && nm) { const p = 100 * (tot - nm) / tot, c = CUENTA && !CUENTA.falla; return franja('fred', { t: `${Math.floor(p)} % de los meses${c ? '. Contando los mails' : ''}`, sub: `${c && CUENTA.ids.size ? `${milP(CUENTA.ids.size)} encontrados. ` : ''}${HECHOS.length} hechos cargados. ${nm === 1 ? 'Falta 1 mes' : `Faltan ${nm} meses`}`, pct: Math.max(1, p), color: true, tipo: 'lee' }, bp); }
+  if (lee) return franja('fred', { t: `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}${varias() && LEE ? ` de ${LEE.o || LEE.c}` : ''}`, sub: `${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}${nm ? `. ${nm === 1 ? 'Falta 1 mes' : `Faltan ${nm} meses`}. Se puede minimizar` : ''}`, pct: nm ? 100 * (tot - nm) / tot : null, tipo: 'lee' }, bp);
   const otra = el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar'); if (SIN.estado === 'sinred') return franja('fred', { t: 'Sin conexión', sub: u ? `Partes al ${horaDe(u)}` : '', tipo: 'mal' }, otra);
   franja('fred', SIN.estado === 'error' ? { t: 'No se pudo leer la casilla', sub: SIN.error, tipo: 'mal' } : '', otra);
 }
-actualizarPartes = async () => { const n = await sincronizar(); if (!VIN) return; if (SIN.error) throw new Error(SIN.error); avisar(n ? n === 1 ? 'Llegó 1 parte nuevo.' : `Llegaron ${n} partes nuevos.` : 'No hay partes nuevos.'); };
+actualizarPartes = async () => { if (pausada()) return pausarCel(false); const n = await sincronizar(); if (!VIN) return; if (SIN.error) throw new Error(SIN.error); avisar(n ? n === 1 ? 'Llegó 1 parte nuevo.' : `Llegaron ${n} partes nuevos.` : 'No hay partes nuevos.'); };
 AL_ARMAR.push(barra);
 addEventListener('online', () => setTimeout(() => { if (VIN && SIN.estado === 'sinred') window.__leer(); }, 3000)); // vuelve internet: retoma sin esperar el turno
 // lo que anotó Android mientras la app no estaba: cierres, falta de memoria, pantalla trabada
@@ -375,7 +382,7 @@ function limpiarEntrada(d) {
 const WEBS = new Map(); let WEBN = 0; window.__web = (n, b, t) => { const f = WEBS.get(n); WEBS.delete(n); if (f) f(b, t); };
 window.API_PROPIA = async (ruta, metodo, d) => {
   const [a, id, sub] = ruta.split('/');
-  if (ruta === 'estado') { const u = BD.mem.meta.get('ultima'); return { instalado: true, local: true, demo: false, tipos_no: [...noLee()], cas_l: casillas().map(b => ({ t: b.t, n: b.o || (b.t ? 'Otra oficina' : 'Principal'), c: b.c, no: casNo().has(b.t) })), carga: SIN.estado === 'leyendo' && mesesLeer().some(faltaMes), version: VERSION_APP, usuario: { id: 1, usuario: VIN.n, nombre: VIN.n, rol: 'coordinacion', cpr: null }, cprs: Lector.cprs, tipos: Lector.tipos, contravenciones: Lector.contravenciones, otras: Lector.otras, marca: String(marca), correo_listo: true, lector_version: BD.mem.meta.get('version') || 1, lector_viejo: !!u && (BD.mem.meta.get('version') || 1) < VERSION_LECTOR, pendientes: HECHOS.filter(h => h.estado === 'revisar').length + PENDIENTES.length, lectura: SIN.error ? { ok: false, error: SIN.error, cuando: '' } : u ? { ok: true, cuando: `${iso(new Date(u))} ${new Date(u).toTimeString().slice(0, 5)}` } : null }; }
+  if (ruta === 'estado') { const u = BD.mem.meta.get('ultima'); return { instalado: true, local: true, demo: false, tipos_no: [...noLee()], cas_l: casillas().map(b => ({ t: b.t, n: b.o || (b.t ? 'Otra oficina' : 'Principal'), c: b.c, no: casNo().has(b.t) })), pausa: pausada(), carga: SIN.estado === 'leyendo' && mesesLeer().some(faltaMes), version: VERSION_APP, usuario: { id: 1, usuario: VIN.n, nombre: VIN.n, rol: 'coordinacion', cpr: null }, cprs: Lector.cprs, tipos: Lector.tipos, contravenciones: Lector.contravenciones, otras: Lector.otras, marca: String(marca), correo_listo: true, lector_version: BD.mem.meta.get('version') || 1, lector_viejo: !!u && (BD.mem.meta.get('version') || 1) < VERSION_LECTOR, pendientes: HECHOS.filter(h => h.estado === 'revisar').length + PENDIENTES.length, lectura: SIN.error ? { ok: false, error: SIN.error, cuando: '' } : u ? { ok: true, cuando: `${iso(new Date(u))} ${new Date(u).toTimeString().slice(0, 5)}` } : null }; }
   if (a === 'hechos') {
     if (!id && metodo === 'GET') return HECHOS.map(h => ({ ...h, imputados: h.personas.filter(p => p.rol === 'Imputado').length, gente: h.personas.map(p => `${p.nombre || ''} ${p.dni || ''}`).join(' ') })).sort((x, y) => (y.fecha || '9').localeCompare(x.fecha || '9') || (y.hora || '').localeCompare(x.hora || ''));
     if (!id) { const o = limpiarEntrada(d); if (!o.cpr || !o.fecha || !o.tipo) falla('Completar al menos CPR, fecha y tipo de hecho.'); if (o.nro && !o.anio) o.anio = +o.fecha.slice(0, 4); const n = Date.now(); BD.poner('edits', 'manual-' + n, { nuevo: true, id: n, datos: o, personas: d.personas, visto: 0 }); armar(); marca++; return { id: n }; }
@@ -393,6 +400,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   if (ruta === 'avisos/probar') { if (!N || !N.pu) return { icono: false }; const id = Date.now(); N.pu(String(id), d.grave ? 'PRUEBA: parte grave' : 'PRUEBA: nuevo delito', 'Así se ve y se escucha el aviso.', !!d.grave); if (d.grave) { const l = BD.mem.meta.get('puPend') || []; BD.poner('meta', 'puPend', [...l, { id, grave: ['robo'], titulo: 'PRUEBA: parte grave', texto: 'Así se ve y se escucha el aviso.', cpr: '', cuando: '' }]); setTimeout(traerAvisos, 500); } return {}; }
   if (ruta === 'equipos') { if (metodo === 'PUT') { const n = String(d.n || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (n.length < 2) falla('Escribir un nombre.'); VIN.n = n; guardaVin(); return { ok: true }; } return equiposCel(); }
   if (ruta === 'config/tipos') { const no = TIPOS_M.map(x => x[0]).filter(k => (d.no || []).includes(k)); if (no.length === TIPOS_M.length) falla('Marcar al menos un tipo.'); let cb = false; if (d.cas) { const cn = casillas().map(b => b.t).filter(t => d.cas.includes(t)); if (cn.length === casillas().length) falla('Marcar al menos una casilla.'); cb = [...casNo()].some(t => !cn.includes(t)); guardado.poner('casNo', JSON.stringify(cn)); } const v = ponerTipos(no); if (cb && !corriendo) sincronizar(); return { ok: true, vuelven: v }; }
+  if (ruta === 'correo/pausa') return pausarCel(!!d.si);
   if (ruta === 'chip') return { hay: !(N && N.telefono) || N.telefono() };
   if (ruta === 'recursos') return RECURSOS;
   if (ruta === 'lectura') { // cuántos mails se revisaron, cuántos dejaron algo cargado y cuántos quedaron afuera
@@ -534,7 +542,7 @@ function abrirCodigo(t) {
   return j;
 }
 async function vincularCon(t) {
-  const j = abrirCodigo(t);
+  const j = abrirCodigo(t); guardado.poner('pausaLee', null);
   const cas = String(j.c || ''); if (BD.mem.meta.has('casilla') && BD.mem.meta.get('casilla') !== cas) await BD.vaciar('docs', 'mails', 'edits', 'meta'); BD.poner('meta', 'casilla', cas);
   VIN = { u: j.u, k: j.k, n: String(j.n || 'Celular').slice(0, 60), c: cas, o: String(j.o || '').slice(0, 40), mas: (Array.isArray(j.mas) ? j.mas : []).filter(b => b && URL_LEC(b.u) && b.c).slice(0, 14).map(b => ({ u: b.u, c: String(b.c), o: String(b.o || '').slice(0, 40), t: marcaCas(b.c) })) }; guardado.poner('vinculo', JSON.stringify(VIN)); S.vista = 'inicio'; armar(); await arrancar(); if (N && N.servicio) N.servicio(true); sincronizar(); copiaRecibida();
 }

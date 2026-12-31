@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -141,8 +142,13 @@ def marca(direccion_):
     return f"k{h:08x}"
 
 
+PAUSA, HILO = threading.Event(), threading.local()  # la pausa frena solo la lectura, no lo que se busca o se abre a mano
+
+
 def hablar(conf, tipo, **d):
     """Pide a la casilla de conf. Si no es la principal, los identificadores entran y salen con su marca."""
+    if PAUSA.is_set() and getattr(HILO, "lee", False):
+        raise ErrorCorreo("La lectura está en pausa.")
     t = conf.get("tag")
     if not t:
         return pedir(conf["url"], conf["clave"], tipo, **d)

@@ -96,18 +96,12 @@ function enElTiempo() {
   const cara = si => bt.replaceChildren(ico(si ? 'pausa' : 'tocar'), si ? 'Pausar' : 'Reproducir'), parar = () => { if (TIEMPO) clearInterval(TIEMPO.r); TIEMPO = { r: 0 }; cara(false); }, andar = () => { if (act >= pasos.length - 1) pon(0); cara(true); if (TIEMPO) clearInterval(TIEMPO.r); TIEMPO = { r: setInterval(() => { if (!MAPA || CAPA !== capa || document.hidden) return MAPA && CAPA === capa ? null : cortarTiempo(); if (act >= pasos.length - 1) return parar(); pon(act + 1); }, 800) }; };
   $('#encima').replaceChildren(el('div.linet', {}, el('div', {}, tx, nu), rng, el('div.linea', {}, bt, el('button.btn', { onclick: () => verMapa() }, 'Salir')))); pon(0); conMov() ? andar() : cara(false);
 }
-// ---- Inicio según la hora, con la luna que hay esa noche y los hechos recientes en su lugar
-const faseLuna = d => (((d - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % 29.530588 + 29.530588) % 29.530588 / 29.530588;
-const momentoVi = h => h < 6 || h >= 21 ? 'noche' : h < 8 ? 'alba' : h < 19 ? 'dia' : 'tarde';
-function cielo(d = new Date()) {
-  const m = momentoVi(d.getHours()), f = faseLuna(d), c = el('div.cielo.' + m, { 'aria-hidden': 'true' }); if (m !== 'noche') return c; const r = 15, k = Math.cos(2 * Math.PI * f), cre = f < .5; // en el hemisferio sur la creciente se ilumina del lado izquierdo
-  const luz = `M0 ${-r}A${r} ${r} 0 0 ${cre ? 0 : 1} 0 ${r}A${Math.abs(k * r).toFixed(1)} ${r} 0 0 ${(k > 0) === cre ? 1 : 0} 0 ${-r}Z`; c.append(svg('svg', { viewBox: '-20 -20 40 40', class: 'luna' }, svg('circle', { r, class: 'osc' }), svg('path', { d: luz })), ...Array.from({ length: 16 }, (_, i) => el('i', { style: `left:${(i * 61 + 7) % 97}%;top:${(i * 37 + 5) % 46}%;animation-delay:${i * 40}ms;opacity:${.35 + (i % 4) * .15}` }))); return c;
-}
+// ---- Inicio: los hechos recientes en su lugar. El fondo queda quieto: no se mueve ni cambia con la hora
 const jurisdiccion0 = jurisdiccion; jurisdiccion = function (...a) {
   const f = jurisdiccion0(...a), s = f.querySelector('svg.juris'); if (JUR.m !== 'h') return f; regla(() => { const P = CARTO.partidos.filter(p => p[1] || OLAVARRIA[p[0]]), pts = P.flatMap(p => p[2].flat()), k = Math.cos(37 * Math.PI / 180), x0 = Math.min(...pts.map(p => p[1])), y0 = Math.min(...pts.map(p => p[0])), y1 = Math.max(...pts.map(p => p[0])), e = 460 / (y1 - y0), lim = iso(mas(new Date(), -6)); const l = S.hechos.filter(h => esDelito(h) && h.fecha && h.fecha >= lim && h.fecha <= iso(new Date()) && POLI[h.cpr] && sinRep(h) && (S.u.rol !== 'cpr' || h.cpr === S.u.cpr)).slice(0, 12); if (!l.length) return; s.append(...l.map((h, i) => svg('g', { class: 'lat', transform: `translate(${((h.lon - x0) * k * e).toFixed(1)} ${((y1 - h.lat) * e).toFixed(1)})` }, svg('circle', { r: 7, class: 'on', style: `animation-delay:${i * 120}ms` }), svg('circle', { r: 5.5 })))); const c = f.querySelector('figcaption'); c.append(el('span', {}, el('i.pt'), 'Lugar de los hechos de la semana')); }); return f;
 };
 const verInicio0 = verInicio; verInicio = function (e) {
-  verInicio0(e); const p = $('.porta'); if (p) p.insertBefore(cielo(), p.children[1] || null);
+  verInicio0(e);
   regla(() => { const ks = [...document.querySelectorAll('#vista .kpis .kpi')], b = S.hechos.filter(h => h.fecha && h.fecha <= iso(new Date())); [esDelito, contrav].forEach((g, i) => { const v = porSemana(b.filter(g)); if (ks[i] && v.some(Boolean)) ks[i].append(chispa(v)); }); });
 };
 // ---- gráficos que se tocan

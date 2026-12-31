@@ -1,3 +1,5 @@
+- Botón de pausa en la barra de lectura: frena todas las casillas hasta tocar continuar, y sigue desde donde quedó
+- Pantalla principal: el fondo queda quieto, sin acercamiento ni cambios según la hora
 - Mapa principal: se quitaron los bordes de colores
 - Intervalo de tiempo general: el mapa principal y las demás pantallas muestran el año en curso, y cada 1 de enero arrancan de cero. Lo anterior queda guardado para consultar
 - El intervalo se cambia con el botón del año, debajo del mapa, o en Ajustes. No cambia desde cuándo se leen los mails

@@ -16,3 +16,8 @@ async function verLectura() {
     el('h3', {}, 'Antes del período'), antes, el('p.sub', { style: 'margin-top:14px' }, 'Se busca en todo el correo, también en lo archivado y en las etiquetas. No se miran Spam ni Papelera, ni los mails sin adjuntos.')], []);
 }
 const botonLectura = () => el('div', { style: 'margin-top:10px' }, el('button.btn', { onclick: intentar(verLectura) }, 'Ver resumen de la lectura'));
+
+// pausa de la lectura de todas las casillas. Queda así hasta que se toca continuar, aunque se cierre la app
+async function ponerPausa(si) { S.est.pausa = si ? { x: S.est.leyendo && S.est.leyendo[1] ? S.est.leyendo.slice(0, 2) : null } : null; const r = await api('correo/pausa', 'POST', { si }); if (!window.MOVIL) await refrescar(false); if (!si) setTimeout(() => leerDocs(), 3000); return r; }
+const botonPausa = p => el('button.bpau', { type: 'button', title: p ? 'Continuar la lectura' : 'Pausar la lectura', 'aria-label': p ? 'Continuar la lectura de los mails' : 'Pausar la lectura de los mails', onclick: e => { e.stopPropagation(); return intentar(() => ponerPausa(!p))(e); } }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: p ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z', fill: 'currentColor' })));
+const franjaPausa = x => { const p = x && x.x && x.x[1] ? 100 * x.x[0] / x.x[1] : null; return { t: `Lectura en pausa${p === null ? '' : `, ${Math.floor(p)} %`}`, sub: 'No entran partes ni avisos nuevos hasta continuar', pct: p, color: p !== null, saca: () => {} }; };

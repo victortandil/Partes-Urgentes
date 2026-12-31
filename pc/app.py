@@ -131,6 +131,8 @@ with abrir() as _c:
     if not cfg(_c, "secreto"):
         cfg_poner(_c, "secreto", secrets.token_hex(32))
     _SECRETO = cfg(_c, "secreto")
+    if cfg(_c, "pausa"):
+        casilla.PAUSA.set()
 
 app = Flask(__name__, static_folder=None)
 app.secret_key = _SECRETO
@@ -491,6 +493,11 @@ def sin_leer(x):
 def leer_correo(quien="automático"):
     if not LECTURA.acquire(timeout=1):
         return {"error": "Ya se está leyendo la casilla. Los partes van apareciendo a medida que se leen."}
+    if casilla.PAUSA.is_set():
+        LECTURA.release()
+        return {"pausa": True}
+    casilla.HILO.lee = True
+    parar = lambda: PARAR.is_set() or casilla.PAUSA.is_set()
     c, siguen, empiezan = abrir(), [], []
     try:
         try:
@@ -514,6 +521,8 @@ def leer_correo(quien="automático"):
         cuenta = {"nuevo": 0, "actualizado": 0, "repetido": 0, "pendiente": 0, "planilla": 0, "cumplimiento": 0, "radiograma": 0}
 
         def procesar(info, adj):
+            if casilla.PAUSA.is_set():
+                raise correo.ErrorCorreo("La lectura está en pausa.")
             antes = dict(cuenta)
             for i in range(6):  # base ocupada: se deshace ese mail y se vuelve a intentar entero, para no perder un parte
                 try:
@@ -597,10 +606,10 @@ def leer_correo(quien="automático"):
                 for conf in [x for x in todas if sin_leer(x)]:
                     try:
                         van = sum(len(x.get("_lista") or ()) for x in todas)
-                        conf["_lista"] = casilla.contar(conf, PARAR.is_set, lambda n: AVANCE.update(x=[van + n, 0, None]))
+                        conf["_lista"] = casilla.contar(conf, parar, lambda n: AVANCE.update(x=[van + n, 0, None]))
                         ya[conf.get("tag", "")] = sum(1 for i in conf["_lista"] if visto(i))
                     except Exception as e:  # contar es un dato de más: si falla, se lee igual y la falla se informa ahí
-                        if PARAR.is_set():
+                        if parar():
                             raise
                         logging.warning("Contar los mails: %s", e)
                 ritmo.total, antes_ = sum(len(x.get("_lista") or ()) for x in todas), 0
@@ -624,7 +633,7 @@ def leer_correo(quien="automático"):
                         cuenta["mails"] = cuenta.get("mails", 0) + casilla.leer_nuevos(
                             conf, visto,
                             lambda de: (remitentes.get(canon(email.utils.parseaddr(de)[1])) if remitentes else None) or casilla.cpr_de(de),
-                            procesar, anotar, avance, PARAR.is_set)
+                            procesar, anotar, avance, parar)
                         try:
                             faltan_origen(c, conf, len(todas))
                         except Exception as e:  # es un dato de más: no puede frenar la lectura
@@ -674,7 +683,7 @@ def leer_correo(quien="automático"):
                                 c.execute("INSERT OR IGNORE INTO definitivos(id) VALUES(?)", (i,))
                                 c.commit()
                             if "par" not in no:
-                                casilla.leer_definitivos(conf, lambda i: c.execute("SELECT 1 FROM definitivos WHERE id=?", (i,)).fetchone(), enviado, visto_env, PARAR.is_set)
+                                casilla.leer_definitivos(conf, lambda i: c.execute("SELECT 1 FROM definitivos WHERE id=?", (i,)).fetchone(), enviado, visto_env, parar)
                                 if conf.get("definitivos"):
                                     guardar_casilla(c, conf.get("tag"), definitivos=conf["definitivos"])
                                 c.commit()
@@ -687,7 +696,7 @@ def leer_correo(quien="automático"):
                         except correo.ErrorCorreo as e:
                             logging.warning("Agenda y enviados: %s", e)
                     except correo.ErrorCorreo as e:  # una casilla con problemas no frena a las otras
-                        if len(todas) == 1 or PARAR.is_set():
+                        if len(todas) == 1 or parar():
                             raise
                         c.rollback()
                         logging.warning("%s: %s", conf.get("casilla"), e)
@@ -704,10 +713,10 @@ def leer_correo(quien="automático"):
         except (correo.ErrorCorreo, secreto.NoSePuede) as e:
             c.rollback()
             logging.warning("Lectura de mail: %s", e)
-            if not PARAR.is_set():  # si se cortó para cambiar la configuración no es una falla: arranca de nuevo sola
+            if not parar():  # si se cortó para cambiar la configuración no es una falla: arranca de nuevo sola
                 cfg_poner(c, "ultima_lectura", {"cuando": ahora(), "ok": False, "error": str(e)})
                 c.commit()
-            return {"error": str(e)}
+            return {"pausa": True} if casilla.PAUSA.is_set() else {"error": str(e)}
     finally:
         try:
             c.rollback()
@@ -721,6 +730,7 @@ def leer_correo(quien="automático"):
         except Exception:
             logging.exception("No se pudieron revisar los avisos de partes")
         c.close()
+        casilla.HILO.lee = False
         AVANCE.clear()
         LECTURA.release()
 
@@ -974,6 +984,7 @@ def estado():
             r["pendientes"] = t[2] + bd().execute("SELECT COUNT(*) FROM correos WHERE pendiente=1").fetchone()[0]
             r["lectura"] = cfg(bd(), "ultima_lectura")
             r["leyendo"] = AVANCE.get("x")
+            r["pausa"] = cfg(bd(), "pausa")
             m = cfg(bd(), "correo") or {}
             r["lector_viejo"] = m.get("metodo") == "google" and bool(m.get("ultima")) and m.get("version", 1) < casilla.VERSION
             r["lector_version"] = m.get("version", 1)
@@ -1805,6 +1816,27 @@ def correo_resolver(i):
 def correo_leer():
     r = leer_correo(g.u["usuario"])
     return (jsonify(r), 400) if r.get("error") else jsonify(r)
+
+
+@app.post("/api/correo/pausa")
+@requiere(*GESTION)
+def correo_pausa():
+    """Frena o retoma la lectura de todas las casillas. Lo ya leído queda, y sigue desde ahí."""
+    si, x = bool(cuerpo().get("si")), AVANCE.get("x")
+    if si:
+        casilla.PAUSA.set()
+    cfg_poner(bd(), "pausa", {"x": x[:2] if x and x[1] else (cfg(bd(), "pausa") or {}).get("x")} if si else None)
+    auditar(bd(), g.u["usuario"], "Lectura en pausa" if si else "Lectura retomada")
+    bd().commit()
+    if not si:
+        casilla.PAUSA.clear()
+
+        def sigue():
+            for _ in range(60):  # puede estar terminando el pedido que quedó a medias
+                if not str(leer_correo().get("error", "")).startswith("Ya se está leyendo"):
+                    return
+        threading.Thread(target=sigue, daemon=True).start()
+    return jsonify(ok=True)
 
 
 @app.get("/api/config")
