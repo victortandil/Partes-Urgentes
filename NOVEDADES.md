@@ -1,3 +1,6 @@
+- Celular: las etiquetas "Terminada", "Termina en 2 días" y "Revisar" de la lista de órdenes ya no se parten, y los filtros se leen enteros
+- Una misma orden recibida en dos casillas aparece una sola vez
+- Una orden con el año mal escrito en una de las fechas ya no figura vigente todo el año: se corrige sola y queda marcada para revisar
 - Órdenes de servicio y C.O.P. con formato nuevo: el personal va por superintendencia y unidad, con cantidades a la vista, y lo que le toca a Seguridad Rural aparece primero y marcado
 - La presentación (día, hora y lugar) se muestra una sola vez por grupo. El teléfono del jefe del servicio se toca para llamar
 - El cuadro de personal del anexo sale como tabla, con cada número en su columna. Si el total no coincide con la suma, avisa

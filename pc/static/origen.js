@@ -7,7 +7,7 @@ const nomCas = c => c.o || c.c, casillasO = o => o ? [...new Map((o.g || []).map
 const enlaceMail = g => { const c = casDe(g); return `https://mail.google.com/mail/${c && c.c ? '?authuser=' + encodeURIComponent(c.c) : ''}#all/${String(g).replace(/^[^:]*:/, '')}`; };
 const origenA = (nombre, rec) => ORI && ORI.l[ORI.f[`${nombre}|${String(rec || '').slice(0, 16)}`]] || null, origenH = id => ORI && (ORI.h[id] || []).length ? ORI.l[ORI.h[id][0]] : null, origenM = o => o && o.mid ? { d: o.de || '', a: o.asunto || '', f: o.rec || '', g: [o.mid] } : null;
 // en una lista: solo la casilla, y solo si hay más de una
-const casillaT = o => { if (!variasC()) return ''; const l = casillasO(o); return l.length ? `Casilla ${l.map(nomCas).join(' y ')}` : ''; };
+const casillaT = o => { if (!variasC()) return ''; const l = casillasO(o); return l.length ? `Casilla ${l.map(c => nomCas(c).replace(/@.*/, '')).join(' y ')}` : ''; };
 // en una ficha: remitente, fecha, casilla y enlace al mail
 function origenV(o) {
   if (!o) return null; const l = casillasO(o), de = String(o.d || '').replace(/"/g, '').replace(/<|>/g, m => m === '<' ? '(' : ')').trim(), f = /^\d{4}-\d\d-\d\d/.test(o.f || '') ? fch(o.f.slice(0, 10)) + (/\d\d:\d\d/.test(o.f) ? ' ' + /\d\d:\d\d/.exec(o.f)[0] : '') : '';
