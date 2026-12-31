@@ -1,3 +1,8 @@
+- Mapa principal: se quitaron los bordes de colores
+- Intervalo de tiempo general: el mapa principal y las demás pantallas muestran el año en curso, y cada 1 de enero arrancan de cero. Lo anterior queda guardado para consultar
+- El intervalo se cambia con el botón del año, debajo del mapa, o en Ajustes. No cambia desde cuándo se leen los mails
+- Estadísticas, Comparar CPR, Año anterior: compara robos, hurtos y abigeatos con la lista del año pasado, por CPR, mes y delito
+- Coordinación: los partes enviados a la Superintendencia se toman como versión definitiva y no se cuentan dos veces. Lista en Más, Enviados a la Superintendencia
 - Mapa principal: todos los partidos tienen color, según el rango en que están. Los rangos dividen en cuatro partes iguales desde cero hasta el que más tiene, y figuran en la leyenda
 - Mapa principal: líneas de color y de división más finas
 - La pantalla ya no se traba mientras se leen muchos mails: los partes que no cambiaron no se vuelven a analizar, lo pesado se hace de a pedazos y espera a que nadie esté tocando la pantalla. Mientras se lee, la lista se actualiza más espaciada y al terminar queda completa

@@ -269,6 +269,55 @@ def leer_enviados(conf, ya, procesar, anotar):
     conf["enviados"] = empezo
 
 
+A_SUPER = re.compile(r"SUPERINT|SUPER\s*(?:\d|OPER|AVL|SEG)|(?:OPER\w*|AVL|ESTADISTICA\w*)\s+SUPER")  # destinatario: la Superintendencia
+
+
+def leer_definitivos(conf, ya, procesar, anotar, parar=lambda: False):
+    """Partes que la propia casilla mandó a la Superintendencia, de todo el período: son la versión definitiva. Hace falta el lector 4."""
+    if conf.get("version", 1) < 4 or not PERFIL["superior"]:
+        return
+    empezo, faltan, pag, va = int(time.time()), [], None, []
+    desde = int(datetime.combine(date.fromisoformat(conf["desde"]), datetime.min.time(), ARGENTINA).timestamp())
+    if conf.get("definitivos"):
+        desde = max(desde, int(conf["definitivos"]) - 3 * 86400)
+    while True:
+        j = hablar(conf, "listar", desde=desde, pag=pag, enviados=True)
+        faltan += [i for i in j["ids"] if not ya(i)]
+        pag = j.get("pag")
+        if not pag:
+            break
+    for k in range(0, len(faltan), 50):
+        ms = hablar(conf, "datos", ids=faltan[k:k + 50])["mails"]
+        si = {m["id"]: m for m in ms if SENAL.search(norm(m["asunto"]))}
+        for m in ms:
+            if m["id"] not in si:
+                anotar(m["id"])
+        l = list(si)
+        for n in range(0, len(l), 20):
+            for h in hablar(conf, "hilos", ids=l[n:n + 20])["hilos"]:
+                if A_SUPER.search(norm(h.get("para") or "")):
+                    va.append((si[h["id"]]["fecha"], h["id"], si[h["id"]]["asunto"]))
+                else:
+                    anotar(h["id"])  # a un CPR se le puede devolver un parte para corregir: esa no es la definitiva
+    va = sorted(set(va))
+    while va:
+        if parar():
+            raise ErrorCorreo("La lectura se detuvo para cambiar la configuración.")
+        g = {x[1]: x for x in va[:6]}
+        r = hablar(conf, "bajar", ids=list(g))["mails"]
+        if not r:
+            raise ErrorCorreo("El lector no entregó los partes enviados. Se reintenta en la próxima lectura.")
+        for m in r:
+            f, i, asunto = g[m["id"]]
+            for a in m["adj"]:
+                if a.get("b64") and not a["pdf"]:
+                    procesar(i, base64.b64decode(a["b64"] + "=="), a["nombre"], asunto[:300], datetime.fromtimestamp(f / 1000, ARGENTINA).strftime("%Y-%m-%d %H:%M"))
+            anotar(i)
+        hechos = {m["id"] for m in r}
+        va = [x for x in va if x[1] not in hechos]
+    conf["definitivos"] = empezo
+
+
 class Ritmo:
     """Avance de la lectura entre todas las casillas y cuánto falta, según lo que se leyó en los últimos minutos."""
 

@@ -41,7 +41,7 @@ const intentar = f => async ev => {
   if (b && 'disabled' in b) b.disabled = true;
   try { await f(ev); } catch (e) { const rota = /^(?:Type|Reference|Range|Syntax)Error$/.test(e.name), mal = rota && anotarFalla(e, S.vista); if (!rota && ES_RED.test(e.message)) anotarFalla(e, S.vista); avisar(mal ? 'No se pudo completar. Quedó anotado en Ajustes, Registro de errores.' : rota ? 'Sin conexión a internet.' : e.message, 7000, 'mal'); } finally { if (b && 'disabled' in b) b.disabled = false; }
 };
-const S = { u: null, est: {}, hechos: [], vista: 'inicio', capa: 'puntos', f: { per: '365', desde: '', hasta: '', cpr: '', clase: 'D', tipo: '', q: '' }, ubicar: null };
+const S = { u: null, est: {}, hechos: [], vista: 'inicio', capa: 'puntos', f: { per: 'anio', desde: '', hasta: '', cpr: '', clase: 'D', tipo: '', q: '' }, ubicar: null };
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const DIAS_M = new Map(), dia = s => { let t = DIAS_M.get(s); if (t === undefined) { const [a, m, d] = s.split('-').map(Number); t = +new Date(a, m - 1, d); if (DIAS_M.size > 20000) DIAS_M.clear(); DIAS_M.set(s, t); } return new Date(t); };
@@ -235,9 +235,10 @@ setInterval(() => { const t = Date.now() - ULT_REF; if (!document.hidden && t >=
 
 // ---------------------------------------------------------------- pantalla principal
 function verInicio() {
+  usarInter();
   const hoy = new Date(), dias = n => { const a = iso(mas(hoy, 1 - n)), b = iso(hoy); return S.hechos.filter(h => h.fecha && h.fecha >= a && h.fecha <= b); };
   const lim = new Date(+hoy - 864e5), d1 = S.hechos.filter(h => { if (!h.fecha) return false; const [H, M] = (h.hora || '12:00').split(':').map(Number), t = dia(h.fecha); t.setHours(H, M); return t >= lim && t <= hoy; });
-  const D = l => l.filter(esDelito), I = l => l.filter(contrav), t7 = dias(7), s7 = D(t7), i7 = I(t7), t14 = S.hechos.filter(h => h.fecha && h.fecha >= iso(mas(hoy, -13)) && h.fecha <= iso(mas(hoy, -7))), a7 = D(t14), t30 = dias(30), m30 = D(t30), mes = S.hechos.filter(h => h.fecha && h.fecha.slice(0, 7) === iso(hoy).slice(0, 7)), d24 = D(d1), i24 = I(d1), o24 = d1.length - d24.length - i24.length;
+  const D = l => l.filter(esDelito), I = l => l.filter(contrav), t7 = dias(7), s7 = D(t7), i7 = I(t7), t14 = S.hechos.filter(h => h.fecha && h.fecha >= iso(mas(hoy, -13)) && h.fecha <= iso(mas(hoy, -7))), a7 = D(t14), t30 = S.hechos.filter(h => h.fecha && h.fecha <= iso(hoy) && enInter(h.fecha)), m30 = D(t30), mes = S.hechos.filter(h => h.fecha && h.fecha.slice(0, 7) === iso(hoy).slice(0, 7)), d24 = D(d1), i24 = I(d1), o24 = d1.length - d24.length - i24.length;
   const irA = (v, f) => { Object.assign(S.f, { q: '', clase: 'D', tipo: '', cpr: '' }, f); filtros(); ir(v); }, frase = l => contar(l, h => h.tipo).slice(0, 4).map(([t, n]) => `${t} ${n}`).join(', ');
   const cprs = S.u.rol === 'cpr' ? [S.u.cpr] : S.est.cprs, por = Object.fromEntries(cprs.map(c => [c, m30.filter(h => h.cpr === c).length]));
   const ult = S.hechos.filter(h => esDelito(h) && h.fecha && h.fecha <= iso(hoy)).slice(0, 5), hace = f => { const n = Math.round((dia(iso(hoy)) - dia(f)) / 864e5); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`; };
@@ -248,14 +249,14 @@ function verInicio() {
       el('p.res', {}, !S.hechos.length ? 'Todavía no hay partes cargados' : `${d24.length ? nombrar(d24.length, 'D') : 'Sin hechos'} en las últimas 24 horas`),
       d24.length ? el('p.det', {}, frase(d24) + '.') : s7.length ? el('p.det', {}, `En los últimos 7 días: ${frase(s7)}.`) : null,
       S.hechos.length ? el('p.det', {}, el('b', {}, i24.length ? nombrar(i24.length, 'I') : 'Sin infracciones'), ' en las últimas 24 horas', i24.length ? `: ${frase(i24).replace(/Infracción (?:de )?/g, '')}.` : '.', o24 ? ` Además, ${nombrar(o24, 'O')}.` : '') : null,
-      el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa', { per: '30' }) }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), el('button', { onclick: () => irGuia() }, 'Guía de control'), gestiona() && !S.est.demo && !S.est.correo_listo ? el('button', { onclick: () => ir('ajustes') }, 'Conectar la casilla') : null, botonSalir())),
-    jurisdiccion(cprs, (c, m) => gestiona() ? irCpr(c) : irA('hechos', { per: 'todo', clase: m === 'i' ? 'I' : 'D', cpr: S.u.rol === 'cpr' ? '' : c }))),
+      el('div.acc2', {}, el('button.p', { onclick: () => irA('mapa') }, 'Ver mapa'), el('button', { onclick: () => irA('hechos', { per: '7' }) }, 'Ver últimos hechos'), el('button', { onclick: () => irGuia() }, 'Guía de control'), gestiona() && !S.est.demo && !S.est.correo_listo ? el('button', { onclick: () => ir('ajustes') }, 'Conectar la casilla') : null, botonSalir())),
+    jurisdiccion(cprs, (c, m) => gestiona() ? irCpr(c) : irA('hechos', { clase: m === 'i' ? 'I' : 'D', cpr: S.u.rol === 'cpr' ? '' : c }))),
   el('div.pag', {}, el('div.kpis', {},
     kpi('Hechos en 7 días', s7.length, `${a7.length} en los 7 días anteriores, ${D(mes).length} en ${hoy.toLocaleDateString('es-AR', { month: 'long' })}`, () => irA('hechos', { per: '7' })), kpi('Infracciones en 7 días', i7.length, `${I(t14).length} en los 7 días anteriores`, () => irA('hechos', { per: '7', clase: 'I' })),
-    kpi('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))).length, 'según lo informado en los partes', () => verNumero('Hechos esclarecidos este año', S.hechos.filter(h => esDelito(h) && h.esclarecido && h.fecha && h.fecha.startsWith(String(hoy.getFullYear()))))),
+    kpi('Hechos esclarecidos ' + interDe(), m30.filter(h => h.esclarecido).length, 'según lo informado en los partes', () => verNumero('Hechos esclarecidos ' + interDe(), m30.filter(h => h.esclarecido))),
     gestiona() ? kpi('Para revisar', porRevisar(), 'para resolver acá, últimos 60 días', () => ir('revisar')) : kpi('Sin coordenadas', S.hechos.filter(h => h.lat === null).length, 'no aparecen en el mapa', () => verNumero('Sin coordenadas', S.hechos.filter(h => h.lat === null)))),
   el('section', { id: 'agehoy' }), el('section', { id: 'osshoy' }), el('section', { id: 'movhoy' }), el('section', { id: 'venhoy' }), el('section', { id: 'ctlhoy' }), el('div.dos', {}, el('section', {}, el('h2.s', {}, 'Últimos hechos'), el('div.caja.lista', {}, ult.length ? ult.map(fila) : el('p.sub', { style: 'padding:16px;margin:0' }, 'Sin hechos cargados.'))),
-    el('section', {}, el('h2.s', {}, 'Últimos 30 días por CPR'), el('div.caja', { style: 'padding:6px 16px' }, el('table.cprs', {}, el('tr', {}, el('th', {}, 'CPR'), el('th.nn', {}, 'Hechos'), el('th.nn', {}, 'Infrac.'), el('th.nn', {}, 'Último hecho')), cprs.map(c => { const u = S.hechos.find(h => h.cpr === c && esDelito(h) && h.fecha && h.fecha <= iso(hoy)); return el('tr', {}, el('td', {}, el('button', { onclick: () => irA('hechos', { per: '30', cpr: S.u.rol === 'cpr' ? '' : c }) }, c)), el('td.nn', {}, String(por[c])), el('td.nn', {}, String(I(t30).filter(h => h.cpr === c).length)), el('td.nn', {}, u ? hace(u.fecha) : 'Sin datos')); })))))));
+    el('section', {}, el('h2.s', {}, `Por CPR, ${interDe()}`), el('div.caja', { style: 'padding:6px 16px' }, el('table.cprs', {}, el('tr', {}, el('th', {}, 'CPR'), el('th.nn', {}, 'Hechos'), el('th.nn', {}, 'Infrac.'), el('th.nn', {}, 'Último hecho')), cprs.map(c => { const u = S.hechos.find(h => h.cpr === c && esDelito(h) && h.fecha && h.fecha <= iso(hoy)); return el('tr', {}, el('td', {}, el('button', { onclick: () => irA('hechos', { cpr: S.u.rol === 'cpr' ? '' : c }) }, c)), el('td.nn', {}, String(por[c])), el('td.nn', {}, String(I(t30).filter(h => h.cpr === c).length)), el('td.nn', {}, u ? hace(u.fecha) : 'Sin datos')); })))))));
   resumenMoviles(); resumenVencer(); resumenControl(); if (gestiona()) { resumenAgenda(); resumenOS().catch(e => anotarFalla(e, 'órdenes de servicio')); }
 }
 let SALE = 0; // la pantalla se puede volver a dibujar entre un toque y el otro
@@ -268,13 +269,15 @@ const OLAVARRIA = Object.fromEntries(Object.entries(CARTO_CPR).filter(([, c]) =>
 // por: { cpr: { h: hechos del año, i: infracciones del año, b: 'sem' | 'mes' | '' según cuándo fue el último hecho } }
 
 // ---------------------------------------------------------------- filtros
-function rango() {
-  const h = new Date(), f = S.f;
+function rangoDe(f) {
+  const h = new Date();
   if (f.per === 'todo') return ['', ''];
   if (f.per === 'elegir') return [f.desde, f.hasta];
   if (f.per === 'anio') return [h.getFullYear() + '-01-01', iso(h)];
+  if (f.per === 'pasado') return [h.getFullYear() - 1 + '-01-01', h.getFullYear() - 1 + '-12-31'];
   return [iso(mas(h, 1 - Number(f.per))), iso(h)];
 }
+const rango = () => rangoDe(S.f);
 function filtrar(ini, fin) {
   const q = plano(S.f.q).split(/\s+/).filter(Boolean);
   return S.hechos.filter(h => {
@@ -293,7 +296,7 @@ function filtros() {
   const f = S.f, z = $('#filtros'), pon = k => e => { f[k] = e.target.value; if (k === 'clase') { f.tipo = ''; filtros(); } if (k === 'per') { if (f.per === 'elegir' && !f.desde) { f.hasta = iso(new Date()); f.desde = iso(mas(new Date(), -30)); } filtros(); } pintar(false); };
   const usados = S.est.tipos.map(t => t[0]).filter(t => S.hechos.some(h => h.tipo === t && (!f.clase || clase(h) === f.clase)));
   z.replaceChildren(
-    el('select', { 'aria-label': 'Período', onchange: pon('per') }, opciones([['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['365', '12 meses'], ['anio', 'Este año'], ['todo', 'Todo'], ['elegir', 'Elegir fechas']], f.per)),
+    el('select', { 'aria-label': 'Período', onchange: pon('per') }, opciones([['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['365', '12 meses'], ['anio', 'Este año'], ['pasado', 'Año pasado'], ['todo', 'Todo'], ['elegir', 'Elegir fechas']], f.per)),
     ...(f.per === 'elegir' ? [el('input', { type: 'date', 'aria-label': 'Desde', value: f.desde, onchange: pon('desde') }), el('input', { type: 'date', 'aria-label': 'Hasta', value: f.hasta, onchange: pon('hasta') })] : []),
     ...(S.u.rol === 'cpr' ? [] : [el('select', { 'aria-label': 'CPR', onchange: pon('cpr') }, opciones([['', 'CPR: todos'], ...S.est.cprs], f.cpr))]),
     el('select', { 'aria-label': 'Hechos o infracciones', onchange: pon('clase') }, opciones(CLASES, f.clase)),
@@ -512,7 +515,7 @@ async function ficha(id) {
   ventana(h.tipo, `CPR ${h.cpr || 'sin identificar'}, ${pu(h)}`, [
     h.avisos.length && gestiona() ? el('div.ojo', {}, el('b', {}, 'Para revisar'), el('ul', {}, h.avisos.map(a => el('li', {}, a)))) : null,
     regla(bloquePrevios, S.hechos.find(x => x.id === h.id)),
-    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Aprehendidos', regla(textoAp, h)], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto && T(h.extracto)], ['Calificación', h.calificacion && h.calificacion !== h.extracto && T(h.calificacion)], ['Modalidad', h.modalidad], ['Vehículo', contrav(h) && vehH(h) !== 'ND' && vehT(h)], ['Lugar', h.lugar && enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr, h.lat, h.lon)], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
+    dato([['Fecha y hora', `${fch(h.fecha)} ${h.hora || ''}`], ['Superintendencia', PERFIL.superior && regla(textoSup, h)], ['Período', h.periodo], ['Esclarecido', h.esclarecido], ['Aprehendidos', regla(textoAp, h)], ['Conocimiento', h.fecha_conocimiento && fch(h.fecha_conocimiento.slice(0, 10)) + h.fecha_conocimiento.slice(10)], ['Extracto', h.extracto && T(h.extracto)], ['Calificación', h.calificacion && h.calificacion !== h.extracto && T(h.calificacion)], ['Modalidad', h.modalidad], ['Vehículo', contrav(h) && vehH(h) !== 'ND' && vehT(h)], ['Lugar', h.lugar && enMapa(h.lugar, [h.lugar, h.localidad].filter(Boolean).join(', '), h.partido || h.cpr, h.lat, h.lon)], ['Localidad', h.localidad], ['Partido', h.partido], ['Cuartel', h.cuartel], ['Zona', h.zona],
       ['Coordenadas', tiene && el('span', {}, coord, ' ', el('a', { href: `https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lon}`, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, 'Abrir en Google Maps'))], ['Jurisdicción', h.jurisdiccion]]),
     h.personas.length ? [el('h3', {}, 'Personas'), h.personas.map(p => el('div.per', {}, el('div', {}, el('b', {}, vin('d', personaK(p), p.nombre || 'Sin nombre')), ' ', el('span.et', {}, p.rol), regla(apreP, h, p) ? [' ', el('span.et', {}, 'Aprehendido')] : null, +p.edad && +p.edad < 18 ? [' ', el('span.et.rev', {}, 'Menor de edad')] : null), el('div', {}, unirV([p.dni && el('span', {}, 'DNI ', vin('d', personaK(p), p.dni)), p.edad && p.edad + ' años', p.nacionalidad, p.ocupacion].filter(Boolean))), p.telefono ? el('div', {}, telefonos(p.telefono, h.cpr)) : null, el('div.sub', {}, [p.domicilio, p.localidad].filter(Boolean).join(', '))))] : null,
     h.sustraidos ? [el('h3', {}, 'Elementos sustraídos'), el('div.rel', {}, T(h.sustraidos))] : null,
@@ -521,7 +524,7 @@ async function ficha(id) {
     h.sintesis ? [el('h3', {}, 'Síntesis'), el('div.rel', {}, T(h.sintesis)), regla(notaSiglas, h.sintesis)] : null,
     regla(bloqueCuartel, S.hechos.find(x => x.id === h.id)), regla(bloqueEncuadre, h), regla(bloquePenal, h), regla(bloqueDelitos, h), regla(bloqueCalidad, h), regla(bloqueCotejo, S.hechos.find(x => x.id === h.id) || h), regla(bloqueModelo, h), regla(bloqueCpe, h), regla(bloqueVerificar, h, h.personas || []), regla(bloqueGuias, h), regla(bloqueCatastro, h),
     [h.ipp, h.fiscalia, h.juzgado, h.personal, h.confeccion, h.firma].some(Boolean) ? el('h3', {}, 'Actuaciones') : null, dato([['IPP', h.ipp && (ippK(h.ipp) ? vin('i', ippK(h.ipp), h.ipp) : h.ipp)], ['Fiscalía', h.fiscalia], ['Juzgado', h.juzgado], ['Personal', h.personal && conVinculos(h.personal, h.cpr, h.personas, true)], ['Confeccionó', h.confeccion && conVinculos(h.confeccion, h.cpr, h.personas, true)], ['Firma', h.firma && conVinculos(h.firma, h.cpr, h.personas, true)]]), regla(bloqueOrganismos, h),
-    h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => [el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${encodeURIComponent(a.hash)}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, a.nombre)), a.mail ? origenEn(() => origenA(a.nombre, a.mail)) : null])] : null,
+    h.archivos.length ? [el('h3', {}, 'Parte original'), h.archivos.map(a => [el('p', { style: 'margin:0 0 8px' }, abrirOriginal ? a.bajar ? el('button.btn', { onclick: intentar(() => abrirOriginal(a)), style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, (a.env ? 'Enviado a la Superintendencia: ' : '') + a.nombre) : el('span.sub', {}, `${a.nombre}, cargado a mano`) : el('a.btn', { href: a.url || `/api/hechos/${id}/archivo/${encodeURIComponent(a.hash)}`, target: a.url ? '_blank' : null, rel: 'noopener noreferrer', style: 'height:auto;padding:8px 14px;overflow-wrap:anywhere' }, (a.env ? 'Enviado a la Superintendencia: ' : '') + a.nombre)), a.mail ? origenEn(() => origenA(a.nombre, a.mail)) : null])] : null,
     regla(bloqueInvestigar, S.hechos.find(x => x.id === h.id)),
     (v => v.length ? el('div.vtodo', {}, el('h2', {}, 'Información vinculada'), v) : null)(vinculadoCon(h, h.personas))
   ], !gestiona() ? pieInf() : [...pieInf(), botonPedir(h.cpr, puntosParte(h), `${pu(h)}, solicitud de datos`),
@@ -563,7 +566,7 @@ async function verAjustes() {
   const cuenta = sec('Mi cuenta', el('p', {}, `${S.u.nombre} (${S.u.usuario})`), el('form', { onsubmit: intentar(async e => { const f = e.target; await api('clave', 'POST', Object.fromEntries(new FormData(f))); f.reset(); avisar('Contraseña cambiada.'); }) },
     el('label.c', {}, 'Contraseña actual', el('input', { type: 'password', name: 'actual', required: true, autocomplete: 'current-password' })), el('label.c', {}, 'Contraseña nueva', el('input', { type: 'password', name: 'nueva', required: true, minlength: 8, autocomplete: 'new-password' })),
     el('div.linea', {}, el('button.btn.p', {}, 'Cambiar contraseña'), el('button.btn', { type: 'button', onclick: intentar(async () => { await api('salir', 'POST', {}); S.u = null; S.hechos = []; S.vista = 'inicio'; CENTRO = null; quitarMapa(); arrancar(); }) }, 'Cerrar sesión'))));
-  if (!jefe()) { v.replaceChildren(el('div.pag', { style: 'max-width:640px' }, apariencia(), gestiona() ? cajaAvisosPU(sec) : null, cuenta, cajaFallas(sec))); return; }
+  if (!jefe()) { v.replaceChildren(el('div.pag', { style: 'max-width:640px' }, cajaInter(sec), apariencia(), gestiona() ? cajaAvisosPU(sec) : null, cuenta, cajaFallas(sec))); return; }
   let c; try { c = await api('config'); } catch (e) { return avisar(e.message); }
   if (S.vista !== 'ajustes') return;
   const m = c.correo, filas = el('div', { style: 'display:grid;gap:8px' }), rem = (d = '', p = S.est.cprs[0]) => { const l = el('div.linea', {}, el('input', { type: 'email', placeholder: 'direccion@mail', 'aria-label': 'Dirección', value: d }), el('select', { 'aria-label': 'CPR' }, opciones(S.est.cprs, p)), el('button.btn', { type: 'button', onclick: () => l.remove() }, 'Quitar')); filas.append(l); };
@@ -578,7 +581,7 @@ async function verAjustes() {
       el('label.k', {}, el('input', { type: 'checkbox', name: 'activo', checked: !!u.activo }), 'Puede ingresar'));
     return f;
   })(), el('button.btn.p', { form: 'fu' }, 'Guardar'));
-  v.replaceChildren(el('div.pag', { style: 'max-width:820px' }, ...(c.correo.tiene_clave || c.correo.casilla ? [apariencia(), cajaAvisosPU(sec), AL_AJUSTAR.map(f => f(sec, c))] : [AL_AJUSTAR.map(f => f(sec, c)), cajaAvisosPU(sec), apariencia()]), // sin conectar, lo primero es la casilla
+  v.replaceChildren(el('div.pag', { style: 'max-width:820px' }, ...(c.correo.tiene_clave || c.correo.casilla ? [cajaInter(sec), apariencia(), cajaAvisosPU(sec), AL_AJUSTAR.map(f => f(sec, c))] : [AL_AJUSTAR.map(f => f(sec, c)), cajaInter(sec), cajaAvisosPU(sec), apariencia()]), // sin conectar, lo primero es la casilla
      el('details.caja.seccion', { open: c.correo.metodo === 'clave' }, el('summary', {}, 'Otra forma de conectar: contraseña de aplicación'), el('p.sub', { style: 'margin-top:12px' }, 'No sirve la contraseña común de Gmail. Hay que crear una contraseña de aplicación, de 16 letras: entrar con la cuenta de la casilla, activar la verificación en dos pasos y después abrir ', el('a', { href: 'https://myaccount.google.com/apppasswords', target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--acento)' }, 'myaccount.google.com/apppasswords'), '. La app solo lee: no marca, mueve ni borra mails.', c.cifrado ? '' : ' En este sistema la contraseña queda guardada sin cifrar.'), el('form', { onsubmit: intentar(async e => { const d = Object.fromEntries(new FormData(e.target)); d.activo = !!d.activo; await api('config/correo', 'PUT', d); avisar('Conexión probada y guardada.'); await refrescar(true); verAjustes(); }) },
       el('div.form', {}, el('label.c', {}, 'Dirección', el('input', { type: 'email', name: 'usuario', required: true, value: m.usuario })), el('label.c', {}, 'Contraseña de aplicación', el('input', { type: 'password', name: 'clave', autocomplete: 'off', placeholder: m.tiene_clave ? 'Ya guardada' : '16 letras' })),
         el('label.c', {}, 'Carpeta o etiqueta (INBOX: todo el correo)', el('input', { name: 'carpeta', value: m.carpeta })), el('label.c', {}, 'Leer mails desde', el('input', { type: 'date', name: 'desde', required: true, value: m.desde })), el('label.c', {}, 'Leer cada (minutos)', el('input', { type: 'number', name: 'minutos', min: 1, max: 120, value: m.minutos }))),

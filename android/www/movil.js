@@ -57,13 +57,36 @@ async function releer() {
   for (const [k, x] of l) { if (!x.libro && !x.radio && (x.r.es_parte || x.texto)) try { x.radio = Excel.radiograma(x.texto); x.plan = x.radio ? null : Lector.planilla(x.texto, x.cab, x.hora || x.fecha); x.r = x.radio || x.plan ? NADA : Lector.parte(x.texto, x.cab, x.archivo, x.asunto, x.cprMail); if (x.radio) x.texto = x.cab = ''; } catch (e) { console.error(e); } x.v = VERSION; BD.poner('docs', k, x); if (performance.now() - t > 40) { await esperar(0); t = performance.now(); } }
   mostrar();
 }
+// lo que la Coordinación mandó a la Superintendencia es la versión definitiva: se une con la del CPR y no cuenta como otro parte. Igual que en pc/app.py
+const palabrasP = t => new Set(Lector.norm(t || '').match(/[A-Z0-9]{4,}/g) || []), parecidoP = (a, b) => { a = palabrasP(a); b = palabrasP(b); if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n); };
+function porContenido(l, d, ps) {
+  if (!d.fecha || !d.cpr) return null; const dn = new Set(ps.map(p => p.dni).filter(Boolean)); let mj = [0, null];
+  for (const h of l) { if (h.cpr !== d.cpr || h.fecha !== d.fecha || h.superior && !h.solo) continue; const s = parecidoP(h.sintesis, d.sintesis), o = h.personas.map(p => p.dni).filter(Boolean), com = o.some(x => dn.has(x)), ipp = !!(h.ipp && d.ipp); if (ipp && h.ipp.slice(-15) !== d.ipp.slice(-15)) continue;
+    const ig = h.tipo === d.tipo && (ipp || (h.hora || '') === (d.hora || '') && (com || !dn.size || !o.length) || com && s >= .4); const la = Math.min(palabrasP(h.sintesis).size, palabrasP(d.sintesis).size), re = s >= .7 && la >= 12 && (com || !dn.size || !o.length) || s >= .85 && la >= 25; if ((re || ig && (s >= .3 || !h.sintesis || !d.sintesis)) && s + .01 > mj[0]) mj = [s + .01, h]; }
+  return mj[1];
+}
+function unirDefinitivos(l, por, defs) {
+  for (const [k, x] of defs) {
+    const d = { ...x.r.datos }, ps = x.r.personas, [pu_, dep] = x.r.nros || [d.nro, null], cuando = x.hora || x.fecha, a = { hash: k, nombre: x.archivo, recibido: x.fecha, mail: cuando, bajar: true, env: true }; let v = null;
+    for (const n of new Set([dep, pu_, d.nro])) if (!v && n && d.cpr) v = (por.get(`${d.cpr}|${n}|${d.anio}`) || []).find(h => mismoHecho(h, d, ps));
+    v = v || pu_ && l.find(h => h.superior && h.cpr === d.cpr && h.supN === `${pu_}|${d.anio}` && mismoHecho(h, d, ps)) || porContenido(l, d, ps); const marcaS = `${cuando}|${pu_ || d.nro || ''}|${d.anio || ''}`, sinN = t => !t.startsWith('El número de parte no coincide');
+    if (v) {
+      const tarde = !v.solo && v.archivos.some(q => !q.env && (q.mail || '') > cuando); v.archivos.unshift(a); v.superior = marcaS; v.supN = `${pu_}|${d.anio}`;
+      if (!CAMPOS.every(c => (d[c] || null) === (v[c] || null))) { for (const c of CAMPOS) if (d[c] !== null && d[c] !== '' && d[c] !== undefined && !['cpr', 'nro', 'anio'].includes(c) && !(c === 'tipo' && d[c] === 'Otros')) v[c] = d[c]; if (ps.length) v.personas = ps.map(p => ({ ...p })); }
+      v.avisos = x.r.avisos.filter(t => sinN(t) && !(v.lat !== null && t.startsWith('Sin coordenadas'))); if (tarde) v.avisos.push('El CPR mandó otra versión después de la enviada a la Superintendencia: comparar'); continue;
+    }
+    d.nro = dep || d.nro; const c = d.cpr && d.nro && d.anio ? `${d.cpr}|${d.nro}|${d.anio}` : null, h = { ...d, id: numero(x.mid) * 8 + x.i, clave: c && !por.has(c) ? c : k, personas: ps.map(p => ({ ...p })), avisos: x.r.avisos.filter(sinN), archivos: [a], recibido: cuando, superior: marcaS, supN: `${pu_}|${d.anio}`, solo: true };
+    l.push(h); if (c) por.set(c, [...(por.get(c) || []), h]);
+  }
+}
 function armar() {
-  const l = [], por = new Map(); PENDIENTES = []; PLANILLAS = []; RECURSOS = { libros: [], radios: [] }; const viejo = Date.now() - 130 * 864e5;
+  const l = [], por = new Map(), defs = []; PENDIENTES = []; PLANILLAS = []; RECURSOS = { libros: [], radios: [] }; const viejo = Date.now() - 130 * 864e5;
   for (const [k, x] of [...BD.mem.docs].sort((a, b) => a[1].recibido - b[1].recibido || (a[0] < b[0] ? -1 : 1))) {
     const res = BD.mem.edits.has('R|' + k); if (x.error) { if (x.importa && !res) PENDIENTES.push({ ...x, id: k, detalle: x.error }); continue; }
     if (x.libro || x.radio) { const b = { cpr: ES_COORD && x.libro && x.cprDoc || x.cprMail || x.cprDoc || null, recibido: x.hora || x.fecha, nombre: x.archivo, asunto: x.asunto || '', de: x.cprMail && x.de || '' }; if (x.recibido > (x.radio && (conPersonal() || VELOC.test(Lector.norm((x.asunto || '') + ' ' + x.archivo + ' ' + x.radio.slice(0, 1500)))) ? viejo - 270 * 864e5 : viejo)) x.libro ? RECURSOS.libros.push({ ...b, hojas: x.libro }) : RECURSOS.radios.push({ ...b, texto: x.radio }); continue; }
     if (x.plan) { PLANILLAS.push({ ...x.plan, recibido: x.hora || x.fecha, nombre: x.archivo }); continue; }
     if (!x.r.es_parte) { if (x.importa && !res && !x.r.orden) PENDIENTES.push({ ...x, id: k, detalle: 'El documento no parece un parte urgente' }); continue; }
+    if (x.def) { defs.push([k, x]); continue; }
     const d = x.r.datos, ps = x.r.personas, av = [...x.r.avisos], a = { hash: k, nombre: x.archivo, recibido: x.fecha, mail: x.hora || x.fecha, bajar: !(BD.mem.mails.get(x.mid) || {}).manual };
     const clave = d.cpr && d.nro && d.anio ? `${d.cpr}|${d.nro}|${d.anio}` : null, ig = clave && por.get(clave) || [], v = ig.find(h => mismoHecho(h, d, ps));
     if (v) {
@@ -76,6 +99,7 @@ function armar() {
     const h = { ...d, id: numero(x.mid) * 8 + x.i, clave: k, personas: ps.map(p => ({ ...p })), avisos: av, archivos: [a], recibido: x.hora || '' };
     l.push(h); if (clave) por.set(clave, [...ig, h]);
   }
+  unirDefinitivos(l, por, defs);
   for (const [k, e] of BD.mem.edits) { // correcciones hechas en este dispositivo
     if (e.nulo || e.resuelto || /^F\|/.test(k)) continue;
     let h = l.find(x => x.clave === k); if (!h && e.nuevo) { h = { id: e.id, clave: k, personas: [], avisos: [], archivos: [], ...Object.fromEntries(CAMPOS.map(c => [c, c === 'lat' || c === 'lon' ? null : ''])) }; l.push(h); }
@@ -177,13 +201,17 @@ async function interpretarRecurso(x, b) {
   if (await Excel.es(b)) { x.r = NADA; x.v = VERSION; const PX = conPersonal() && /VEHICULAR|COMPENDI|CARPETA/.test(Lector.norm(x.archivo)); if (omitirX().test(Lector.norm(x.archivo))) { x.omitida = true; return true; } const h = PX ? await Excel.leerCompleta(b) : await Excel.leer(b); x.personal = PX; x.cprDoc = ES_COORD && (!x.cprMail || x.cprMail === PROPIA) && variosCpr(h) || x.cprMail || Lector.detectarCpr(...h.flatMap(y => y.f.slice(0, 40).map(f => f.join(' ')))); if (h.length && x.cprDoc) x.libro = h; return true; }
   let t; try { [t] = await Lector.texto(b); } catch { return false; } const r = Excel.radiograma(t, conPersonal()); if (!r) return false; x.r = NADA; x.v = VERSION; x.radio = r; x.cprDoc = x.cprMail || Lector.detectarCpr(...[...r.slice(0, 400).matchAll(/proce\w*\.? ?:([^\n]*)/gi)].map(m => m[1])) || (ES_COORD ? PROPIA : null); return true;
 }
+async function anotarDef(k, x, b, m) {
+  if (await Excel.es(b)) return; const [tx, cb] = await Lector.texto(b); if (Excel.radiograma(tx) || Lector.planilla(tx, cb, x.hora)) return;
+  const r = Lector.parte(tx, cb, x.archivo, m.asunto, null); if (r.es_parte) BD.poner('docs', k, { ...x, texto: tx, cab: cb, r, v: VERSION, def: true, de: '', cprMail: null, importa: false });
+}
 async function anotar(mid, m, adj) {
   const pdf = adj.filter(a => a.pdf), word = adj.filter(a => !a.pdf); let i = 0;
   for (const a of word.length ? word : m.env ? [] : pdf) {
     await respiro();
     const nom = a.nombre, rot = Lector.norm(m.asunto + ' ' + nom), x = { mid, i: Math.min(i, 7), archivo: nom, asunto: m.asunto, de: m.de, cprMail: m.cpr, url: '', recibido: +new Date(m.fecha) || 0, fecha: iso(new Date(m.fecha)), importa: /\bP\.?\s?U\b|PARTE\s+URG/.test(rot) && !RUIDO.test(rot) };
     if (a.pdf) x.error = 'Llegó en PDF: hay que cargarlo a mano'; else if (a.error) x.error = a.error;
-    else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (varias()) { const z = await repetido(b, m, `${mid}#${i}`); if (z.rep) { i++; continue; } x.h = z.h; HUE.set(z.h, `${mid}#${i}`); } if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } if (m.env) { i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
+    else try { const b = deB64(a.b64); x.hora = horaMail(m.fecha); if (varias()) { const z = m.def ? {} : await repetido(b, m, `${mid}#${i}`); if (z.rep) { i++; continue; } if (z.h) { x.h = z.h; HUE.set(z.h, `${mid}#${i}`); } } if (m.def) { await anotarDef(`${mid}#${i}`, x, b, m); i++; continue; } if (await interpretarRecurso(x, b)) { if (x.libro || x.radio) BD.poner('docs', `${mid}#${i}`, x); i++; continue; } if (m.env) { i++; continue; } [x.texto, x.cab] = await Lector.texto(b); x.plan = Lector.planilla(x.texto, x.cab, x.hora); x.r = x.plan ? NADA : Lector.parte(x.texto, x.cab, nom, m.asunto, m.cpr); x.v = VERSION; if (!x.plan && !x.r.es_parte && !x.importa) x.texto = x.cab = ''; } catch (e) { x.error = e.message; }
     if (m.env && x.error) Registro.anotar('lectura', 'planilla enviada por la ' + PROPIA_M, x.error);
     if (m.env) { i++; continue; }
     if (!x.error || x.importa) BD.poner('docs', `${mid}#${i}`, x); i++;
@@ -205,13 +233,26 @@ async function vaciarCola() {
 }
 // cumplimientos y radiogramas que mandó la propia sub coordinación. Son mails pesados: se bajan de a uno, y si uno falla se anota y se sigue con los demás
 async function leerEnviados() {
-  const u = BD.mem.meta.get(MT('envUlt')), h = Date.now(), rep = !BD.mem.meta.get(MT('envRep')), con = rep ? new Set([...BD.mem.docs.values()].map(x => x.mid)) : null, falta = i => { const m = BD.mem.mails.get(i); return !m || rep && (m.env ? m.listo && (!con.has(i) || /PERSONAL|LOGIST|MENSUAL|BIMESTRAL|CUMPL/.test(Lector.norm(m.asunto || ''))) : !!m.nada && !m.rep); }, ids = []; // rep: una sola vez, vuelve por los enviados que quedaron marcados sin haberse cargado
+  const u = BD.mem.meta.get(MT('envUlt')), h = Date.now(), rep = !BD.mem.meta.get(MT('envRep')), con = rep ? new Set([...BD.mem.docs.values()].map(x => x.mid)) : null, falta = i => { const m = BD.mem.mails.get(i); return !m || !m.def && rep && (m.env ? m.listo && (!con.has(i) || /PERSONAL|LOGIST|MENSUAL|BIMESTRAL|CUMPL/.test(Lector.norm(m.asunto || ''))) : !!m.nada && !m.rep); }, ids = []; // rep: una sola vez, vuelve por los enviados que quedaron marcados sin haberse cargado
   let pag; do { const p = await pedir('listar', { ...xls(), enviados: true, desde: seg(Math.max(h - 100 * 864e5, u && !rep ? u - 3 * 864e5 : 0)), pag }); ids.push(...p.ids.filter(falta)); pag = p.pag; } while (pag);
   for (let i = 0; i < ids.length; i += 50) for (const m of (await pedir('datos', { ids: ids.slice(i, i + 50) })).mails) BD.poner('mails', m.id, { listo: false, env: true, cpr: PROPIA, asunto: m.asunto, de: '', fecha: new Date(m.fecha).toISOString() });
   BD.poner('meta', MT('envUlt'), h); BD.poner('meta', MT('envRep'), 1);
-  let t = Date.now(); for (const [id, m] of [...BD.mem.mails].filter(([k, x]) => x.env && !x.listo && deLEE(k)).sort((a, b) => a[1].fecha < b[1].fecha ? 1 : -1)) {
+  let t = Date.now(); for (const [id, m] of [...BD.mem.mails].filter(([k, x]) => x.env && !x.def && !x.listo && deLEE(k)).sort((a, b) => a[1].fecha < b[1].fecha ? 1 : -1)) {
     try { const r = (await pedir('bajar', { ids: [id], ...xls() })).mails; if (!r.length) throw new Corte('El lector no entregó los adjuntos.'); await anotar(id, m, r[0].adj); }
     catch (e) { if (!VIN || e.tipo) throw e; const n = (m.falla || 0) + 1; Registro.anotar('lectura', 'planilla enviada por la ' + PROPIA_M, `${e.message} Intento ${n} de 6.`); BD.poner('mails', id, { ...m, falla: n, listo: n >= 6 }); }
+    mostrarLuego();
+  }
+}
+// partes que la propia casilla mandó a la Superintendencia, de todo el período
+const A_SUPER = /SUPERINT|SUPER\s*(?:\d|OPER|AVL|SEG)|(?:OPER\w*|AVL|ESTADISTICA\w*)\s+SUPER/;
+async function leerDefinitivos() {
+  const M = BD.mem.meta, u = M.get(MT('defUlt')), h = Date.now(), ini = +mesesLeer().pop(), ids = []; let pag; do { const p = await pedir('listar', { enviados: true, desde: seg(u && M.get(MT('defIni')) <= ini ? u - 3 * 864e5 : ini), pag }); ids.push(...p.ids.filter(i => !(BD.mem.mails.get(i) || {}).def)); pag = p.pag; } while (pag);
+  const si = new Map(); for (let i = 0; i < ids.length; i += 50) for (const m of (await pedir('datos', { ids: ids.slice(i, i + 50) })).mails) if (SENAL.test(Lector.norm(m.asunto))) si.set(m.id, m);
+  const l = [...si.keys()]; for (let i = 0; i < l.length; i += 20) for (const o of (await pedir('hilos', { ids: l.slice(i, i + 20) })).hilos) if (A_SUPER.test(Lector.norm(o.para || ''))) { const m = si.get(o.id); BD.poner('mails', o.id, { listo: false, env: true, def: true, cpr: null, asunto: m.asunto, de: '', fecha: new Date(m.fecha).toISOString() }); }
+  BD.poner('meta', MT('defUlt'), h); BD.poner('meta', MT('defIni'), ini);
+  for (const [id, m] of [...BD.mem.mails].filter(([k, x]) => x.def && !x.listo && deLEE(k)).sort((a, b) => a[1].fecha < b[1].fecha ? 1 : -1)) {
+    try { const r = (await pedir('bajar', { ids: [id] })).mails; if (!r.length) throw new Corte('El lector no entregó los adjuntos.'); await anotar(id, m, r[0].adj); }
+    catch (e) { if (!VIN || e.tipo) throw e; const n = (m.falla || 0) + 1; Registro.anotar('lectura', 'parte enviado a la Superintendencia', `${e.message} Intento ${n} de 6.`); BD.poner('mails', id, { ...m, falla: n, listo: n >= 6 }); }
     mostrarLuego();
   }
 }
@@ -284,6 +325,7 @@ function sincronizar() {
       const aparte = async f => { try { await f(); } catch (e) { if (!VIN || e.tipo) throw e; Registro.anotar('lectura', 'agenda, enviados u órdenes', e.message); } }; // la agenda, los enviados y las órdenes van aparte: si fallan, los partes se leen igual
       const nl = noLee(); if (ver >= 3) { if (!nl.has('age')) await aparte(leerAgenda); if (!['per', 'rad', 'avl'].every(k => nl.has(k))) await aparte(leerEnviados); }
       if (ver >= 4 && !nl.has('pen')) await aparte(leerOrdenes);
+      if (ver >= 4 && PERFIL.superior && !nl.has('par')) await aparte(leerDefinitivos);
       for (const d of mesesLeer()) { // de lo más nuevo a lo más viejo; cada mes completo se anota y no se vuelve a leer
         if (BD.mem.meta.has(MT(claveMes(d)))) continue; SIN.mes = d; barra(); await listar(d, new Date(d.getFullYear(), d.getMonth() + 1, 1)); await vaciarCola(); BD.poner('meta', MT(claveMes(d)), 1);
       }
@@ -588,7 +630,7 @@ verAjustes = () => {
   const sec = (t, ...h) => el('section.caja.seccion', {}, el('h2', {}, t), h), dos = (t, t2, f) => { const b = el('button.btn.peligro', { onclick: intentar(async () => { if (!b.dataset.ya) { b.dataset.ya = 1; b.textContent = t2; return; } await f(); }) }, t); return b; };
   const u = BD.mem.meta.get('ultima'), cor = [...BD.mem.edits.values()].filter(e => !e.nulo).length;
   $('#vista').replaceChildren(el('div.pag', { style: 'max-width:640px' }, sec('Casilla de la ' + PROPIA_M, el('p', {}, `${HECHOS.length} hechos leídos de ${VIN.c || 'la casilla'}.`), (() => { const l = [...RECURSOS.libros, ...RECURSOS.radios].filter(x => x.cpr === PROPIA), f = [...BD.mem.mails.values()].filter(m => m.env && !m.listo).length; return el('p.sub', {}, `Planillas y radiogramas enviados por la ${PROPIA_M}: ${l.length}${l.length ? `, el último del ${fch(l.map(x => x.recibido.slice(0, 10)).sort().pop())}` : ''}.${f ? ` Faltan bajar ${f}.` : ''}`); })(), el('p.sub', {}, u ? `Última lectura: ${horaDe(u)}. ${N && N.minutos ? `Se lee cada ${N.minutos()} minutos, aunque la app esté minimizada.` : 'Se actualiza cada vez que se abre la app.'}` : 'La primera lectura todavía no terminó.'), el('div.linea', {}, el('button.btn.p', { onclick: intentar(async () => { await actualizarPartes(); if (VIN && S.vista === 'ajustes') verAjustes(); }) }, 'Actualizar partes'), S.est.lector_viejo ? el('button.btn', { onclick: intentar(actualizarLector) }, 'Actualizar el lector') : null), elegirMeses(async () => { avisar(mesesLeer().some(faltaMes) ? 'Guardado. Se leen los meses que faltan.' : 'Guardado. Lo ya cargado no se borra.', 7000); if (corriendo) await corriendo; sincronizar(); }), el('p.sub', {}, `Se lee desde el 1 de ${MESN[mesesLeer().pop().getMonth()]}. Con menos de 3 meses, Control y Estadísticas tienen poco para comparar.`), botonLectura()),
-    cajaTipos(sec), sec('Casillas de las oficinas', el('p', {}, 'Se leen una después de otra. El mail que llegó a dos oficinas se cuenta una sola vez.'), ...listaCasillas(), el('p', { style: 'margin:12px 0 0' }, el('button.btn', { onclick: intentar(agregarCasilla) }, 'Agregar otra casilla'), ' ', el('button.btn', { onclick: intentar(() => escanear(intentar(traerCasillas))) }, 'Traer las de la PC con el código')), el('p.sub', {}, 'En la PC: Ajustes, Celulares, "Vincular un celular". Se suman solo las que faltan y no se borra nada.')),
+    cajaInter(sec), cajaTipos(sec), sec('Casillas de las oficinas', el('p', {}, 'Se leen una después de otra. El mail que llegó a dos oficinas se cuenta una sola vez.'), ...listaCasillas(), el('p', { style: 'margin:12px 0 0' }, el('button.btn', { onclick: intentar(agregarCasilla) }, 'Agregar otra casilla'), ' ', el('button.btn', { onclick: intentar(() => escanear(intentar(traerCasillas))) }, 'Traer las de la PC con el código')), el('p.sub', {}, 'En la PC: Ajustes, Celulares, "Vincular un celular". Se suman solo las que faltan y no se borra nada.')),
     NP && N.minutos ? sec('En segundo plano', el('p', {}, 'La app queda en memoria y sigue leyendo la casilla. En la barra de notificaciones se ve qué está haciendo.'),
       el('label.c', {}, 'Leer cada', el('select', { onchange: e => { N.ponerMinutos(+e.target.value); avisar('Guardado.'); setTimeout(verAjustes, 300); } }, opciones([['5', '5 minutos'], ['15', '15 minutos'], ['30', '30 minutos'], ['60', '1 hora'], ['120', '2 horas']], String(N.minutos())))),
       N.notificaciones() ? null : el('div.ojo', { style: 'margin-top:14px' }, el('p', { style: 'margin:0 0 10px' }, 'Las notificaciones están apagadas: no se ve el estado de la lectura.'), el('button.btn', { onclick: () => NP.ajustesNotificaciones() }, 'Activarlas')),
@@ -628,7 +670,7 @@ window.__aviso = (t, a) => { if (t === 'nota') return avisar(a, 7000); if (t ===
 
 
 (async () => {
-  aplicarTema(); S.f.per = 'anio';
+  aplicarTema(); usarInter();
   try { await BD.abrir(); } catch (e) { anotarFalla(e, 'espacio de guardado'); portada(el('p', {}, 'No se pudo abrir el espacio de guardado del teléfono. Puede que no quede lugar libre.')); return; }
   setInterval(() => { if (!document.hidden && !(N && !NP)) sincronizar(); }, EN_PRUEBA ? 15000 : 300000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && NUEVOS) { NUEVOS = 0; contarEstado(); } if (!document.hidden && Date.now() - (BD.mem.meta.get('ultima') || 0) > 20000) sincronizar(); });

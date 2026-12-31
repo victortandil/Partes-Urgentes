@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS correos(id INTEGER PRIMARY KEY, mid TEXT, de TEXT, as
 CREATE TABLE IF NOT EXISTS fichas(clave TEXT PRIMARY KEY, datos TEXT, quien TEXT, modificado TEXT);
 CREATE TABLE IF NOT EXISTS planillas(hash TEXT PRIMARY KEY, cpr TEXT, fecha TEXT, recibido TEXT, nombre TEXT, datos TEXT);
 CREATE TABLE IF NOT EXISTS recursos(hash TEXT PRIMARY KEY, clase TEXT, cpr TEXT, recibido TEXT, nombre TEXT, asunto TEXT, datos TEXT, de TEXT);
+CREATE TABLE IF NOT EXISTS definitivos(id TEXT PRIMARY KEY, hecho_id INTEGER, fecha TEXT, nro INTEGER, anio INTEGER, nombre TEXT, solo INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS ordenes(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
 CREATE TABLE IF NOT EXISTS documentos(clave TEXT PRIMARY KEY, datos TEXT);
 CREATE TABLE IF NOT EXISTS agenda(id TEXT PRIMARY KEY, fecha INTEGER, datos TEXT);
@@ -172,6 +173,90 @@ def mismo_hecho(c, h, d, personas):
     if h["fecha"] and d["fecha"] and h["fecha"] != d["fecha"]:
         return bool(comunes) and h["tipo"] == d["tipo"]
     return bool(comunes) or (h["tipo"] == d["tipo"] and h["hora"] == d["hora"])
+
+
+def palabras(t):
+    return set(re.findall(r"[A-Z0-9]{4,}", lector.norm(t or "")))
+
+
+def parecido(a, b):
+    a, b = palabras(a), palabras(b)
+    return len(a & b) / len(a | b) if a and b else 0
+
+
+def mismo_por_contenido(c, d, personas, solo=False):
+    """El hecho ya cargado que cuenta lo mismo aunque tenga otro número. solo: nada más que los que entraron por lo enviado a la Superintendencia."""
+    if not d["fecha"] or not d["cpr"]:
+        return None
+    dnis, mejor = {p.get("dni") for p in personas if p.get("dni")}, (0, None)
+    for h in c.execute("SELECT h.*,(SELECT MIN(solo) FROM definitivos f WHERE f.hecho_id=h.id) solo FROM hechos h WHERE h.cpr=? AND h.fecha=?", (d["cpr"], d["fecha"])).fetchall():
+        if h["solo"] == 0 and not solo or solo and h["solo"] != 1:
+            continue  # ya tiene su versión enviada: no puede ser de otro parte
+        s = parecido(h["sintesis"], d["sintesis"])
+        otros = {x[0] for x in c.execute("SELECT dni FROM personas WHERE hecho_id=? AND dni<>''", (h["id"],))}
+        ipp = bool(h["ipp"] and d["ipp"])
+        if ipp and h["ipp"][-15:] != d["ipp"][-15:]:
+            continue
+        igual = h["tipo"] == d["tipo"] and (ipp or h["hora"] == d["hora"] and bool(dnis & otros or not dnis or not otros) or bool(dnis & otros) and s >= .4)
+        largo = min(len(palabras(h["sintesis"])), len(palabras(d["sintesis"])))
+        relato = s >= .7 and largo >= 12 and bool(dnis & otros or not dnis or not otros) or s >= .85 and largo >= 25  # un relato corto se repite entre partes distintos
+        if (relato or igual and (s >= .3 or not h["sintesis"] or not d["sintesis"])) and s + .01 > mejor[0]:
+            mejor = (s + .01, h)
+    return mejor[1]
+
+
+def definitivo(c, ident, datos, nombre, asunto, fecha):
+    """La versión que la Coordinación mandó a la Superintendencia manda sobre la del CPR, y no cuenta como otro parte."""
+    if excel.es_excel(datos):
+        return None
+    marca, ident = hashlib.sha256(datos).hexdigest(), f"{ident}#{hashlib.sha256(datos).hexdigest()[:8]}"
+    texto, encabezado = lector.texto_de_archivo(datos)
+    if excel.radiograma(texto) or lector.leer_planilla(texto, encabezado, fecha):
+        return None
+    r = lector.leer_parte(texto, encabezado, nombre, asunto, None)
+    if not r["es_parte"]:
+        return None
+    d, previo = r["datos"], c.execute("SELECT h.* FROM archivos a JOIN hechos h ON h.id=a.hecho_id WHERE a.hash=?", (marca,)).fetchone()
+    pu, dep = r["nros"]
+    viejo = previo
+    for n in dict.fromkeys(x for x in (dep, pu, d["nro"]) if x):
+        if not viejo and d["cpr"]:
+            l = c.execute("SELECT * FROM hechos WHERE cpr=? AND nro=? AND anio=?", (d["cpr"], n, d["anio"])).fetchall()
+            viejo = next((x for x in l if mismo_hecho(c, x, d, r["personas"])), None)
+    if not viejo and d["cpr"] and pu:  # ya se había enviado con ese número y ahora se manda corregida
+        l = c.execute("SELECT h.* FROM definitivos f JOIN hechos h ON h.id=f.hecho_id WHERE f.nro=? AND f.anio=? AND h.cpr=?", (pu, d["anio"], d["cpr"])).fetchall()
+        viejo = next((x for x in l if mismo_hecho(c, x, d, r["personas"])), None)
+    viejo = viejo or mismo_por_contenido(c, d, r["personas"])
+    if viejo and c.execute("SELECT 1 FROM definitivos WHERE hecho_id=? AND fecha>?", (viejo["id"], fecha)).fetchone():
+        return viejo["id"]  # ya está la que se mandó después
+    ruta, solo = guardar_archivo(datos, nombre)[1], 0
+    if viejo:
+        hid = viejo["id"]
+        ant = c.execute("SELECT MAX(solo) FROM definitivos WHERE hecho_id=?", (hid,)).fetchone()[0]
+        solo = ant or 0
+        if viejo["editado"]:
+            av = json.loads(viejo["avisos"]) + (["Se envió otra versión a la Superintendencia; no se pisaron las correcciones hechas a mano: comparar con el original"] if any(d[k] not in (None, "") and d[k] != viejo[k] for k in CAMPOS if k not in ("cpr", "nro", "anio")) else [])
+            c.execute("UPDATE hechos SET avisos=?,estado=? WHERE id=?", (json.dumps(list(dict.fromkeys(av)), ensure_ascii=False), "revisar" if av else "ok", hid))
+        elif not previo or previo["archivo"] != ruta:
+            nuevos = {k: v for k, v in d.items() if v not in (None, "") and k not in ("cpr", "nro", "anio") and not (k == "tipo" and v == "Otros")}
+            tiene = nuevos.get("lat") is not None or viejo["lat"] is not None
+            av = [] if viejo["estado"] == "ok" else [a for a in r["avisos"] if not (tiene and a.startswith("Sin coordenadas")) and not a.startswith("El número de parte no coincide")]
+            c.execute(f"UPDATE hechos SET {','.join(k + '=?' for k in nuevos)},avisos=?,estado=?,archivo=?,nombre_archivo=?,modificado=? WHERE id=?",
+                      [*nuevos.values(), json.dumps(av, ensure_ascii=False), "revisar" if av else "ok", ruta, nombre, ahora(), hid])
+            if r["personas"]:
+                poner_personas(c, hid, r["personas"])
+    else:
+        solo, d["nro"] = 1, dep or d["nro"]
+        av = [a for a in r["avisos"] if not a.startswith("El número de parte no coincide")]
+        hid = c.execute(f"INSERT INTO hechos({','.join(CAMPOS)},avisos,estado,origen,archivo,nombre_archivo,creado,modificado) VALUES({','.join('?' * (len(CAMPOS) + 7))})",
+                        [d[k] for k in CAMPOS] + [json.dumps(av, ensure_ascii=False), "revisar" if av else "ok", "mail", ruta, nombre, ahora(), ahora()]).lastrowid
+        poner_personas(c, hid, r["personas"])
+    c.execute("INSERT OR REPLACE INTO archivos VALUES(?,?,?,?,?)", (marca, hid, nombre, ruta, ahora()))
+    if viejo and (c.execute("SELECT MAX(fecha) FROM correos WHERE hecho_id=? AND archivo<>?", (hid, nombre)).fetchone()[0] or "") > fecha:
+        av = json.loads(c.execute("SELECT avisos FROM hechos WHERE id=?", (hid,)).fetchone()[0]) + ["El CPR mandó otra versión después de la enviada a la Superintendencia: comparar"]
+        c.execute("UPDATE hechos SET avisos=?,estado='revisar' WHERE id=?", (json.dumps(list(dict.fromkeys(av)), ensure_ascii=False), hid))
+    c.execute("INSERT OR REPLACE INTO definitivos VALUES(?,?,?,?,?,?,?)", (ident, hid, fecha, pu or d["nro"], d["anio"], nombre, solo))
+    return hid
 
 
 def poner_personas(c, hid, personas):
@@ -271,6 +356,25 @@ def guardar_parte(c, texto, encabezado, h, ruta, nombre, origen, asunto="", cpr_
         viejo = next((x for x in iguales if mismo_hecho(c, x, d, r["personas"])), None)
         if iguales and not viejo:
             avisos.append(f"El CPR ya usó el número {d['nro']} para otro hecho ({iguales[0]['tipo']}, {'/'.join(reversed((iguales[0]['fecha'] or '').split('-')))})")
+    if not viejo:  # si ya entró por lo enviado a la Superintendencia, es ese y no otro
+        viejo = mismo_por_contenido(c, d, r["personas"], True)
+        if viejo:
+            avisos = []
+            if d["nro"]:
+                c.execute("UPDATE hechos SET nro=?,anio=? WHERE id=?", (d["nro"], d["anio"], viejo["id"]))
+    enviado = viejo and c.execute("SELECT MAX(fecha) FROM definitivos WHERE hecho_id=?", (viejo["id"],)).fetchone()[0]
+    if enviado:  # la versión enviada a la Superintendencia no se pisa: la del CPR solo completa lo que falta
+        c.execute("UPDATE definitivos SET solo=0 WHERE hecho_id=?", (viejo["id"],))
+        nuevos = {k: d[k] for k in CAMPOS if d[k] not in (None, "") and viejo[k] in (None, "")} if not viejo["editado"] else {}
+        if nuevos:
+            c.execute(f"UPDATE hechos SET {','.join(k + '=?' for k in nuevos)} WHERE id=?", [*nuevos.values(), viejo["id"]])
+        if r["personas"] and not viejo["editado"] and not c.execute("SELECT 1 FROM personas WHERE hecho_id=?", (viejo["id"],)).fetchone():
+            poner_personas(c, viejo["id"], r["personas"])
+        if recibido and recibido > enviado and h not in {x[0] for x in c.execute("SELECT hash FROM archivos WHERE hecho_id=?", (viejo["id"],))}:
+            av = list(dict.fromkeys(json.loads(viejo["avisos"]) + ["El CPR mandó otra versión después de la enviada a la Superintendencia: comparar"]))
+            c.execute("UPDATE hechos SET avisos=?,estado='revisar' WHERE id=?", (json.dumps(av, ensure_ascii=False), viejo["id"]))
+        c.execute("INSERT OR REPLACE INTO archivos VALUES(?,?,?,?,?)", (h, viejo["id"], nombre, ruta, ahora()))
+        return "repetido", "Vale la versión enviada a la Superintendencia", viejo["id"]
     if viejo and viejo["id"] in previos:
         c.execute("INSERT OR IGNORE INTO archivos VALUES(?,?,?,?,?)", (h, viejo["id"], nombre, "", ahora()))
         return "repetido", "Ya estaba cargado en la PC", viejo["id"]
@@ -552,6 +656,28 @@ def leer_correo(quien="automático"):
                             if conf.get("enviados"):
                                 guardar_casilla(c, conf.get("tag"), enviados=conf["enviados"])
                             c.commit()
+
+                            def enviado(i, datos, nombre, asunto, f):
+                                try:
+                                    with candado:
+                                        definitivo(c, i, datos, nombre, asunto, f)
+                                        c.commit()
+                                except lector.NoLegible:
+                                    pass
+                                except Exception as e:
+                                    c.rollback()
+                                    if ocupada(e):
+                                        raise
+                                    logging.exception("Error leyendo un parte enviado a la Superintendencia")
+
+                            def visto_env(i):
+                                c.execute("INSERT OR IGNORE INTO definitivos(id) VALUES(?)", (i,))
+                                c.commit()
+                            if "par" not in no:
+                                casilla.leer_definitivos(conf, lambda i: c.execute("SELECT 1 FROM definitivos WHERE id=?", (i,)).fetchone(), enviado, visto_env, PARAR.is_set)
+                                if conf.get("definitivos"):
+                                    guardar_casilla(c, conf.get("tag"), definitivos=conf["definitivos"])
+                                c.commit()
                             hl = [] if "pen" in no else casilla.leer_ordenes(conf, {x[0]: json.loads(x[1]) for x in c.execute("SELECT id,datos FROM ordenes")})
                             for o in sorted(hl, key=lambda o: -o["fecha"]):  # del mismo hilo queda el primer mail
                                 c.execute("INSERT INTO ordenes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET fecha=excluded.fecha,datos=excluded.datos WHERE excluded.fecha<=ordenes.fecha", (o["hilo"], o["fecha"], json.dumps(o, ensure_ascii=False)))
@@ -642,6 +768,7 @@ def sacar_ordenes():
                 t = h["t"]
             if lector.es_orden(lector.norm(t)):
                 c.execute("DELETE FROM personas WHERE hecho_id=?", (h["id"],))
+                c.execute("UPDATE definitivos SET hecho_id=NULL WHERE hecho_id=?", (h["id"],))
                 c.execute("DELETE FROM hechos WHERE id=?", (h["id"],))
                 c.execute("UPDATE correos SET resultado='orden',pendiente=0,hecho_id=NULL WHERE hecho_id=?", (h["id"],))
         cfg_poner(c, "sin_ordenes", True)
@@ -945,7 +1072,8 @@ def hechos():
     filtro, p = alcance()
     filas = bd().execute(
         "SELECT h.id,h.cpr,h.nro,h.anio,h.tipo,h.extracto,h.fecha,h.hora,h.lugar,h.localidad,h.partido,h.cuartel,h.zona,"
-        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,h.personal,h.confeccion,h.firma,h.sintesis,h.calificacion,h.fiscalia,h.juzgado,h.modalidad,h.fecha_conocimiento,(SELECT MIN(c.fecha) FROM correos c WHERE c.hecho_id=h.id) recibido,"
+        "h.lat,h.lon,h.estado,h.avisos,h.sustraidos,h.secuestrados,h.ipp,h.esclarecido,h.personal,h.confeccion,h.firma,h.sintesis,h.calificacion,h.fiscalia,h.juzgado,h.modalidad,h.fecha_conocimiento,COALESCE((SELECT MIN(c.fecha) FROM correos c WHERE c.hecho_id=h.id),(SELECT MIN(f.fecha) FROM definitivos f WHERE f.hecho_id=h.id)) recibido,"
+        "(SELECT f.fecha||'|'||COALESCE(f.nro,'')||'|'||COALESCE(f.anio,'') FROM definitivos f WHERE f.hecho_id=h.id ORDER BY f.fecha DESC LIMIT 1) superior,"
         "(SELECT COUNT(*) FROM personas p WHERE p.hecho_id=h.id AND p.rol='Imputado') imputados,"
         "(SELECT GROUP_CONCAT(p.nombre||' '||COALESCE(p.dni,''),' ') FROM personas p WHERE p.hecho_id=h.id) gente "
         f"FROM hechos h WHERE 1=1{filtro} ORDER BY h.fecha IS NULL DESC, h.fecha DESC, h.hora DESC, h.id DESC", p).fetchall()
@@ -1104,7 +1232,7 @@ def ver_documentos():
 def poner_documento():
     j = cuerpo()
     k, d = str(j.get("clave", ""))[:120], j.get("datos")
-    if not re.fullmatch(r"(?:OS|COP|DM|VAD|LEY|META)\|.+", k) or not isinstance(d, dict):
+    if not re.fullmatch(r"(?:OS|COP|DM|VAD|LEY|META|HD)\|.+", k) or not isinstance(d, dict):
         abort(400)
     bd().execute("INSERT INTO documentos VALUES(?,?) ON CONFLICT(clave) DO UPDATE SET datos=excluded.datos", (k, json.dumps(d, ensure_ascii=False)))
     bd().commit()
@@ -1342,10 +1470,14 @@ def hecho(hid):
     h = dict(buscar(hid))
     h["avisos"] = json.loads(h["avisos"])
     h["personas"] = [dict(p) for p in bd().execute("SELECT * FROM personas WHERE hecho_id=? ORDER BY id", (hid,))]
+    env = {x["nombre"]: x["fecha"] for x in bd().execute("SELECT nombre,fecha FROM definitivos WHERE hecho_id=? ORDER BY fecha", (hid,))}
+    h["superior"] = next((f"{x[0]}|{x[1] or ''}|{x[2] or ''}" for x in bd().execute("SELECT fecha,nro,anio FROM definitivos WHERE hecho_id=? ORDER BY fecha DESC LIMIT 1", (hid,))), None)
     h["archivos"] = [dict(a) for a in bd().execute("SELECT hash,nombre,recibido FROM archivos WHERE hecho_id=? AND ruta<>'' ORDER BY recibido DESC", (hid,))]
     for a in h["archivos"]:  # la fecha del mail, para saber de cuál salió
         x = bd().execute("SELECT fecha FROM correos WHERE hecho_id=? AND archivo=? ORDER BY fecha DESC", (hid, a["nombre"])).fetchone()
         a["mail"] = x["fecha"] if x else ""
+        if not x and a["nombre"] in env:
+            a["mail"], a["env"] = env[a["nombre"]], True
     auditar(bd(), g.u["usuario"], "Consulta", etiqueta(h))
     bd().commit()
     return jsonify(h)
@@ -1478,6 +1610,7 @@ def poner_visita():
 def borrar(hid):
     h, c = buscar(hid), bd()
     c.execute("DELETE FROM personas WHERE hecho_id=?", (hid,))
+    c.execute("UPDATE definitivos SET hecho_id=NULL WHERE hecho_id=?", (hid,))
     c.execute("DELETE FROM hechos WHERE id=?", (hid,))
     auditar(c, g.u["usuario"], "Borrado", etiqueta(h))
     c.commit()

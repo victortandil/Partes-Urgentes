@@ -86,7 +86,7 @@ def cargar(m, c, j):
             c.execute("BEGIN IMMEDIATE")
         c.execute("SAVEPOINT doc")
         try:
-            if x.get("personal") or x.get("omitida"):
+            if x.get("personal") or x.get("omitida") or x.get("def"):  # lo enviado a la Superintendencia lo lee la PC por su cuenta
                 pass
             elif x.get("error"):
                 if x.get("importa") and "R|" + k not in edits:
@@ -155,6 +155,7 @@ def cargar(m, c, j):
         if e.get("borrado"):
             if h["id"] not in previos:
                 c.execute("DELETE FROM personas WHERE hecho_id=?", (h["id"],))
+                c.execute("UPDATE definitivos SET hecho_id=NULL WHERE hecho_id=?", (h["id"],))
                 c.execute("DELETE FROM hechos WHERE id=?", (h["id"],))
             continue
         av = json.loads(h["avisos"])

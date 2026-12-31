@@ -28,5 +28,5 @@ verDatos = async function () {
   const v = $('#vista'); if (S.u.rol === 'cpr') return datosBase(); const tabs = el('div.clases', { role: 'group', 'aria-label': 'Qué ver', style: 'margin-bottom:12px' }, [['partes', 'Partes'], ['cmp', 'Comparar CPR']].map(([k, t]) => el('button', { 'aria-pressed': String(S.dat.v === k), onclick: () => { S.dat.v = k; pintar(true); } }, t)));
   if (S.dat.v === 'partes') { datosBase(); (v.querySelector('.pag') || v).prepend(tabs); return; }
   const [ini, fin] = rango(); if (!v.querySelector('#cmp')) v.replaceChildren(el('div.pag', {}, tabs, el('div.vacio', {}, 'Comparando...')));
-  try { await traerRecursos(); await traerPersonas(); if (gestiona()) await traerControl(); } catch (e) { console.warn(e); } if (S.vista !== 'datos' || S.dat.v !== 'cmp') return; if (!REC) return v.replaceChildren(el('div.vacio', {}, 'Todavía no hay planillas cargadas.')); v.replaceChildren(el('div.pag', { id: 'cmp' }, tabs, vistaCmp(ini, fin)));
+  try { await traerRecursos(); await traerPersonas(); if (gestiona()) { await traerControl(); await traerDocs(); } } catch (e) { console.warn(e); } if (S.vista !== 'datos' || S.dat.v !== 'cmp') return; if (!REC) return v.replaceChildren(el('div.vacio', {}, 'Todavía no hay planillas cargadas.')); v.replaceChildren(el('div.pag', { id: 'cmp' }, tabs, vistaCmp(ini, fin)));
 };

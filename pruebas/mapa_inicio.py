@@ -20,7 +20,7 @@ with sync_playwright() as p:
             r.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*'}, content_type='application/json', body=json.dumps([{'current': {'temperature_2m': 21.4 + i, 'relative_humidity_2m': 60, 'apparent_temperature': 20.1, 'weather_code': K[i % 11], 'wind_speed_10m': 18.6 + i, 'wind_direction_10m': 135, 'wind_gusts_10m': 40, 'is_day': int(i != 9)}, 'daily': {'time': D, 'weather_code': [3] * 7, 'temperature_2m_max': [25] * 7, 'temperature_2m_min': [9] * 7, 'precipitation_sum': [1, 2, 3.5, 12.4, 0, 0, 7], 'precipitation_probability_max': [50] * 7}} for i in range(n)]))
         g.route('https://api.open-meteo.com/**', clima)
         g.goto('http://127.0.0.1:8399/'); g.wait_for_timeout(1500)
-        g.evaluate("""()=>{const D0=Date;window.Date=class extends D0{constructor(...a){a.length?super(...a):super('2026-10-20T12:00:00-03:00')}};window.Date.now=()=>D0.now();
+        g.evaluate("""()=>{const D0=Date;window.Date=class extends D0{constructor(...a){a.length?super(...a):super(window.HOY_||'2026-10-20T12:00:00-03:00')}};window.Date.now=()=>D0.now();
           S.est={...(S.est||{}),contravenciones:Lector.contravenciones,otras:Lector.otras,cprs:CPRS_P,tipos:Lector.tipos};S.u={rol:'coordinacion'};let id=0;const l=[],H=(cpr,tipo,f)=>l.push({id:++id,nro:id,anio:2026,cpr,tipo,fecha:f,hora:'10:00',sintesis:'x',lat:null,lon:null,avisos:[],archivos:[],imputados:0,recibido:f+' 10:00',estado:'ok'});
           CPRS_P.forEach((c,i)=>{for(let j=0;j<20-i;j++)H(c,'Robo',j%2?'2025-11-05':'2026-05-05');for(let j=0;j<(i?i*3:1200);j++)H(c,'Infracción SENASA','2026-04-04')});S.hechos=imputar(l);api=async r=>r==='avisos'?{pend:[],conf:{}}:{};marco();ir('inicio')}""")
         g.wait_for_timeout(1000); C = g.evaluate('CPRS_P'); N = len(C)
@@ -34,11 +34,20 @@ with sync_playwright() as p:
             g.mouse.move(x, y); g.mouse.down()
             for i in range(1, 6): g.mouse.move(x + dx * i / 5, y + dy * i / 5)
             g.mouse.up(); g.wait_for_timeout(900)
-        r = lee(); T = [-1, 5, 10, 15, 20]; col = lambda v, K, B: K[next(i for i in range(4) if B[i] < v <= B[i + 1])]; HC = ['verde', 'amarillo', 'naranja', 'rojo']
-        ok(f'{an}: hechos de todos los años, sin infracciones', [r[c][0] for c in C] == [str(20 - i) for i in range(N)] and not any(r[c][2] for c in C), r)
-        ok(f'{an}: colores por rango y ninguno sin borde', [r[c][1] for c in C] == [col(20 - i, HC, T) for i in range(N)], r); x = g.inner_text('figcaption'); ok(f'{an}: la leyenda dice los rangos', all(k in x for k in ('16 a 20', '11 a 15', '6 a 10', '0 a 5')), x); ok(f'{an}: hechos, no se pisan', not pisa(), pisa()); foto('h')
-        desliza(-120, 0); r = lee(); o = sorted(C, key=lambda c: -int(r[c][0].replace('.', '')))
-        ok(f'{an}: de costado pasa a infracciones', modo() == 'i' and r[C[0]][0] == '1.200', r); ok(f'{an}: colores invertidos', [r[c][1] for c in o] == ['verde'] + ['rojo'] * (N - 1), r); ok(f'{an}: deslizar no abre nada', g.evaluate('S.vista') == 'inicio' and g.locator('dialog').count() == 0); foto('i')
+        # intervalo general: de entrada, el año en curso. Se cambia con el botón del mapa y vale para las demás pantallas
+        r = lee(); ok(f'{an}: de entrada, solo el año en curso', [r[c][0] for c in C] == [str(10 - i // 2) for i in range(N)] and '2026' in g.inner_text('.chint') and g.evaluate('rango()') == ['2026-01-01', '2026-10-20'], (r, g.inner_text('.chint')))
+        b = g.locator('.chint').bounding_box(); ok(f'{an}: el botón es chico pero se puede tocar', 32 <= b['height'] <= 40 and b['width'] < 170, b); foto('chip')
+        def pone(t): g.locator('.chint').click(); g.wait_for_timeout(300); CAP and g.screenshot(path=f'{CAP}/j_{PF}_{an}_inter.png'); g.locator('dialog .intl button', has_text=t).click(); g.wait_for_timeout(500)
+        g.evaluate("S.f.per='7'"); g.evaluate("ir('inicio')"); g.wait_for_timeout(300); ok(f'{an}: al volver al inicio rige el general', g.evaluate('S.f.per') == 'anio')
+        g.evaluate("window.HOY_='2027-01-01T00:01:00-03:00';DIA_I='2026-12-31';ir('inicio')"); g.wait_for_timeout(500); r = lee(); ok(f'{an}: el 1 de enero arranca de cero', all(r[c][0] == '0' for c in C) and '2027' in g.inner_text('.chint') and g.evaluate('S.hechos.length') > 1000, r); foto('enero')
+        pone('Año 2026'); r = lee(); ok(f'{an}: y el año anterior se puede ver', [r[c][0] for c in C] == [str(10 - i // 2) for i in range(N)] and g.evaluate('rango()') == ['2026-01-01', '2026-12-31'], r)
+        g.locator('.chint').click(); g.wait_for_timeout(300); g.locator('dialog .intl button', has_text='Elegir fechas').click(); g.fill("dialog [aria-label=Desde]", '2025-11-01'); g.fill("dialog [aria-label=Hasta]", '2025-11-30'); g.click('text=Usar estas fechas'); g.wait_for_timeout(500); r = lee(); ok(f'{an}: fechas elegidas', [r[c][0] for c in C] == [str((20 - i) // 2) for i in range(N)], r)
+        ok(f'{an}: queda guardado en el equipo', g.evaluate("(()=>{INTER=null;return [inter().per,inter().desde]})()") == ['elegir', '2025-11-01']); g.evaluate("window.HOY_=null;ir('inicio')"); pone('Todo lo leído')
+        r = lee();
+        ok(f'{an}: con todo lo leído, los hechos de todos los años', [r[c][0] for c in C] == [str(20 - i) for i in range(N)] and not any(r[c][2] for c in C), r)
+        ok(f'{an}: sin bordes de color', not any(r[c][1] for c in C) and g.locator('.porta figcaption i.bo').count() == 0, r); ok(f'{an}: hechos, no se pisan', not pisa(), pisa()); foto('h')
+        desliza(-120, 0); r = lee()
+        ok(f'{an}: de costado pasa a infracciones', modo() == 'i' and r[C[0]][0] == '1.200', r); ok(f'{an}: deslizar no abre nada', g.evaluate('S.vista') == 'inicio' and g.locator('dialog').count() == 0); foto('i')
         desliza(120, 0); ok(f'{an}: para el otro lado vuelve', modo() == 'h'); desliza(15, 0); ok(f'{an}: un toque corrido no lo da vuelta', modo() == 'h'); desliza(0, 120); desliza(0, -120); ok(f'{an}: para arriba y abajo no cambia', modo() == 'h')
         CLIMA['ok'] = False; desliza(120, 0); g.wait_for_timeout(300); ok(f'{an}: sin internet lo dice', modo() == 'c' and 'No se pudo bajar' in g.inner_text('figcaption'), g.inner_text('figcaption')); g.evaluate("()=>{JUR.mal=0;}"); CLIMA['ok'] = True
         desliza(-120, 0); ok(f'{an}: después del clima vuelven los hechos', modo() == 'h'); desliza(120, 0); g.wait_for_timeout(500); t = g.evaluate("document.querySelector('svg.juris').textContent"); ok(f'{an}: clima en los once', modo() == 'c' and g.locator('svg.juris .g').count() == 11 and '12,4 mm' in t and 'SE 19 km/h' in t and '21°' in t, t); ok(f'{an}: clima, no se pisan', not pisa(), pisa()); foto('c')

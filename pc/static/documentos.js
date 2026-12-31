@@ -109,13 +109,13 @@ async function pdfTexto(b) {
 }
 
 // ---------------------------------------------------------------- lectura y guardado
-let DOCS = null, leyendoD = null; const TIPO_D = { OS: 'ord', COP: 'cop', VAD: 'vad', DM: 'vad' }, NOM_D = { OS: 'órdenes de servicio', COP: 'C.O.P.', VAD: 'vademécum', DM: 'D.M.P.T.' };
+let DOCS = null, leyendoD = null; const TIPO_D = { OS: 'ord', COP: 'cop', VAD: 'vad', DM: 'vad' }, NOM_D = { OS: 'órdenes de servicio', COP: 'C.O.P.', VAD: 'vademécum', DM: 'D.M.P.T.', HD: 'hechos del año anterior' };
 // avance de una tanda larga, con el tiempo según el ritmo de esa misma tanda
 function avanceD(t, n, tot, h0) { if (tot < 12 || n >= tot) return franja('fdocs', ''); const dt = (Date.now() - h0) / 1000, x = textoLee([n, tot, dt > 30 && n > 4 ? Math.round((tot - n) * dt / n) : null]); franja('fdocs', { ...x, t: x.t.replace('de los mails', `de ${NOM_D[t]}`) }); }
 async function traerDocs(de) { if (DOCS && !de) return DOCS; DOCS = gestiona() ? new Map((await api('documentos')).map(x => [x.k, x])) : new Map(); return DOCS; }
 const guardaD = async (k, d) => { const x = { ...d, k }; await api('documentos', 'PUT', { clave: k, datos: x }); DOCS.set(k, x); };
 const COMILLAS = l => l.map(x => `subject:"${x}"`).join(' ');
-const FUENTES_D = [['OS', '{subject:"orden de servicio" subject:"orden scio" subject:"orden de scio" subject:"o.scio" subject:"o.s" filename:"orden de servicio" "tiempo de ejecucion" "personal y medios afectados"} has:attachment', 380], ['COP', `{${COMILLAS(['cop', 'c.o.p', 'c. o. p', 'volante'])} filename:cop filename:volante "centro de operaciones policiales"} has:attachment -in:sent`, 200], ['VAD', '{filename:vademecum filename:vademecun subject:"vademecum" subject:"vademecun"} has:attachment', 400], ['DM', '{filename:dmpt subject:dmpt} has:attachment -in:sent', 420]];
+const FUENTES_D = [['OS', '{subject:"orden de servicio" subject:"orden scio" subject:"orden de scio" subject:"o.scio" subject:"o.s" filename:"orden de servicio" "tiempo de ejecucion" "personal y medios afectados"} has:attachment', 380], ['COP', `{${COMILLAS(['cop', 'c.o.p', 'c. o. p', 'volante'])} filename:cop filename:volante "centro de operaciones policiales"} has:attachment -in:sent`, 200], ['VAD', '{filename:vademecum filename:vademecun subject:"vademecum" subject:"vademecun"} has:attachment', 400], ['DM', '{filename:dmpt subject:dmpt} has:attachment -in:sent', 420], ['HD', '{subject:"hechos delictivos" filename:"hechos delictivos"} has:attachment', 800]];
 const conText = (id, n) => api('texto', 'POST', { id, n });
 async function procesar(t, m) {
   const adj = m.adj.map((a, n) => ({ a, n, q: mayus(a) })), rec = m.fecha, base = { mid: m.id, rec: iso(new Date(rec)), asunto: m.asunto };
@@ -124,6 +124,8 @@ async function procesar(t, m) {
     if (!o) return; for (const x of hj) { const r = await conText(m.id, x.n); if (r.hojas) Papel.anexo(o, r.hojas); } const k = `${o.t}|${o.nro}|${o.am}`, ya = DOCS.get(k); if ((o.t !== 'OS' || esOrdenS(o.texto)) && (!ya || ya.rec <= base.rec)) await guardaD(k, { ...o, ...base, adj: m.adj });
   } else if (t === 'VAD') {
     for (const x of adj) if (/\.(?:DOCX?|PDF)$/.test(x.q) && !/CARATULA|RADIOGRAMA/.test(x.q)) { const r = await conText(m.id, x.n), c = cprEn(m.asunto + ' ' + x.a) || cprEn(m.de) || (r.texto ? cprEn(r.texto.slice(0, 600)) : r.b64 ? cprEn((await LeePdf.leer(bytes64(r.b64))).slice(0, 30).map(l => l.t || l.c.join(' ')).join(' ')) : ''), k = 'VAD|' + c, ya = DOCS.get(k); if (!c || ya && ya.rec > base.rec) continue; if (ya && ya.mid === m.id && (ya.ent || []).length && ya.per && /\.PDF$/.test(x.q)) continue; const lv = await lineasVade(r); if (lv.error) { if (!ya || !ya.ent) await guardaD(k, { t: 'VAD', cpr: c, ...base, n: x.n, archivo: x.a, error: lv.error }); continue; } await guardarVade(c, base, x.n, x.a, lv.l, lv.viejo); }
+  } else if (t === 'HD') {
+    for (const x of adj) if (/\.XLSX?$/.test(x.q)) { const r = await conText(m.id, x.n); if (r.hojas) await guardarAnual(r.hojas, { ...base, archivo: x.a }); }
   } else for (const x of adj) { // cada D.M.P.T. una sola vez
     const n = /DMPT[_ -]*(\d{2,5})/.exec(x.q); if (!n || !/\.PDF$/.test(x.q) || [...DOCS.values()].some(d => d.t === 'DM' && d.arch === x.q.replace(/\s*\(\d+\)/, ''))) continue; const r = await conText(m.id, x.n); if (!r.b64) continue; const d = Papel.dmpt(await pdfTexto(Uint8Array.from(atob(r.b64), c => c.charCodeAt(0))), x.a); if (d) await guardaD('DM|' + d.nro, { ...d, ...base, n: x.n, archivo: x.a, arch: x.q.replace(/\s*\(\d+\)/, '') });
   }
@@ -140,7 +142,7 @@ function leerDocs(ya) {
         const h0 = Date.now(); let hech = 0; for (const m of cola.sort((a, b) => b.fecha - a.fecha)) { if (tiposNo().has(TIPO_D[t])) break; avanceD(t, hech++, cola.length, h0); if (m.adj.some(a => /\.(docx?|xlsx?|pdf)$/i.test(a))) { await procesar(t, m); hubo = true; } vistos.add(m.id); if (vistos.size % 5 === 0) await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: me.ult || 0, v: 5 }); }
         avanceD(t, 1, 0); if (hech < cola.length) continue; await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: Date.now(), v: 5 });
       }
-    } catch (e) { console.warn('documentos: ' + e.message); if (ya) throw e; } finally { leyendoD = null; franja('fdocs', ''); } if (hubo && ['agenda', 'localidades', 'servicios', 'inicio'].includes(S.vista) && !$('dialog')) pintar(false); return hubo;
+    } catch (e) { console.warn('documentos: ' + e.message); if (ya) throw e; } finally { leyendoD = null; franja('fdocs', ''); } if (hubo && ['agenda', 'localidades', 'servicios', 'inicio', 'datos'].includes(S.vista) && !$('dialog')) pintar(false); return hubo;
   })();
 }
 setInterval(() => { if (!document.hidden && S.u) leerDocs(); }, 9e5);

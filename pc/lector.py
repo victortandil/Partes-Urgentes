@@ -651,10 +651,12 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     m = re.search(r"(?:P\.?\s?U\.?|PARTE\s+URGENTE)[^\d\n]{0,12}(\d{1,5}\s*[/\-]\s*\d{2,4})", n)
     if m:
         fuentes.append(m[1])
-    numeros = []
-    for f in fuentes:
+    numeros, dos = [], [None, None]  # dos: el del encabezado y el asignado por la dependencia
+    for i, f in enumerate(fuentes):
         m = re.search(r"(\d{1,5})\s*(?:[/\-]\s*(\d{4}|\d{2}))?(?!\d)", f)
         if m:
+            if i < 2:
+                dos[i] = int(m[1])
             numeros.append((int(m[1]), int(m[2]) + (2000 if len(m[2]) == 2 else 0) if m[2] else None))
     if numeros:
         nro, anio = numeros[0]
@@ -765,7 +767,7 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     leidos = sum(bool(r[k]) for k in ("nro", "fecha", "calificacion", "sintesis", "lugar", "extracto", "ipp", "fiscalia"))
     parece = leidos >= 4 or (leidos >= 2 and bool(re.search(r"PARTE\s+URGENTE|P\.\s?U\.", n)))
     orden = es_orden(n)
-    return {"datos": r, "personas": personas, "avisos": avisos, "es_parte": parece and not otro and not orden, "orden": orden,
+    return {"datos": r, "personas": personas, "avisos": avisos, "es_parte": parece and not otro and not orden, "orden": orden, "nros": dos,
             "otro_cpr": otro if parece and not orden else None}
 
 
