@@ -56,11 +56,24 @@ with sync_playwright() as p:
     g.evaluate("()=>{S.dat.t='resu';ir('datos')}"); time.sleep(1.5); g.locator('section.caja', has=g.locator('h2', has_text='Efectivos')).first.locator('h2 .selc input').check(); time.sleep(.4); foto(g, 'm5'); nn = g.evaluate('ELEG.size'); ok('el tilde del título elige toda la tarjeta', nn >= 6, nn)
     g.get_by_role('button', name='Ver informe').click(); time.sleep(.4); foto(g, 'm6'); x = g.inner_text('dialog'); ok('junta tarjetas de distintas solapas', all(k in x for k in ('Totales', 'Cuarteles con más', 'Cuadro comparativo', 'Efectivos')), x)
     g.locator('dialog input[type=text]').fill('Prueba a medida'); g.locator('dialog .elr button').last.click(); time.sleep(.4); ok('se puede sacar un renglón', g.evaluate('ELEG.size') == nn - 1 and g.locator('dialog input[type=text]').input_value() == 'Prueba a medida', nn)
-    g.locator('dialog button.btn.p').click(); time.sleep(1); P = g.evaluate('PDFS'); ok('arma el PDF', len(P) == 1 and P[0][0] == 'Prueba a medida' and P[0][3] > 3000 and sum(b[0] == 'tabla' for b in P[0][2]) >= 4, P)
+    g.locator('dialog button.btn.p').click(); time.sleep(1); P = g.evaluate('PDFS'); ok('arma el PDF', len(P) == 1 and P[0][0] == 'Prueba a medida' and P[0][3] > 3000 and sum(b[0] == 'tabla' for b in P[0][2]) >= 2 and [b[1]['k'] for b in P[0][2] if b[0] == 'graf'].count('barras') >= 2, P)
     if CAP: open(CAP + '/medida.pdf', 'wb').write(bytes(g.evaluate("async()=>{const p=PDFS[0];return [...new Uint8Array(await (await pdfBlob(p[0],p[1],p[2])).arrayBuffer())]}")))
     cie()
     for k in ('fren', 'tpo', 'hora', 'veh', 'nor'): g.evaluate("k=>{S.dat.t=k;ir('datos')}", k); time.sleep(1); foto(g, 'm_' + k); ok(f'la solapa {k} tiene tildes', g.locator('.selc input').count() > 0)
-    b = g.evaluate("()=>{const v=$('#vista');return bloquesDe(v).length}"); ok('el PDF de siempre sigue igual', b > 3, b)
+    # gráficos dentro del PDF: los elegidos y los de cada pantalla
+    g.evaluate("()=>{ELEG.clear();window.TODO=async(v,t,c)=>{S.dat.v=v;S.dat.t=t||'resu';if(c!==undefined)S.f.clase=c;ir('datos');await new Promise(r=>setTimeout(r,1300));for(const i of document.querySelectorAll('#vista h2 .selc input'))if(!i.checked)i.click();for(const i of document.querySelectorAll('.selk input'))if(!i.checked)i.click();await new Promise(r=>setTimeout(r,200));}}")
+    g.evaluate("async()=>{await TODO('partes','','D');await TODO('cmp','resu');await TODO('cmp','tpo');await TODO('cmp','hora');await TODO('cmp','veh');await TODO('cmp','nor')}")
+    k = g.evaluate("[...new Set(bloquesE().r.filter(b=>b[0]==='graf').map(b=>b[1].k))].sort()"); ok('el informe a medida lleva los gráficos', k == ['anillos', 'apil', 'barras', 'calor', 'cols', 'svg', 'torta'], k)
+    async_pdf = "async([v,t])=>{let b;if(v==='sel')b=bloquesE().r;else{S.dat.v=v;S.dat.t=t;ir('datos');await new Promise(r=>setTimeout(r,1300));b=bloquesDe($('#vista'))}const p=await pdfBlob('Prueba '+v+' '+t,'x',b);return [b.filter(x=>x[0]==='graf').map(x=>x[1].k),[...new Uint8Array(await p.arrayBuffer())]]}"
+    for v, t, q in (('sel', '', 'torta'), ('partes', '', 'cols'), ('cmp', 'resu', 'torta'), ('cmp', 'tpo', 'svg'), ('cmp', 'veh', 'apil')):
+        x = g.evaluate(async_pdf, [v, t]); z = bytes(x[1]); ok(f'PDF {v} {t} con gráficos', q in x[0] and b'NaN' not in z and b'undefined' not in z and b'Infinity' not in z, x[0])
+        if CAP: open(f'{CAP}/p_{v}{t}.pdf', 'wb').write(z)
+    ok('sin la barra de elegidos en el PDF', not g.evaluate("bloquesDe($('#vista')).some(b=>/elegidos?$/.test(b[1]))"))
+    if CAP: # con un año de datos, para mirar las líneas y las tortas
+        g.evaluate("()=>{const l=[...S.hechos];['Azul','Tandil','Juárez','Rauch','Las Flores'].forEach((c,i)=>{for(let j=0;j<60+i*25;j++)l.push(H_(c,['Infracción SENASA','Infracción de tránsito','Guías y marcas','Caza o pesca ilegal','Abigeato','Robo','Hurto'][(j*j+i)%7],'x',(j*37+i*11)%360))});S.hechos=imputar(l);S.f.per='todo'}")
+        for v, t in (('cmp', 'tpo'), ('cmp', 'resu')): open(f'{CAP}/l_{t}.pdf', 'wb').write(bytes(g.evaluate(async_pdf, [v, t])[1]))
+        g.evaluate("()=>{S.hechos=S.hechos.slice(0,-550);S.f.per='30'}")
+    x = g.evaluate("()=>{ELEG.clear();return new Promise(async r=>{S.dat.v='cmp';S.dat.t='resu';ir('datos');await new Promise(q=>setTimeout(q,1300));document.querySelectorAll('.torta .ley .selc input')[0].click();await new Promise(q=>setTimeout(q,200));r(bloquesE().r.find(b=>b[0]==='graf')[1].d.map(d=>[d.t,d.x]))})}"); ok('una porción sola va contra el total', len(x) == 2 and x[1][0] == 'Los que no se eligieron', x)
     g.evaluate("()=>{ir('control')}"); g.evaluate("()=>{const d=document.createElement('div');d.id='prueba';d.append(...Ordenanzas.lista(S.est.cprs,[Encuadre.de(H_('Las Flores','Contravención municipal','x',2,{calificacion:'ART 57 ORDENANZA MUNICIPAL 335/25'}))]).flat(9).filter(Boolean));ventana('Ordenanzas','',d)}"); time.sleep(.5); foto(g, 'm7'); x = g.inner_text('dialog'); ok('listado de ordenanzas', '4.492/20' in x and 'Rauch y Las Flores' in x and '335/25' in x, x)
     g.locator('dialog button', has_text='Art. 358').click(); time.sleep(.4); foto(g, 'm8'); ok('ficha del artículo', 'tres días' in g.inner_text('dialog') and 'Fuente' in g.inner_text('dialog'), g.inner_text('dialog'))
     ok('sin errores', not er, er)

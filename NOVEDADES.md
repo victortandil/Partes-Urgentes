@@ -1,3 +1,6 @@
+- Los informes en PDF llevan los gráficos de la pantalla: tortas, barras, columnas por día o mes, líneas de evolución, cuadros por horario y porcentajes. Vale para el informe a medida y para los demás
+- Informe a medida: si de una torta se eligen solo algunas porciones, el resto figura en gris como "Los que no se eligieron", para que los porcentajes no engañen
+- En los PDF, un título ya no queda solo al pie de una hoja
 - Estadísticas: corregidos los porcentajes de la comparación. Ya no se compara contra un período que la app no tiene leído entero (de ahí salían valores como +53100 %), ni se calculan infracciones por operativo si el CPR casi no informó operativos. El informe explica cómo sale cada renglón
 - Todas las tarjetas, barras y cuadros de Estadísticas con números se tocan y abren el informe de ese número, con sus partes
 - Informe a medida: cada renglón de Estadísticas tiene un tilde. Se eligen los que hagan falta, de cualquier tarjeta o solapa, y salen juntos en un solo PDF. El tilde del título elige toda la tarjeta
