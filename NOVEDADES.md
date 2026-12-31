@@ -1,3 +1,8 @@
+- Órdenes de servicio y C.O.P. con formato nuevo: el personal va por superintendencia y unidad, con cantidades a la vista, y lo que le toca a Seguridad Rural aparece primero y marcado
+- La presentación (día, hora y lugar) se muestra una sola vez por grupo. El teléfono del jefe del servicio se toca para llamar
+- El cuadro de personal del anexo sale como tabla, con cada número en su columna. Si el total no coincide con la suma, avisa
+- El documento completo se lee por títulos (motivo, misión, instrucciones, personal) en vez de texto corrido
+- Corregido: algunas órdenes de servicio aparecían como C.O.P. con un número equivocado
 - Más, Órdenes y C.O.P.: ahora también quedan registrados los C.O.P. Cada número junta lo que llegó de él (orden, volante, radiogramas y planillas) y muestra cuándo rige, qué pide, qué personal, a qué CPR alcanza y qué informó cada uno
 - C.O.P. de bases operativas: por cada dependencia, los datos cargados y los que faltan. Se va completando con las planillas que mandan los CPR
 - Las averiguaciones de paradero y las directivas sin fecha de fin van en su propia lista

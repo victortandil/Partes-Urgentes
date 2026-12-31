@@ -121,7 +121,28 @@ def _leer_docx(datos, unir=_unir_celdas):
         raise NoLegible(f"No se pudo abrir el Word (.docx): {e}")
 
 
-def _leer_doc(datos):
+def filas_de_tablas(datos):
+    """Las tablas de un Word como filas de celdas, con las vacías en su lugar: así no se corre la columna de cada número."""
+    una = lambda x: " ".join(re.sub(r"[\x00-\x1f]", " ", x).split())
+    try:
+        if datos[:4] == b"PK\x03\x04":
+            filas = [x.split("\t") for x in texto_con_tablas(datos).split("\n") if "\t" in x]
+        elif datos[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+            filas, previa = [], False
+            for x in re.split(r"\x07\x07", _crudo_doc(datos)):
+                c = x.split("\x07")
+                if len(c) > 1:
+                    a = c[0].strip("\n")
+                    filas.append([a if previa and len(a) < 120 else a.rpartition("\n")[2]] + c[1:])
+                previa = len(c) > 1
+        else:
+            return []
+    except NoLegible:
+        return []
+    return [f for f in ([una(c)[:200] for c in f][:14] for f in filas) if any(f)][:300]
+
+
+def _crudo_doc(datos):
     import olefile
     try:
         ole = olefile.OleFileIO(io.BytesIO(datos))
@@ -156,7 +177,11 @@ def _leer_doc(datos):
     except Exception as e:
         raise NoLegible(f"No se pudo abrir el Word antiguo (.doc): {e}")
     t = re.sub(r"\x13[^\x14\x15]*\x14?", "", t).replace("\x15", "")
-    t = t.replace("\r", "\n").replace("\x0b", "\n").replace("\x0c", "\n")
+    return t.replace("\r", "\n").replace("\x0b", "\n").replace("\x0c", "\n")
+
+
+def _leer_doc(datos):
+    t = _crudo_doc(datos)
     filas = []
     for fila in re.split(r"\x07\x07", t):
         if "\x07" in fila:

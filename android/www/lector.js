@@ -61,7 +61,7 @@ window.Lector = (() => {
     const mfb = grande(u4(60)), mv = new DataView(mfb.buffer, mfb.byteOffset, mfb.byteLength), mf = Array.from({ length: mfb.length / 4 | 0 }, (_, k) => mv.getUint32(4 * k, true)), mini = ent['Root Entry'] ? grande(ent['Root Entry'][0]) : new Uint8Array();
     return n => { const e = ent[n]; if (!e) throw new NoLegible('El Word antiguo está dañado.'); return e[1] < corte ? cadena(e[0], mf, s => mini.subarray(s * ms, s * ms + ms), e[1]) : grande(e[0], e[1]); };
   }
-  function doc(b) {
+  function crudo(b) {
     const f = cfb(b), wd = f('WordDocument'), w = new DataView(wd.buffer, wd.byteOffset, wd.byteLength), fl = w.getUint16(10, true);
     if (fl & 0x100) throw new NoLegible('El Word está protegido con contraseña.');
     const tb = f(fl & 0x200 ? '1Table' : '0Table'), ccp = w.getInt32(0x4C, true), fc = w.getUint32(0x1A2, true), cl = tb.subarray(fc, fc + w.getUint32(0x1A6, true)), c = new DataView(cl.buffer, cl.byteOffset, cl.byteLength);
@@ -72,8 +72,10 @@ window.Lector = (() => {
       const pos = c.getUint32(p + 4 * (n + 1) + 8 * k + 2, true), car = c.getUint32(p + 4 * k + 4, true) - c.getUint32(p + 4 * k, true);
       if (pos & 0x40000000) { const a = (pos & 0x3FFFFFFF) >>> 1; t += new TextDecoder('windows-1252').decode(wd.subarray(a, a + car)); } else t += new TextDecoder('utf-16le').decode(wd.subarray(pos, pos + 2 * car));
     }
-    t = t.slice(0, ccp).replace(/\x13[^\x14\x15]*\x14?/g, '').replace(/\x15/g, '').replace(/[\r\x0b\x0c]/g, '\n');
-    t = t.split('\x07\x07').map(x => { if (!x.includes('\x07')) return x; const q = x.split('\x07'), k = q[0].lastIndexOf('\n') + 1; return q[0].slice(0, k) + unirCeldas([q[0].slice(k), ...q.slice(1)]); }).join('\n');
+    t = t.slice(0, ccp).replace(/\x13[^\x14\x15]*\x14?/g, '').replace(/\x15/g, '').replace(/[\r\x0b\x0c]/g, '\n'); return t;
+  }
+  function doc(b) {
+    let t = crudo(b); t = t.split('\x07\x07').map(x => { if (!x.includes('\x07')) return x; const q = x.split('\x07'), k = q[0].lastIndexOf('\n') + 1; return q[0].slice(0, k) + unirCeldas([q[0].slice(k), ...q.slice(1)]); }).join('\n');
     return [t.replace(/[\x00-\x08\x0e-\x1f]/g, ''), ''];
   }
   function rtf(b) {
@@ -295,5 +297,9 @@ window.Lector = (() => {
     const cab = norm(['calificacion', 'extracto', 'modalidad'].map(k => d[k] || '').join('\n')), rel = norm(d.sintesis || ''), r = GRV.filter(([, a, b]) => a.test(cab) || b.test(rel)).map(x => x[0]).filter(k => k !== 'robo' || d.tipo === 'Robo' || /ROBO|ASALTO/.test(cab)), pol = ps.filter(p => { const o = norm(p.ocupacion || ''); return POLI_.test(o) && !/RETIRAD|JUBILAD|\bEX\b/.test(o); });
     if (pol.length && d.tipo === 'Siniestro vial' && !r.includes('accidente')) r.push('accidente'); if (pol.some(p => p.rol === 'Imputado') && !r.includes('denunciado')) r.push('denunciado'); return r;
   }
-  return { graves, texto, tablas, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
+  const filas = async b => { // las tablas como filas de celdas, con las vacías en su lugar
+    let f = []; try { if (b[0] === 0x50) f = (await tablas(b)).split('\n').filter(x => x.includes('\t')).map(x => x.split('\t')); else if (b[0] === 0xd0) { let previa = false; for (const x of crudo(b).split('\x07\x07')) { const c = x.split('\x07'); if (c.length > 1) { const a = c[0].replace(/^\n+|\n+$/g, ''); f.push([previa && a.length < 120 ? a : a.slice(a.lastIndexOf('\n') + 1), ...c.slice(1)]); } previa = c.length > 1; } } } catch { return []; }
+    return f.map(x => x.map(c => c.replace(/[\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)).slice(0, 14)).filter(x => x.some(Boolean)).slice(0, 300);
+  };
+  return { graves, texto, tablas, filas, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
 })();

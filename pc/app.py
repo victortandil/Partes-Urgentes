@@ -1049,7 +1049,7 @@ def texto_adjunto():
     try:
         if excel.es_excel(d):
             return jsonify(nombre=x["nombre"], hojas=excel.leer(d))
-        return jsonify(nombre=x["nombre"], texto=lector.texto_de_archivo(d)[0], tablas=lector.texto_con_tablas(d))
+        return jsonify(nombre=x["nombre"], texto=lector.texto_de_archivo(d)[0], tablas=lector.texto_con_tablas(d), filas=lector.filas_de_tablas(d))
     except lector.NoLegible as e:
         return jsonify(nombre=x["nombre"], error=str(e))
 

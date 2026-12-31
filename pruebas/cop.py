@@ -19,6 +19,72 @@ M = [("a", "2026-05-20", "ORDEN COP", "x", ["orden.docx"], [dict(texto='ORDEN DE
      ("g", "2026-09-30", "RADIOGRAMA COP 00-905-26", "x", ["RAD 00-905-26.doc"], [dict(texto=CAB + 'Por disposición superior se hace saber que deberá informarse toda novedad inventada.')])]
 O = lambda **k: "ORDEN DE SERVICIO N° 5/26\nMOTIVO: %(mot)s\nTIEMPO DE EJECUCIÓN: %(cu)s\nHORARIO: %(ho)s\nÁMBITO JURISDICCIONAL: %(amb)s\nSITUACIÓN: texto\nMISIÓN: texto\nPERSONAL Y MEDIOS AFECTADOS\n%(afe)s\nPERSONAL Y MEDIOS SOLICITADOS\nNo se solicita\nJEFE DEL SERVICIO:\nJefe inventado\n" % {**dict(mot="FIESTA INVENTADA", cu="Miércoles 23 de Diciembre de 2026", ho="10:00 a 12:00 hs", amb="C.P.R. TAPALQUE", afe="Un (01) Oficial Jefe\nMóvil R.O. 91.001"), **k}
 E = [("nada que marcar", O(), None), ("día de la semana", O(cu="Jueves 23 de Diciembre de 2026"), "ese día es miércoles"), ("31 de noviembre", O(cu="Del 28 de noviembre al 31 de noviembre de 2026"), "noviembre no tiene día 31"), ("mes 13", O(cu="23/13/2026"), "no existe el mes 13"), ("año", O(cu="Miércoles 23 de Diciembre de 2025"), "el año"), ("termina antes", O(cu="Del 26 al 23 de diciembre de 2026"), "termina antes de empezar"), ("mes mal escrito", O(cu="23 de Dicienbre de 2026"), "es diciembre"), ("hora", O(ho="25:30 a 12:00 hs"), "25:30: esa hora no existe"), ("cantidad", O(afe="Dos (03) Móviles"), "no coinciden"), ("CPR mal escrito", O(amb="C.P.R. TAPALQE"), "parece ser CPR Tapalqué"), ("artículo de más", O(amb="C.P.R LAS LAPRIDA"), "es CPR Laprida"), ("sigla", O(amb="C.R.P. TAPALQUE"), "la sigla es C.P.R."), ("móvil", O(afe="Móvil R.O. 94.005"), "puede ser el"), ("legajo de otro", O(afe="SARGENTO LEG. 900.111 OTRA PERSONA"), "en la nómina es de"), ("IPP y coordenadas no son fechas", O(mot="TRASLADO IPP N° 01-02-009999-26/00 en -37.12345, -59.13131"), None)]
+import json
+FIESTA = """ORDEN DE SERVICIO N° 905/2026
+1. MOTIVO: FIESTA INVENTADA
+2. TIEMPO DE EJECUCIÓN: Martes 5 de enero de 2027
+HORARIO: 18:00 a 02:00 hs
+3. ÁMBITO JURISDICCIONAL: Subcomisaría Villa Falsa, partido de Olavarría
+4. SITUACIÓN: Con motivo de la fiesta se espera gran cantidad de público.
+5. MISIÓN: Prevenir delitos y faltas, por lo que esta Subcomisaria dispone el presente dispositivo de seguridad, bajo servicio ordinario. -
+6. PERSONAL Y MEDIOS AFECTADOS
+SUPERINTENDENCIA DE SEGURIDAD REGION INTERIOR CENTRO
+EPDS OLAVARRIA
+Sub Cria Villa Falsa
+uno (01) Oficial Jefe
+Dos (02) móvil policial
+Trece (13) efectivos
+Cría. Primera Olav.
+Uno (01) Oficial Jefe
+Cuatro (04) efectivos
+U.P.P.L
+Diez (10) Motos
+Ocho (08) HT
+Presentación:
+Días/Horario: MARTES 5/01 DE 2027 – Efectivos propios Villa Falsa 16:00 hs,
+Demas dependencias EPDS OLAV 18:00 hs.
+Lugar: SUBCOMISARIA VILLA FALSA, (Av. Inventada 100)
+7. PERSONAL Y MEDIOS SOLICITADOS
+SUPERINTENDENCIA DE FUERZAS DE OPERACIONES ESPECIALES
+Grupo GAD Olav.
+2 grupos
+Presentación:
+Días/Horario: MARTES 5 DE ENERO DE 2027 – 18:00 hs
+Lugar: SUBCOMISARIA VILLA FALSA, (Av. Inventada 100)
+U.T.O.I. DPR
+- Uno (01) móvil con dotación completa
+- Diez (10) HT - caminantes
+Presentación:
+Días/Horario: MARTES 5 DE ENERO DE 2027 – 18:00 hs
+Lugar: SUBCOMISARIA VILLA FALSA, (Av. Inventada 100)
+SUPERINTENDENCIA DE SEGURIDAD RURAL
+Cuatro (04) efectivos
+Dos (02) móviles
+Presentación:
+Días/Horario: MARTES 5 DE ENERO DE 2027 – 18:00 hs
+Lugar: SUBCOMISARIA VILLA FALSA, (Av. Inventada 100)
+|
+SUPERINTENDENCIA DE COMUNICACIÓN
+Uno (01) efectivos Operador
+CINCO (05) Handyes
+8. ANEXO I: Cuadro de personal y medios
+9. JEFE DEL SERVICIO:
+Sub Crio Persona Inventada CEL 2200 000000
+10. SUPERVISOR DEL SERVICIO: Crio Insp Otra Persona
+SUPERINTENDENCIA DE SEGURIDAD REGION INTERIOR CENTRO, MARTES 22 DE DICIEMBRE DE 2026.
+DEPENDENCIA: EFECTIVOS MOVILES MOTOS
+CRIA PRIMERA: 04
+SUBCRIA VILLA FALSA: 13 02
+U.P.P.L.: 8 HT 10 MOTOS
+SUPERINTENDENCIA DE SEGURIDAD RURAL
+04: 02
+SUPERINTENDENCIA DE SEG. COMUNICACIONES
+01
+5 HANDYS
+TOTAL: 31 10 MOTOS
+4 MOVILES 5 HANDYS
+"""
+CUADRO = json.loads('[["DEPENDENCIA","EFECTIVOS","MOVILES","MOTOS"],["CRIA PRIMERA","04","",""],["SUBCRIA VILLA FALSA","13","02",""],["U.P.P.L.","8 HT","","10 MOTOS"],["SUPERINTENDENCIA DE SEGURIDAD RURAL","04","02",""],["SUPERINTENDENCIA DE SEG. COMUNICACIONES","01","","5 HANDYS"],["TOTAL","33","4 MOVILES","10 MOTOS 5 HANDYS"]]')
 with sync_playwright() as p:
     g = p.chromium.launch().new_page(viewport={'width': 412, 'height': 1700}); er = []; g.on('pageerror', lambda e: er.append(str(e))); g.goto('http://127.0.0.1:8399/'); time.sleep(1.5)
     r = g.evaluate("['C.O.P. N° 00-0024/26','C. O. P. N° 00-051/26','COP 00-054-26','C.O.P. N° IC-0471/26','COP 0567/26','CITE COP. SECRETARÍA N° 202-L.O/2026','COP N°163.L.O-2026','COP 2026-2027'].map(Citas.cop)"); ok('números de C.O.P. de todas las formas', r == ['00-024/26', '00-051/26', '00-054/26', 'IC-471/26', '567/26', '202-LO/26', '163-LO/26', None], r)
@@ -39,4 +105,7 @@ with sync_playwright() as p:
     for n, tx, w in E:
         r = g.evaluate("t=>erroresOC({t:'OS',nro:'5/26',am:0,texto:t,rec:'2026-12-22',gente:[]})", tx); ok('errores: ' + n, (not r) if w is None else any(w in x for x in r), r)
     r = g.evaluate("erroresOC({t:'COP',nro:'00-906/26',pz:[{cl:'rad',tx:'TEXTO',rec:'2026-12-22',asunto:'x'}],texto:'TEXTO',rec:'2026-12-22',gente:[{legajo:'900112',nombre:'FALSO UNO INVENTADO',cpr:'Azul',a:'CPR TANDIL',jer:''}]})"); ok('errores: legajo que no es el suyo en la planilla', any('tiene 900.111' in x for x in r), r); ok('sin errores de JavaScript', not er, er)
+    r = g.evaluate("""async ([T,F])=>{const o={k:'COP|05-2026/26|0',t:'COP',nro:'05-2026/26',am:0,mid:'m',n:0,archivo:'OS 905-2026 FIESTA.doc',asunto:'ADELANTO ORDEN DE SERVICIO',rec:'2026-12-22',de:'x',texto:T,cprs:[],a:'',b:''},ap=api;
+      api=async(r,m,d)=>r==='texto'?{texto:T,filas:F}:r==='documentos'?m?{ok:1}:[o]:ap(r,m,d);DOCS=null;await traerDocs();const x=lasOS()[0];fichaOS(x);await new Promise(r=>setTimeout(r,500));return [lasOS().length,lasCOP().length,x.nro,document.querySelector('dialog').innerText,totalMal(x)]}""", [FIESTA, CUADRO])
+    ok('la orden tomada como C.O.P. vuelve a su lugar', r[:3] == [1, 0, '905/26'], r[:3]); ok('personal por unidad, lo nuestro marcado y el cuadro con columnas', all(x in r[3] for x in ('Seguridad Rural pone', '4 efectivos, 2 móviles', 'Nos toca', 'Presentación:', 'Cuadro de personal y medios', 'Subcomisaría Villa Falsa')), r[3][:1500]); ok('total del cuadro que no suma', any('dice 33 y la suma da 30' in x for x in r[4]), r[4]); CAP and g.screenshot(path=f'{CAP}/k3.png'); ok('sin errores de JavaScript, orden', not er, er)
 print('TODO BIEN' if not mal else f'FALLARON {len(mal)}: {mal}'); sys.exit(1 if mal else 0)
