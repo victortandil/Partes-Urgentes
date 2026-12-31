@@ -26,6 +26,7 @@ jobs:
       - run: python pruebas/aprehendidos.py
       - run: python pruebas/servicios.py
       - run: python pruebas/cop.py
+      - run: python pruebas/tipos.py
       - run: python pruebas/tandas.py
       - run: python pruebas/avisos_pantalla.py
       - run: python pruebas/ocupada.py

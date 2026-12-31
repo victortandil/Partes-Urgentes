@@ -26,6 +26,11 @@ TANDA = 200  # mails por vuelta
 DIAS_PLANILLAS = 100  # planillas, cumplimientos y radiogramas: solo los recientes
 VERSION = 4  # la del código que se pega en Google; la 2 también entrega Excel la 3, el texto de las invitaciones, y la 4, quién contestó las órdenes
 SENAL = re.compile(r"\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA")
+# qué trae cada mail, según el asunto. La misma lista está en static/tipos_mail.js
+TIPOS = [("par", SENAL), ("cop", re.compile(r"\bC\.?\s?O\.?\s?P\b")), ("ord", re.compile(r"ORDEN(?:ES)?\s+(?:DE\s+)?(?:SERV|SCIO)|\bO\.\s?S\b|\bO\.?\s?SCIO")),
+         ("rad", re.compile(r"RADIOGRAMA|\bRAD\b|CIRCULAR|COBERTURA")), ("avl", re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|VELOC|CONTROL DIARIO|(?:SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL")),
+         ("per", re.compile(r"PERSONAL|LICENCIA|CARPETA|CUMPL|MENSUAL|QUINCENAL|BIMESTRAL|LOGIST|ARMAMENT|SERVICE|MOVIL|SANCION|APERCIB|ASIST|\bJ\.?P\.?K|\bR\.?A\.?T\b|\bR\.?M\.?H\b|SUSPEN"))]
+TIPOS_M = ("par", "avl", "per", "rad", "ord", "cop", "vad", "age", "pen", "otr")
 ARGENTINA = timezone(timedelta(hours=-3))
 
 
@@ -304,6 +309,11 @@ def contar(conf, parar, avance=lambda n: None):
             return list(dict.fromkeys(l))
 
 
+def tipo_mail(asunto):
+    q = norm(asunto or "")
+    return next((k for k, r in TIPOS if r.search(q)), "otr")
+
+
 def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
     """ya_leido(id), conocido(de) -> CPR o None, procesar(info, adjuntos), avanzar(ids, ultima). Devuelve cuántos mails nuevos leyó."""
     def pide(tipo, **d):
@@ -350,7 +360,11 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
             for m in pide("datos", ids=faltan[n:min(n + 50, k + TANDA)])["mails"]:
                 dir_ = email.utils.parseaddr(m["de"])[1].lower()
                 cpr = conocido(m["de"])
-                if dir_ not in casilla and interesa(m["de"], m["asunto"], cpr or superior(m["de"]), m["fecha"]):
+                sirve = dir_ not in casilla and interesa(m["de"], m["asunto"], cpr or superior(m["de"]), m["fecha"])
+                if sirve and tipo_mail(m["asunto"]) in conf.get("no", ()):  # un tipo que este equipo no lee
+                    ajenos.append(m["id"])
+                    por[m["id"]] = "tipo:" + tipo_mail(m["asunto"])
+                elif sirve:
                     cola.append((m["fecha"], m["id"], m, dir_, cpr))
                 else:
                     ajenos.append(m["id"])

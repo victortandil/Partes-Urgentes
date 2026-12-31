@@ -109,7 +109,9 @@ async function pdfTexto(b) {
 }
 
 // ---------------------------------------------------------------- lectura y guardado
-let DOCS = null, leyendoD = null;
+let DOCS = null, leyendoD = null; const TIPO_D = { OS: 'ord', COP: 'cop', VAD: 'vad', DM: 'vad' }, NOM_D = { OS: 'órdenes de servicio', COP: 'C.O.P.', VAD: 'vademécum', DM: 'D.M.P.T.' };
+// avance de una tanda larga, con el tiempo según el ritmo de esa misma tanda
+function avanceD(t, n, tot, h0) { if (tot < 12 || n >= tot) return franja('fdocs', ''); const dt = (Date.now() - h0) / 1000, x = textoLee([n, tot, dt > 30 && n > 4 ? Math.round((tot - n) * dt / n) : null]); franja('fdocs', { ...x, t: x.t.replace('de los mails', `de ${NOM_D[t]}`) }); }
 async function traerDocs(de) { if (DOCS && !de) return DOCS; DOCS = gestiona() ? new Map((await api('documentos')).map(x => [x.k, x])) : new Map(); return DOCS; }
 const guardaD = async (k, d) => { const x = { ...d, k }; await api('documentos', 'PUT', { clave: k, datos: x }); DOCS.set(k, x); };
 const COMILLAS = l => l.map(x => `subject:"${x}"`).join(' ');
@@ -131,14 +133,14 @@ function leerDocs(ya) {
   if (leyendoD) return leyendoD; if (!S.u || !gestiona() || (S.est.lector_version || 1) < 4 || !S.est.correo_listo) return Promise.resolve(false);
   return leyendoD = (async () => {
     let hubo = false; try {
-      await traerDocs(); for (const [t, q, max] of FUENTES_D) {
+      await traerDocs(); for (const [t, q, max] of FUENTES_D) { if (tiposNo().has(TIPO_D[t])) continue;
         const mk = 'META|' + t, me = (y => y && (t !== 'VAD' || y.v >= 3) && (t !== 'OS' || y.v >= 4) && (t !== 'COP' || y.v >= 5) ? y : { t: 'META', vistos: [] })(DOCS.get(mk)); // la nómina de los vademécum antes no se guardaba: se vuelven a mirar una vez
          if (!ya && me.ult && Date.now() - me.ult < 6 * 36e5) continue; const vistos = new Set(me.vistos), dias = me.ult ? Math.min(max, Math.ceil((Date.now() - me.ult) / 864e5) + 4) : max, cola = []; let pag = null, v = 0;
         do { const r = await api('mails', 'POST', { q: `${q} newer_than:${dias}d`, pag }); cola.push(...r.mails.filter(m => !vistos.has(m.id))); pag = r.pag; } while (pag && ++v < (t === 'OS' || t === 'COP' ? 40 : 6));
-        for (const m of cola.sort((a, b) => b.fecha - a.fecha)) { if (m.adj.some(a => /\.(docx?|xlsx?|pdf)$/i.test(a))) { await procesar(t, m); hubo = true; } vistos.add(m.id); if (vistos.size % 5 === 0) await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: me.ult || 0, v: 5 }); }
-        await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: Date.now(), v: 5 });
+        const h0 = Date.now(); let hech = 0; for (const m of cola.sort((a, b) => b.fecha - a.fecha)) { if (tiposNo().has(TIPO_D[t])) break; avanceD(t, hech++, cola.length, h0); if (m.adj.some(a => /\.(docx?|xlsx?|pdf)$/i.test(a))) { await procesar(t, m); hubo = true; } vistos.add(m.id); if (vistos.size % 5 === 0) await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: me.ult || 0, v: 5 }); }
+        avanceD(t, 1, 0); if (hech < cola.length) continue; await guardaD(mk, { t: 'META', vistos: [...vistos].slice(-4000), ult: Date.now(), v: 5 });
       }
-    } catch (e) { console.warn('documentos: ' + e.message); if (ya) throw e; } finally { leyendoD = null; } if (hubo && ['agenda', 'localidades', 'servicios', 'inicio'].includes(S.vista) && !$('dialog')) pintar(false); return hubo;
+    } catch (e) { console.warn('documentos: ' + e.message); if (ya) throw e; } finally { leyendoD = null; franja('fdocs', ''); } if (hubo && ['agenda', 'localidades', 'servicios', 'inicio'].includes(S.vista) && !$('dialog')) pintar(false); return hubo;
   })();
 }
 setInterval(() => { if (!document.hidden && S.u) leerDocs(); }, 9e5);

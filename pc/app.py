@@ -482,6 +482,9 @@ def leer_correo(quien="automático"):
 
         try:
             if conf.get("metodo") == "google":
+                no = cfg(c, "tipos_no", [])
+                for conf in todas:
+                    conf["no"] = no
                 fallas, ritmo = [], casilla.Ritmo()
                 visto = lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone()
                 ya = {}  # primero se cuentan los mails de todas las casillas que faltan leer: así el porcentaje es del total
@@ -522,7 +525,7 @@ def leer_correo(quien="automático"):
                             c.rollback()
                             logging.warning("Origen de los mails: %s", e)
                         try:  # la agenda va aparte: si falla, los partes ya están
-                            ev = casilla.leer_agenda(conf, lambda i: c.execute("SELECT 1 FROM agenda WHERE id=?", (i,)).fetchone())
+                            ev = [] if "age" in no else casilla.leer_agenda(conf, lambda i: c.execute("SELECT 1 FROM agenda WHERE id=?", (i,)).fetchone())
                             c.executemany("INSERT OR REPLACE INTO agenda VALUES(?,?,?)", [(m["id"], m["fecha"], json.dumps(m, ensure_ascii=False)) for m in ev])
                             if conf.get("agenda"):
                                 guardar_casilla(c, conf.get("tag"), agenda=conf["agenda"])
@@ -542,11 +545,12 @@ def leer_correo(quien="automático"):
                                 c.execute("INSERT OR IGNORE INTO mails_leidos VALUES(?)", (i,))
                                 c.execute("INSERT OR REPLACE INTO mails_afuera VALUES(?,?)", (i, "env"))
                                 c.commit()
-                            casilla.leer_enviados(conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(), propio, leido)
+                            if not {"per", "rad", "avl"} <= set(no):
+                                casilla.leer_enviados(conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(), propio, leido)
                             if conf.get("enviados"):
                                 guardar_casilla(c, conf.get("tag"), enviados=conf["enviados"])
                             c.commit()
-                            hl = casilla.leer_ordenes(conf, {x[0]: json.loads(x[1]) for x in c.execute("SELECT id,datos FROM ordenes")})
+                            hl = [] if "pen" in no else casilla.leer_ordenes(conf, {x[0]: json.loads(x[1]) for x in c.execute("SELECT id,datos FROM ordenes")})
                             for o in sorted(hl, key=lambda o: -o["fecha"]):  # del mismo hilo queda el primer mail
                                 c.execute("INSERT INTO ordenes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET fecha=excluded.fecha,datos=excluded.datos WHERE excluded.fecha<=ordenes.fecha", (o["hilo"], o["fecha"], json.dumps(o, ensure_ascii=False)))
                             if conf.get("ordenes"):
@@ -844,6 +848,7 @@ def estado():
             m = cfg(bd(), "correo") or {}
             r["lector_viejo"] = m.get("metodo") == "google" and bool(m.get("ultima")) and m.get("version", 1) < casilla.VERSION
             r["lector_version"] = m.get("version", 1)
+            r["tipos_no"] = cfg(bd(), "tipos_no", [])
             if es_local():
                 r["actualizacion"] = {**actualizar.estado, "puede": actualizar.INSTALADA, "auto": cfg(bd(), "auto", True), "sola": cfg(bd(), "auto", True) and actualizar.toca(CASA / "actualizacion")}
             r["correo_listo"] = bool((cfg(bd(), "correo") or {}).get("clave"))
@@ -1616,7 +1621,7 @@ def resumen_lectura():
     n = {(k or ""): v for k, v in c.execute("SELECT CASE WHEN instr(id,':')>0 THEN substr(id,1,instr(id,':')-1) ELSE '' END, count(*) FROM mails_leidos GROUP BY 1")}
     x = cfg(c, "correo") or {}
     return jsonify(desde=x.get("desde", ""), total=uno("SELECT count(*) FROM mails_leidos"), cargados=uno("SELECT count(DISTINCT mid) FROM correos"),
-                   por=dict(c.execute("SELECT por,count(*) FROM mails_afuera GROUP BY por").fetchall()), pend=0, leyendo=AVANCE.get("x"),
+                   por=dict(c.execute("SELECT CASE WHEN por LIKE 'tipo:%' THEN 'tipo' ELSE por END,count(*) FROM mails_afuera GROUP BY 1").fetchall()), pend=0, leyendo=AVANCE.get("x"),
                    res=dict(c.execute("SELECT resultado,count(*) FROM correos GROUP BY resultado").fetchall()), google=x.get("metodo") == "google",
                    casillas=[{"t": y.get("tag", ""), "c": y.get("oficina") or y.get("casilla") or y.get("usuario", ""), "n": n.get(y.get("tag", ""), 0)} for y in casillas(c)])
 
@@ -1923,6 +1928,40 @@ def poner_meses():
     if mas or cortada:
         threading.Thread(target=leer_correo, daemon=True).start()
     return jsonify(desde=desde, lee=mas)
+
+
+@app.put("/api/config/tipos")
+@requiere(*GESTION)
+def poner_tipos():
+    """Qué tipos de mail no lee este equipo. Los que se vuelven a marcar se listan de nuevo y se bajan."""
+    no = [k for k in casilla.TIPOS_M if k in (cuerpo().get("no") or [])]
+    if len(no) == len(casilla.TIPOS_M):
+        return falla("Marcar al menos un tipo.")
+    c = bd()
+    if set(no) == set(cfg(c, "tipos_no", [])):
+        return jsonify(ok=True)
+    cortada = LECTURA.locked()
+    PARAR.set()
+    try:
+        with LECTURA:
+            vuelven = ["tipo:" + k for k in casilla.TIPOS_M if k not in no]
+            q = ",".join("?" * len(vuelven))
+            n = c.execute(f"SELECT count(*) FROM mails_afuera WHERE por IN ({q})", vuelven).fetchone()[0]
+            if n:
+                c.execute(f"DELETE FROM mails_leidos WHERE id IN (SELECT id FROM mails_afuera WHERE por IN ({q}))", vuelven)
+                c.execute(f"DELETE FROM mails_afuera WHERE por IN ({q})", vuelven)
+                conf = cfg(c, "correo")
+                conf.pop("ultima", None)
+                cfg_poner(c, "correo", conf)
+                cfg_poner(c, "casillas", [{k: v for k, v in x.items() if k != "ultima"} for x in cfg(c, "casillas", [])])
+            cfg_poner(c, "tipos_no", no)
+            auditar(c, g.u["usuario"], "Configuración de mail", "no lee: " + (", ".join(no) or "nada"))
+            c.commit()
+    finally:
+        PARAR.clear()
+    if n or cortada:
+        threading.Thread(target=leer_correo, daemon=True).start()
+    return jsonify(ok=True, vuelven=n)
 
 
 @app.post("/api/celular")
