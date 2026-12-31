@@ -6,6 +6,7 @@
  * De las órdenes y radiogramas, quién contestó en el mismo mail.
  * Cuando alguien busca desde la app, los mails que coinciden y el adjunto que elija abrir, de cualquier tipo.
  * Solo se los entrega a quien tenga la clave de la app.
+ * Lleva la lista de los equipos que entran con esa clave: nombre, versión, casillas que leen y última vez.
  */
 const HUELLA = '__HUELLA__';
 const BUSCAR = x => 'has:attachment {filename:doc filename:docx filename:rtf filename:pdf' + (x ? ' filename:xls filename:xlsx' : '') + '} -in:sent after:';
@@ -18,12 +19,14 @@ function doGet() {
 }
 
 function doPost(e) {
-  let r;
+  let r, quien = '';
   try {
     const p = JSON.parse(e.postData.contents);
+    quien = String(p.e || '');
     const h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(p.k || '')).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
-    if (h !== HUELLA) r = { error: 'clave' };
-    else if (p.t === 'quien') r = { casilla: Gmail.Users.getProfile('me').emailAddress, version: 4 };
+    if (h !== HUELLA) { r = { error: 'clave' }; anotar('mal'); }
+    else if (p.t === 'equipos') r = equipos(p);
+    else if (p.t === 'quien') { r = { casilla: Gmail.Users.getProfile('me').emailAddress, version: 5 }; if (p.eq) r.eq = equipos(p); }
     else if (p.t === 'listar') r = listar(p);
     else if (p.t === 'datos') r = { mails: ids(p, 50).map(datos) };
     else if (p.t === 'bajar') r = bajar(p);
@@ -35,7 +38,32 @@ function doPost(e) {
   } catch (x) {
     r = { error: 'gmail', detalle: String((x && x.message) || x).slice(0, 300) };
   }
+  if (!r.error && !(r.eq || /^[0-9a-f]{16}$/.test(quien))) anotar('sin');
   return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Cuándo fue la última vez que alguien entró sin identificarse ('sin') o con una clave equivocada ('mal'). Se anota cada cinco minutos como mucho y nunca frena la lectura.
+function anotar(k) {
+  try {
+    const c = CacheService.getScriptCache();
+    if (c.get(k)) return;
+    c.put(k, '1', 300);
+    PropertiesService.getScriptProperties().setProperty(k, String(Date.now()));
+  } catch (x) { /* es un dato de más */ }
+}
+
+// Equipos con la clave. Cada uno avisa que está; acá solo se guarda lo que dice, y a los seis meses sin entrar se borra.
+function equipos(p) {
+  const g = PropertiesService.getScriptProperties(), h = Date.now(), e = p.eq || {}, t = (x, n) => String(x || '').slice(0, n), l = [];
+  if (/^[0-9a-f]{16}$/.test(e.id)) {
+    let a = {}; try { a = JSON.parse(g.getProperty('eq:' + e.id)) || {}; } catch (x) { /* es nuevo */ }
+    g.setProperty('eq:' + e.id, JSON.stringify({ n: t(e.n, 60), t: e.t === 'cel' ? 'cel' : 'pc', v: t(e.v, 12), a: e.a ? 1 : 0, c: (e.c || []).slice(0, 12).map(x => t(x, 80)), p: a.p || h, u: h }));
+  }
+  const todo = g.getProperties();
+  Object.keys(todo).filter(k => k.indexOf('eq:') === 0).forEach(k => {
+    try { const x = JSON.parse(todo[k]); if (h - x.u > 180 * 864e5) g.deleteProperty(k); else { x.id = k.slice(3); l.push(x); } } catch (y) { g.deleteProperty(k); }
+  });
+  return { l: l.slice(0, 200), h: h, sin: Number(todo.sin) || 0, mal: Number(todo.mal) || 0 };
 }
 
 function ids(p, max) {

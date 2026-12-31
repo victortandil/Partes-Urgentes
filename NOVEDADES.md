@@ -1,3 +1,5 @@
+- Más, Equipos con acceso: cuántos equipos tienen la app abierta, cuáles siguen leyendo en segundo plano, el nombre, la versión y las casillas de mail que lee cada uno, y cuándo entró por última vez
+- Avisa cuando un equipo nuevo tiene acceso, si entró uno sin identificar y si alguien probó con otra clave. Para usarlo hay que actualizar una vez el lector de Google de cada casilla: la app muestra los pasos
 - Al leer los mails, una barra de colores muestra qué porcentaje del total se cargó, sumando todas las casillas, y cuánto falta aproximadamente. También está en el resumen de la lectura y en la notificación del celular
 - Celular: las etiquetas "Terminada", "Termina en 2 días" y "Revisar" de la lista de órdenes ya no se parten, y los filtros se leen enteros
 - Una misma orden recibida en dos casillas aparece una sola vez

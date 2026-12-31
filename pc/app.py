@@ -1215,6 +1215,69 @@ def probar_conexion():
     return jsonify(r)
 
 
+def este_equipo(c):
+    e = cfg(c, "equipo")
+    if not e:
+        e = {"id": os.urandom(8).hex(), "n": "PC " + socket.gethostname()[:40]}
+        cfg_poner(c, "equipo", e)
+        c.commit()
+    casilla.EQUIPO = e["id"]
+    return e
+
+
+def equipos_conectados(c):
+    """Avisa que este equipo está y trae la lista de todos. La lleva el lector de cada casilla, porque los equipos no se ven entre sí."""
+    e, todas = este_equipo(c), casillas(c, True)
+    c.commit()
+    todas = [x for x in todas if x.get("metodo", "google") == "google" and x.get("url")]
+    yo = {"id": e["id"], "n": e["n"], "t": "pc", "v": actualizar.VERSION, "a": time.time() - USO.get("t", 0) < 180, "c": [x.get("casilla", "") for x in todas]}
+    r, viejos, fallas = [], [], []
+    for x in todas:
+        try:
+            q = casilla.pedir(x["url"], x["clave"], "quien", eq=yo)
+            if q.get("eq"):
+                r.append({"c": x.get("casilla", ""), **q["eq"]})
+            else:
+                viejos.append(x.get("casilla", ""))
+        except (correo.ErrorCorreo, OSError, ValueError):
+            fallas.append(x.get("casilla", ""))
+    return {"yo": e["id"], "n": e["n"], "r": r, "viejos": viejos, "fallas": fallas}
+
+
+def anunciar_equipo():
+    while True:
+        time.sleep(300)
+        try:
+            c = abrir()
+            try:
+                if (cfg(c, "correo") or {}).get("activo"):
+                    equipos_conectados(c)
+            finally:
+                c.close()
+        except Exception as x:
+            logging.warning("Lista de equipos: %s", x)
+
+
+@app.get("/api/equipos")
+@requiere(*GESTION)
+def ver_equipos():
+    try:
+        return jsonify(equipos_conectados(bd()))
+    except secreto.NoSePuede as e:
+        return falla(str(e))
+
+
+@app.put("/api/equipos")
+@requiere(*GESTION)
+def nombrar_equipo():
+    n = " ".join(str(cuerpo().get("n", "")).split())[:60]
+    if len(n) < 2:
+        return falla("Escribir un nombre.")
+    cfg_poner(bd(), "equipo", {**este_equipo(bd()), "n": n})
+    bd().commit()
+    return jsonify(ok=True)
+
+
 @app.get("/api/ordenes")
 @requiere(*GESTION)
 def ver_ordenes():
@@ -2030,6 +2093,13 @@ def preparar():
         import demo
         demo.cargar(sys.modules[__name__])
     else:
+        try:
+            c = abrir()
+            este_equipo(c)
+            c.close()
+        except Exception:
+            logging.exception("Identificador del equipo")
+        threading.Thread(target=anunciar_equipo, daemon=True).start()
         threading.Thread(target=tarea_periodica, daemon=True).start()
         threading.Thread(target=avisos_pu.vigilar, args=(abrir, DATOS), daemon=True).start()
 

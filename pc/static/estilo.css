@@ -376,3 +376,5 @@ body[data-vista=mapa] #flota{bottom:74px}#vista{overscroll-behavior-y:contain}
 /* barra de la lectura */
 .bcol{height:12px;border-radius:99px;background:var(--sup2);overflow:hidden;margin:8px 0 2px}.bcol i{display:block;height:100%;border-radius:99px;transition:width .8s;background-image:repeating-linear-gradient(115deg,#ffffff38 0 7px,#fff0 7px 13px),linear-gradient(90deg,#e5484d,#f2811d 25%,#f5c518 48%,#3fb950 74%,#1f7ae0);background-repeat:repeat,no-repeat;background-position:0 0,0 0;animation:corre 1s linear infinite}@keyframes corre{to{background-position:26px 0,0 0}}@media (prefers-reduced-motion:reduce){.bcol i{animation:none}}
 .franja.prog{flex-wrap:wrap}.franja.prog .bcol{flex:1 0 100%;order:9;margin:0}#flota .franja.prog.chica{flex-wrap:wrap;max-width:min(84vw,340px);border-radius:18px;padding:6px 14px 9px 6px;row-gap:5px}#flota .chica .bcol{height:8px}#flota .prog.chica .ft{flex:1}
+.equ{align-items:flex-start}.equ .sub{overflow-wrap:anywhere}.et.eon{background:#1f8f4e;color:#fff}
+.kpis.keq{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.keq .kpi{padding:8px 6px}

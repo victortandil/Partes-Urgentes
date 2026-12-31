@@ -68,6 +68,9 @@ def _cupo(n, url=""):
         time.sleep(max(0.05, _usos[0][0] + VENTANA - h + 0.05))
 
 
+EQUIPO = ""  # identificador de este equipo, para la lista de los que entran
+
+
 def pedir(url, clave, tipo, **d):
     for _ in range(7):
         try:
@@ -83,7 +86,7 @@ class _MasDespacio(Exception):
 
 def _pedir(url, clave, tipo, **d):
     _cupo({"datos": 20, "textos": 20, "hilos": 40, "buscar": 405, "adjunto": 45, "bajar": 100}.get(tipo, 5) * max(1, len(d.get("ids", ()))), url)
-    cuerpo = json.dumps({"k": clave, "t": tipo, **d}).encode()
+    cuerpo = json.dumps({"k": clave, "t": tipo, **({"e": EQUIPO} if EQUIPO else {}), **d}).encode()
     ultimo = "Google no responde. Se vuelve a intentar en la próxima lectura."
     for i in range(3):
         if i:

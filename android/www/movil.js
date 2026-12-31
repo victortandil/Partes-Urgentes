@@ -7,6 +7,12 @@ const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), po
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla. mas: las otras casillas de la dependencia
 // ---- varias casillas: la primera guarda sus cosas como siempre; las demás llevan adelante una marca propia
+// cómo figura este celular en la lista de equipos que entran a la casilla
+const eqId = () => { let i = guardado.leer('equipo'); if (!/^[0-9a-f]{16}$/.test(i || '')) { i = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join(''); guardado.poner('equipo', i); } return i; };
+async function equiposCel() { // avisa que está y trae la lista que lleva el lector de cada casilla
+  const l = casillas(), eq = { id: eqId(), n: VIN.n, t: 'cel', v: VERSION_APP, a: !document.hidden, c: l.map(b => b.c) }, r = [], viejos = [], fallas = [];
+  await Promise.all(l.map(async b => { try { const q = await pedir('quien', { eq }, b); if (q.eq) r.push({ c: b.c, ...q.eq }); else viejos.push(b.c); } catch { fallas.push(b.c); } })); return { yo: eq.id, n: VIN.n, r, viejos, fallas };
+}
 let LEE = null; const casillas = () => VIN ? [{ u: VIN.u, c: VIN.c || '', t: '', o: VIN.o || '' }, ...(VIN.mas || [])] : [];
 const marcaCas = c => { let h = 2166136261; for (const x of String(c).toLowerCase()) h = Math.imul(h ^ x.charCodeAt(0), 16777619) >>> 0; return 'k' + h.toString(16).padStart(8, '0'); };
 const MT = k => LEE && LEE.t ? LEE.t + '~' + k : k, mtDe = (b, k) => b.t ? b.t + '~' + k : k, esPropia = de => casillas().some(b => b.c && b.c.toLowerCase() === de), nomC = b => b.o ? `${b.o} (${b.c})` : b.c;
@@ -103,7 +109,7 @@ async function pedirA(t, d, b) {
   for (let i = 0; i < 3; i++) {
     if (i) await esperar(EN_PRUEBA ? 400 : 2500 * i); if (!VIN) throw new Corte('Lectura detenida.'); await cupo(gasto(t, d), ritmoDe(b.t));
     const c = new AbortController(), r = setTimeout(() => c.abort(), 330000); let j;
-    try { const x = await fetch(b.u, { method: 'POST', body: JSON.stringify({ k: VIN.k, t, ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: c.signal, cache: 'no-store', credentials: 'omit' }); j = await x.json(); }
+    try { const x = await fetch(b.u, { method: 'POST', body: JSON.stringify({ k: VIN.k, t, e: eqId(), ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: c.signal, cache: 'no-store', credentials: 'omit' }); j = await x.json(); }
     catch (e) { ult = navigator.onLine === false || e instanceof TypeError ? new Corte('Sin conexión con Google.', 'red') : new Corte('El lector de la casilla respondió algo inesperado. Revisarlo desde la PC, Ajustes, Casilla de Gmail.'); continue; } finally { clearTimeout(r); }
     if (j.error === 'clave') throw new Corte('clave', 'clave');
     if (j.error) { const m = String(j.detalle || ''); if (/one day|per day|daily/i.test(m)) throw new Corte('Se llegó al máximo de lecturas que Google permite en 24 horas. Lo cargado queda guardado y sigue sola desde ahí.', 'tope');
@@ -324,6 +330,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   if (ruta === 'avisos') { if (metodo === 'PUT') { const f = { delitos: !!d.delitos, graves: !!d.graves, no: (d.no || []).filter(k => k in MOTIVOS_PU) }; BD.poner('meta', 'puConf', f); if (!f.graves) for (const p of pendPU().filter(x => x.grave.length)) await API_PROPIA('avisos/visto', 'POST', { id: p.id }); return {}; } return { conf: confPU(), motivos: Object.entries(MOTIVOS_PU), pend: pendPU().slice().reverse(), cada: 300 }; }
   if (ruta === 'avisos/visto') { const l = BD.mem.meta.get('puPend') || [], q = d.id === undefined || d.id === null ? l.map(p => p.id) : [d.id]; for (const i of q) if (N && N.puVisto) N.puVisto(String(i)); BD.poner('meta', 'puPend', l.filter(p => !q.includes(p.id))); return {}; }
   if (ruta === 'avisos/probar') { if (!N || !N.pu) return { icono: false }; const id = Date.now(); N.pu(String(id), d.grave ? 'PRUEBA: parte grave' : 'PRUEBA: nuevo delito', 'Así se ve y se escucha el aviso.', !!d.grave); if (d.grave) { const l = BD.mem.meta.get('puPend') || []; BD.poner('meta', 'puPend', [...l, { id, grave: ['robo'], titulo: 'PRUEBA: parte grave', texto: 'Así se ve y se escucha el aviso.', cpr: '', cuando: '' }]); setTimeout(traerAvisos, 500); } return {}; }
+  if (ruta === 'equipos') { if (metodo === 'PUT') { const n = String(d.n || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (n.length < 2) falla('Escribir un nombre.'); VIN.n = n; guardaVin(); return { ok: true }; } return equiposCel(); }
   if (ruta === 'chip') return { hay: !(N && N.telefono) || N.telefono() };
   if (ruta === 'recursos') return RECURSOS;
   if (ruta === 'lectura') { // cuántos mails se revisaron, cuántos dejaron algo cargado y cuántos quedaron afuera
@@ -391,7 +398,7 @@ function direccionLector(t) {
 }
 async function probarLector(u, k) {
   const pedirle = async (t, d) => {
-    let r; try { const x = await fetch(u, { method: 'POST', body: JSON.stringify({ k, t, ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, cache: 'no-store', credentials: 'omit' }); r = await x.text(); }
+    let r; try { const x = await fetch(u, { method: 'POST', body: JSON.stringify({ e: eqId(), k, t, ...d }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, cache: 'no-store', credentials: 'omit' }); r = await x.text(); }
     catch { throw new Error(navigator.onLine === false ? 'Sin conexión a internet.' : 'No se pudo entrar al lector. Revisar que en "Quién tiene acceso" diga Cualquier persona, y que haya internet.'); }
     let j; try { j = JSON.parse(r); } catch { throw new Error(/accounts\.google|ServiceLogin/.test(r) ? 'Google pide iniciar sesión. En "Quién tiene acceso" elegir Cualquier persona.' : 'El lector respondió algo inesperado. Revisar que el código esté completo y crear una versión nueva de la implementación.'); }
     if (j.error === 'clave') throw new Error('El lector tiene otro código. Copiar de nuevo el código de esta pantalla, guardarlo y crear una versión nueva de la implementación.');
@@ -440,7 +447,7 @@ async function conectarAca() {
 async function actualizarLector() {
   const { codigo } = await codigoLector(VIN.k);
   ventana('Actualizar el lector', 'Se hace con la cuenta de Gmail de la casilla', [consejoCel(), el('ol.pasos-n', { style: 'gap:12px;margin-top:12px' }, el('li', {}, 'Abrir ', enlace('script.google.com', 'https://script.google.com/home'), ' y entrar al proyecto del lector.'), el('li', {}, 'En ', negrita('Código.gs'), ', borrar todo, pegar esto y guardar.', copiaL('Copiar código nuevo', codigo)), el('li', {}, negrita('Implementar, Administrar implementaciones'), ', el lápiz, y en Versión elegir ', negrita('Nueva versión'), '. Tocar Implementar.'), el('li', {}, 'La URL no cambia. Volver acá y tocar Comprobar.')),
-    el('button.btn.p', { onclick: intentar(async () => { const q = await probarLector(VIN.u, VIN.k); if ((q.version || 1) < VERSION_LECTOR) throw new Error('Todavía responde el código viejo. Falta crear la versión nueva de la implementación.'); $('dialog').close(); avisar('Lector actualizado.'); BD.poner('meta', 'version', q.version); await sincronizar(); if (S.vista === 'ajustes') verAjustes(); }) }, 'Comprobar')]);
+    el('button.btn.p', { onclick: intentar(async () => { const q = await probarLector(VIN.u, VIN.k); if ((q.version || 1) < 5) throw new Error('Todavía responde el código viejo. Falta crear la versión nueva de la implementación.'); $('dialog').close(); avisar('Lector actualizado.'); BD.poner('meta', 'version', q.version); await sincronizar(); if (S.vista === 'ajustes') verAjustes(); }) }, 'Comprobar')]);
 }
 let CAM = null;
 const cortarCamara = () => { if (CAM) { CAM.getTracks().forEach(t => t.stop()); CAM = null; } };
@@ -605,6 +612,7 @@ window.__aviso = (t, a) => { if (t === 'nota') return avisar(a, 7000); if (t ===
   try { await BD.abrir(); } catch (e) { anotarFalla(e, 'espacio de guardado'); portada(el('p', {}, 'No se pudo abrir el espacio de guardado del teléfono. Puede que no quede lugar libre.')); return; }
   setInterval(() => { if (!document.hidden && !(N && !NP)) sincronizar(); }, EN_PRUEBA ? 15000 : 300000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && NUEVOS) { NUEVOS = 0; contarEstado(); } if (!document.hidden && Date.now() - (BD.mem.meta.get('ultima') || 0) > 20000) sincronizar(); });
+  setInterval(() => { if (VIN && !corriendo) equiposCel().catch(() => { }); }, 3e5);
   vigilarVersion();
   let v = null; try { v = JSON.parse(guardado.leer('vinculo')); } catch { /* sin vincular */ }
   if (!v || !v.n || !v.k || !/^[\w-]{40,60}$/.test(v.k)) { bienvenida(v ? 'La app cambió: ahora cada celular lee la casilla por su cuenta. Hay que vincularlo de nuevo.' : ''); return; }

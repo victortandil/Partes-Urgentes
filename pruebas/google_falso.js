@@ -25,10 +25,11 @@ const Gmail = { Users: {
 } };
 const Utilities = { DigestAlgorithm: { SHA_256: 1 }, computeDigest: (a, s) => firmados(crypto.createHash('sha256').update(s, 'utf8').digest()), newBlob: d => ({ getDataAsString: () => Buffer.from(d.map(x => x & 255)).toString('utf8') }), base64Encode: d => Buffer.from(d.map(x => x & 255)).toString('base64') };
 const ContentService = { MimeType: { JSON: 'application/json' }, createTextOutput: t => ({ t, setMimeType() { return this; } }) };
+const PROPS = new Map(), PropertiesService = { getScriptProperties: () => ({ getProperty: k => PROPS.has(k) ? PROPS.get(k) : null, setProperty: (k, v) => { PROPS.set(k, String(v)); }, deleteProperty: k => { PROPS.delete(k); }, getProperties: () => Object.fromEntries(PROPS) }) }, CacheService = { getScriptCache: () => ({ get: () => null, put() { } }) };
 http.createServer((q, r) => {
   let c = []; q.on('data', x => c.push(x)); q.on('end', () => {
     const b = Buffer.concat(c).toString('utf8'), fin = (n, t, h = {}) => { r.writeHead(n, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', ...h }); r.end(t); };
-    if (q.url === '/codigo') { CTX = vm.createContext({ Gmail, Utilities, ContentService }); vm.runInContext(b, CTX); return fin(200, '{}'); }
+    if (q.url === '/codigo') { CTX = vm.createContext({ Gmail, Utilities, ContentService, PropertiesService, CacheService }); vm.runInContext(b, CTX); return fin(200, '{}'); }
     if (q.url === '/paginas') { WEB = JSON.parse(b); return fin(200, '{}'); }
     if (q.url.startsWith('/web?')) { const u = new URL(q.url, 'http://x').searchParams.get('u'), k = Object.keys(WEB).find(x => u.replace("news.google", "bing").includes(x)); if (k && WEB[k].startsWith('b64:')) return fin(200, Buffer.from(WEB[k].slice(4), 'base64'), { 'Content-Type': 'image/png' }); return fin(k ? 200 : 404, k ? WEB[k] : '', { 'Content-Type': 'text/html' }); }
     if (q.url === '/mails') { MAILS = JSON.parse(b); return fin(200, '{}'); }
