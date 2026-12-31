@@ -1,3 +1,4 @@
+- Al leer los mails, una barra de colores muestra qué porcentaje del total se cargó, sumando todas las casillas, y cuánto falta aproximadamente. También está en el resumen de la lectura y en la notificación del celular
 - Celular: las etiquetas "Terminada", "Termina en 2 días" y "Revisar" de la lista de órdenes ya no se parten, y los filtros se leen enteros
 - Una misma orden recibida en dos casillas aparece una sola vez
 - Una orden con el año mal escrito en una de las fechas ya no figura vigente todo el año: se corrige sola y queda marcada para revisar

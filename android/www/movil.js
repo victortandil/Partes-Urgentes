@@ -135,6 +135,17 @@ let MIDS = null; const varias = () => casillas().length > 1, yaVisto = (q, id) =
 let HUE = null; async function repetido(b, m, id) { // el mismo archivo reenviado entre oficinas
   if (!HUE) HUE = new Map([...BD.mem.docs].filter(([, x]) => x.h).map(([k, x]) => [x.h, k])); const h = hex(await crypto.subtle.digest('SHA-256', b)).slice(0, 24), k = HUE.get(h), x = k && BD.mem.docs.get(k); return { h, rep: !!x && k !== id && Math.abs(x.recibido - new Date(m.fecha)) < 20 * 864e5 && !!(x.cprMail || !m.cpr) };
 }
+// cuántos mails tiene el período en todas las casillas. Se cuenta aparte mientras se lee, así el porcentaje es del total y no del mes
+let CUENTA = null; const MUES = [];
+async function contarTodo() {
+  const l = casillas().filter(b => mesesLeer().some(d => !BD.mem.meta.has(mtDe(b, claveMes(d))))); if (!l.length) return; const c = CUENTA = { ids: new Set(), fin: false }; MUES.length = 0;
+  try { await Promise.all(l.map(async b => { let pag; do { const r = await pedir('listar', { ...((BD.mem.meta.get(mtDe(b, 'version')) || 1) >= 2 ? { xls: true, omitir: omitirX().source } : {}), desde: seg(mesesLeer().pop()), pag }, b); r.ids.forEach(i => c.ids.add(i)); pag = r.pag; if (CUENTA !== c || !VIN) return; } while (pag); })); if (CUENTA === c) { c.fin = true; barra(); } }
+  catch (e) { if (CUENTA === c) CUENTA = null; Registro.anotar('lectura', 'contar los mails', e.message); } // sin el total se sigue leyendo igual
+}
+function avanceCel() { // [revisados, total, segundos que faltan], o nada si todavía no se sabe el total
+  if (!CUENTA || !CUENTA.fin || !CUENTA.ids.size) return null; const t = CUENTA.ids.size; let n = 0; for (const i of CUENTA.ids) { const m = BD.mem.mails.get(i); if (m && m.listo) n++; }
+  const h = Date.now(); if (!MUES.length || n > MUES[MUES.length - 1][1]) MUES.push([h, n]); while (MUES.length > 2 && h - MUES[1][0] > 6e5) MUES.shift(); const dt = h - MUES[0][0], dn = n - MUES[0][1]; const s = dt >= 45e3 && dn >= 15 || dt >= 3e5 && dn >= 3 ? Math.round((t - n) * dt / dn / 1000) : null; return [n, t, s !== null && s < 86400 ? s : null];
+}
 async function listar(desde, hasta, repaso) {
   let pag; do {
     const p = await pedir('listar', { ...xls(), desde: seg(desde), hasta: hasta ? seg(hasta) : null, pag }), nuevos = p.ids.filter(i => !BD.mem.mails.has(i) || repaso && (repaso === 'nada' ? BD.mem.mails.get(i).nada : saltado(BD.mem.mails.get(i)))), g = []; for (let i = 0; i < nuevos.length; i += 50) g.push(nuevos.slice(i, i + 50));
@@ -238,7 +249,7 @@ function sincronizar() {
   if (corriendo) return corriendo; if (!VIN) return Promise.resolve(0);
   return corriendo = (async () => {
     SIN.error = ''; SIN.pausa = false; SIN.mes = null; SIN.estado = 'leyendo'; const leidaPU = b => BD.mem.meta.get(mtDe(b, 'ultima')) && mesesLeer().every(d => BD.mem.meta.has(mtDe(b, claveMes(d)))), empPU = casillas().filter(b => !leidaPU(b)), todasPU = empPU.length === casillas().length; if (!todasPU && !BD.mem.meta.get('puAvis')) avisarPU(true); // la primera lectura de una casilla no se avisa, y una que no conecta no frena los avisos de las otras
-    barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
+    CUENTA = null; contarTodo(); barra(); const antes = new Set(HECHOS.map(h => h.id)), h = new Date(), ult = BD.mem.meta.get('ultima'); if (NP) NP.despierto(true);
     for (const caja of casillas()) { LEE = caja; const ult = BD.mem.meta.get(MT('ultima')); try {
       if ((BD.mem.meta.get(MT('version')) || 1) < VERSION_LECTOR) BD.poner('meta', MT('version'), (await pedir('quien', {})).version || 1);
       const ver = BD.mem.meta.get(MT('version')); if (!ult) BD.poner('meta', MT('repaso'), ver);
@@ -257,7 +268,7 @@ function sincronizar() {
       if (e.tipo === 'clave' && !caja.t) { LEE = null; corriendo = null; if (NP) NP.despierto(false); await bloquear(); return 0; } if (!VIN) break;
       if (!(e instanceof Corte)) { console.error(e); anotarFalla(e, 'lectura de la casilla'); } else Registro.anotar(e.tipo === 'red' ? 'conexion' : 'lectura', 'casilla', e.message); SIN.estado = e.tipo === 'red' ? 'sinred' : 'error'; SIN.error = (varias() ? `${caja.c}: ` : '') + (e.tipo === 'clave' ? 'el lector de esta casilla tiene otro código.' : e instanceof Corte ? e.message : 'la lectura se cortó. Se vuelve a intentar en la próxima.').replace(/^./, c => varias() ? c : c.toUpperCase()); if (e.tipo === 'red') break;
     } }
-    if (VIN && !SIN.error) SIN.estado = 'listo'; LEE = null; SIN.mes = null; corriendo = null; if (NP) NP.despierto(false);
+    if (VIN && !SIN.error) SIN.estado = 'listo'; LEE = null; SIN.mes = null; corriendo = null; CUENTA = null; if (NP) NP.despierto(false);
     if (VIN) mostrar(); if (VIN) try { const fin = empPU.some(leidaPU); if (fin || !todasPU) avisarPU(fin); } catch (e) { anotarFalla(e, 'avisos de partes'); } const nv = HECHOS.filter(x => !antes.has(x.id)).length; if (ult && (document.hidden || N && !NP)) NUEVOS += nv; barra(); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarResumen().catch(e => anotarFalla(e, 'resumen de la mañana')), 1500); if (VIN && SIN.estado === 'listo') setTimeout(() => copiaAuto().catch(e => anotarFalla(e, 'copia automática')), 4000); if (VIN && SIN.estado === 'listo') setTimeout(() => avisarGraves().catch(e => anotarFalla(e, 'alertas')), 300); return nv;
   })();
 }
@@ -266,7 +277,7 @@ const horaDe = t => t ? `${fch(iso(new Date(t)))} ${new Date(t).toTimeString().s
 let NUEVOS = 0, dicho = '';
 function contarEstado() {
   if (!N || !N.estado || !VIN) return; const f = faltan(true).length, u = BD.mem.meta.get('ultima'), h = u ? new Date(u).toTimeString().slice(0, 5) : '', nv = NUEVOS ? `${NUEVOS} ${NUEVOS === 1 ? 'parte nuevo' : 'partes nuevos'} sin ver. ` : '';
-  const [t, x] = SIN.estado === 'leyendo' ? ['leyendo', f ? `Leyendo la casilla: ${f} ${f === 1 ? 'mail' : 'mails'} en cola` : 'Buscando partes nuevos'] : SIN.estado === 'sinred' ? ['error', `${nv}Sin conexión.${h ? ` Última lectura ${h}` : ''}`] : SIN.estado === 'error' ? ['error', `${nv}No se pudo leer. Se reintenta en la próxima`] : ['espera', `${nv}En espera.${h ? ` Última lectura ${h}` : ''}`];
+  const avN = SIN.estado === 'leyendo' && mesesLeer().some(faltaMes) && avanceCel(), [t, x] = SIN.estado === 'leyendo' ? ['leyendo', avN ? `Leyendo: ${textoLee(avN).t}` : f ? `Leyendo la casilla: ${f} ${f === 1 ? 'mail' : 'mails'} en cola` : 'Buscando partes nuevos'] : SIN.estado === 'sinred' ? ['error', `${nv}Sin conexión.${h ? ` Última lectura ${h}` : ''}`] : SIN.estado === 'error' ? ['error', `${nv}No se pudo leer. Se reintenta en la próxima`] : ['espera', `${nv}En espera.${h ? ` Última lectura ${h}` : ''}`];
   if (dicho !== t + x) { dicho = t + x; N.estado(t, x); }
 }
 window.__leer = () => { if (VIN) { dicho = ''; sincronizar(); } else if (N && N.servicio) N.servicio(false); };
@@ -276,6 +287,7 @@ function barra() {
   franja('fcopia', u || nm < tot ? '' : { t: '¿Le pasaron una copia de los datos?', sub: 'Abrirla evita leer todo de nuevo' }, el('button.btn', { onclick: () => elegirCopia() }, 'Abrir copia'));
   if (lee && SIN.pausa) return franja('fred', { t: 'Google pide ir más despacio', sub: `Sigue sola en un minuto. ${HECHOS.length} hechos cargados`, tipo: 'lee' });
   if (lee && u && !nm && !f) return franja('fred', ''); // una revisión corta: alcanza con la línea que se mueve en la cabecera
+  const av = lee && nm && avanceCel(); if (av) { const x = textoLee(av); return franja('fred', { ...x, sub: `${x.sub}. ${HECHOS.length} hechos cargados. Se puede minimizar` }); }
   if (lee) return franja('fred', { t: `Leyendo ${SIN.mes ? MESN[SIN.mes.getMonth()] : 'los últimos partes'}${varias() && LEE ? ` de ${LEE.o || LEE.c}` : ''}`, sub: `${HECHOS.length} hechos cargados${f ? `, ${f} mails en cola` : ''}${nm ? `. ${nm === 1 ? 'Falta 1 mes' : `Faltan ${nm} meses`}. Se puede minimizar` : ''}`, pct: nm ? 100 * (tot - nm) / tot : null, tipo: 'lee' });
   const otra = el('button.btn', { onclick: intentar(() => actualizarPartes()) }, 'Reintentar'); if (SIN.estado === 'sinred') return franja('fred', { t: 'Sin conexión', sub: u ? `Partes al ${horaDe(u)}` : '', tipo: 'mal' }, otra);
   franja('fred', SIN.estado === 'error' ? { t: 'No se pudo leer la casilla', sub: SIN.error, tipo: 'mal' } : '', otra);
@@ -317,7 +329,7 @@ window.API_PROPIA = async (ruta, metodo, d) => {
   if (ruta === 'lectura') { // cuántos mails se revisaron, cuántos dejaron algo cargado y cuántos quedaron afuera
     const por = {}, res = {}, n = {}, suma = (o, k) => { o[k] = (o[k] || 0) + 1; }, con = new Set(); let pend = 0; for (const x of BD.mem.docs.values()) { if (x.mid) con.add(x.mid); suma(res, x.error ? 'sin_leer' : x.libro ? 'cumplimiento' : x.radio ? 'radiograma' : x.plan ? 'planilla' : x.r && x.r.es_parte ? 'nuevo' : x.r && x.r.orden ? 'orden' : 'no_es_parte'); }
     for (const [k, m] of BD.mem.mails) { if (m.manual) continue; suma(n, (/^(k[0-9a-f]{8}):/.exec(k) || [0, ''])[1]); if (!m.listo) pend++; else if (m.env) suma(por, 'env'); else if (m.rep) suma(por, 'rep'); else if (m.nada) suma(por, m.por || 'ant'); else if (!con.has(k)) suma(por, 'sin'); }
-    return { desde: iso(mesesLeer().pop()), total: Object.values(n).reduce((a, x) => a + x, 0), cargados: [...con].filter(k => { const m = BD.mem.mails.get(k); return m && m.listo && !m.env && !m.manual; }).length, por, res, pend, google: true, casillas: casillas().map(b => ({ t: b.t, c: b.o || b.c, n: n[b.t] || 0 })) }; }
+    return { desde: iso(mesesLeer().pop()), total: Object.values(n).reduce((a, x) => a + x, 0), cargados: [...con].filter(k => { const m = BD.mem.mails.get(k); return m && m.listo && !m.env && !m.manual; }).length, por, res, pend, leyendo: SIN.estado === 'leyendo' ? avanceCel() || undefined : undefined, google: true, casillas: casillas().map(b => ({ t: b.t, c: b.o || b.c, n: n[b.t] || 0 })) }; }
   if (ruta === 'lectura/antes') { const b = casillas().find(x => x.t === (d.t || '')) || falla('Esa casilla ya no está conectada.'), r = await pedir('listar', { ...xls(), desde: 946684800, hasta: seg(mesesLeer().pop()), pag: d.pag }, b); return { n: r.ids.length, pag: r.pag }; }
   if (ruta === 'origenes') { // de qué mail salió cada archivo y en qué casillas está
     const l = [], n = new Map(), f = {}, h = {}, porH = new Map(), otras = new Map(); for (const [k, m] of BD.mem.mails) if (m.rep && m.q) otras.set(m.q, [...(otras.get(m.q) || []), k]);

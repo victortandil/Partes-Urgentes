@@ -482,13 +482,40 @@ def leer_correo(quien="automático"):
 
         try:
             if conf.get("metodo") == "google":
-                fallas = []
+                fallas, ritmo = [], casilla.Ritmo()
+                visto = lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone()
+                ya = {}  # primero se cuentan los mails de todas las casillas que faltan leer: así el porcentaje es del total
+                for conf in [x for x in todas if sin_leer(x)]:
+                    try:
+                        van = sum(len(x.get("_lista") or ()) for x in todas)
+                        conf["_lista"] = casilla.contar(conf, PARAR.is_set, lambda n: AVANCE.update(x=[van + n, 0, None]))
+                        ya[conf.get("tag", "")] = sum(1 for i in conf["_lista"] if visto(i))
+                    except Exception as e:  # contar es un dato de más: si falla, se lee igual y la falla se informa ahí
+                        if PARAR.is_set():
+                            raise
+                        logging.warning("Contar los mails: %s", e)
+                ritmo.total, antes_ = sum(len(x.get("_lista") or ()) for x in todas), 0
+                if ritmo.total <= 8:
+                    ritmo.total = 0
+
+                def avance(n, t):
+                    if ritmo.total:
+                        if conf.get("tag", "") in ya and (t or n):
+                            AVANCE.update(x=ritmo.dato(n if t else 0, t or ritmo.total))
+                    else:
+                        AVANCE.update(x=ritmo.dato(n, t) if max(n, t) > 8 else None)
+
                 for conf in todas:
+                    tag_ = conf.get("tag", "")
+                    ritmo.base, propios_ = antes_ + ya.get(tag_, 0), len(conf.get("_lista") or ())
+                    antes_ += propios_
+                    if not ritmo.total:
+                        ritmo.base, ritmo.mues = 0, []
                     try:
                         cuenta["mails"] = cuenta.get("mails", 0) + casilla.leer_nuevos(
-                            conf, lambda i: c.execute("SELECT 1 FROM mails_leidos WHERE id=?", (i,)).fetchone(),
+                            conf, visto,
                             lambda de: (remitentes.get(canon(email.utils.parseaddr(de)[1])) if remitentes else None) or casilla.cpr_de(de),
-                            procesar, anotar, lambda n, t: AVANCE.update(x=[n, t] if max(n, t) > 8 else None), PARAR.is_set)
+                            procesar, anotar, avance, PARAR.is_set)
                         try:
                             faltan_origen(c, conf, len(todas))
                         except Exception as e:  # es un dato de más: no puede frenar la lectura

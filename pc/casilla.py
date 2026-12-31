@@ -261,6 +261,46 @@ def leer_enviados(conf, ya, procesar, anotar):
     conf["enviados"] = empezo
 
 
+class Ritmo:
+    """Avance de la lectura entre todas las casillas y cuánto falta, según lo que se leyó en los últimos minutos."""
+
+    def __init__(self, reloj=time.time):
+        self.reloj, self.base, self.total, self.mues = reloj, 0, 0, []
+
+    def dato(self, n, t):
+        """[revisados, total, segundos que faltan o None]"""
+        n, t = n + self.base, self.total or t
+        h = self.reloj()
+        if not t:
+            return [n, 0, None]
+        n = min(n, t)
+        if not self.mues or n > self.mues[-1][1]:
+            self.mues.append((h, n))
+        while len(self.mues) > 2 and h - self.mues[1][0] > 600:
+            self.mues.pop(0)
+        dt, dn = h - self.mues[0][0], n - self.mues[0][1]
+        s = round((t - n) * dt / dn) if dt >= 45 and dn >= 15 or dt >= 300 and dn >= 3 else None
+        return [n, t, s if s is not None and s < 86400 else None]  # después de una pausa larga no se arriesga un número
+
+
+def contar(conf, parar, avance=lambda n: None):
+    """Los ids de todos los mails del período de una casilla que todavía no terminó su primera lectura."""
+    if conf.get("version", 1) < VERSION:
+        conf["version"] = hablar(conf, "quien").get("version", 1)
+    xls = {"xls": True, "omitir": OMITIR.pattern} if conf["version"] >= 2 else {}
+    desde = int(datetime.combine(date.fromisoformat(conf["desde"]), datetime.min.time(), ARGENTINA).timestamp())
+    l, pag = [], None
+    while True:
+        if parar():
+            raise ErrorCorreo("La lectura se detuvo para cambiar la configuración.")
+        r = hablar(conf, "listar", desde=desde, pag=pag, **xls)
+        l += r["ids"]
+        avance(len(l))
+        pag = r.get("pag")
+        if not pag:
+            return list(dict.fromkeys(l))
+
+
 def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
     """ya_leido(id), conocido(de) -> CPR o None, procesar(info, adjuntos), avanzar(ids, ultima). Devuelve cuántos mails nuevos leyó."""
     def pide(tipo, **d):
@@ -275,8 +315,9 @@ def leer_nuevos(conf, ya_leido, conocido, procesar, avanzar, avance, parar):
     desde_conf = desde
     if conf.get("ultima"):
         desde = max(desde, int(conf["ultima"]) - 3 * 86400)  # margen por si un mail entró tarde
-    faltan, pag = [], None
-    while True:
+    lista = conf.pop("_lista", None)  # ya se contaron, para saber el total entre todas las casillas
+    faltan, pag = [i for i in lista or [] if not ya_leido(i)], None
+    while lista is None:
         r = pide("listar", desde=desde, pag=pag, **xls)
         faltan += [i for i in r["ids"] if not ya_leido(i)]
         avance(len(faltan), 0)

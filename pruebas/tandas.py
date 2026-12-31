@@ -25,6 +25,12 @@ except casilla.ErrorCorreo: ok('se corta al cambiar la configuración', True)
 ok('primero lo más nuevo', set(orden[:10]) == set(range(1, 20, 2)), orden); ok('en cada tanda, de lo viejo a lo nuevo', orden[:10] == sorted(orden[:10], reverse=True), orden[:10]); ok('avance desde que busca', av[0] == (25, 0) and (0, N) in av, av[:5])
 a = len(orden); corte[0] = None; pedidos.clear(); n = corre()
 ok('al seguir no repite ninguno', sorted(orden) == list(range(1, N, 2)), sorted(orden)); ok('ni vuelve a mirar lo revisado', not {i for t, l in pedidos if t == "datos" for i in l} & {str(i) for i in range(20)}, pedidos[:6]); ok('llega al final', av[-1][0] == av[-1][1], av[-1]); ok('anota los que quedan afuera', set(afuera.values()) == {'otro'} and len(afuera) == N // 2, len(afuera))
+# porcentaje del total y tiempo que falta
+h = [0]; r = casilla.Ritmo(lambda: h[0]); r.total = 1000; r.base = 100; x = r.dato(0, 900); ok('empieza en lo ya leído y sin inventar el tiempo', x == [100, 1000, None], x)
+for i in range(1, 11): h[0] += 10; x = r.dato(i * 10, 900)
+ok('tiempo según el ritmo', x == [200, 1000, 800], x); h[0] += 3000; x = r.dato(110, 900); ok('después de una pausa larga no inventa', x == [210, 1000, None], x)
+leidos.clear(); orden.clear(); pedidos.clear(); cf = {"desde": "2020-01-01", "version": casilla.VERSION, "casilla": "yo@ejemplo.test"}; cf["_lista"] = casilla.contar(cf, lambda: False); n1 = len(pedidos); ok('cuenta todos los del período', len(cf["_lista"]) == N and n1 == 3, [len(cf["_lista"]), n1])
+casilla.leer_nuevos(cf, lambda i: i in leidos, casilla.cpr_de, lambda info, adj: orden.append(1), lambda ids, u, por=None: leidos.update(ids), lambda n, t: None, lambda: False); ok('y no los vuelve a listar', len(leidos) == N and sum(t == "listar" for t, _ in pedidos) == 3 and "_lista" not in cf, len(leidos))
 # la versión corregida se cargó primero; después aparece la original
 c = app.abrir(); c.executescript(app.ESQUEMA); f = P.HOY - timedelta(days=5)
 nueva, vieja = P.parte("Azul", 7, f, 7), P.parte("Azul", 7, f, 7); ok('las dos versiones son archivos', bool(nueva and vieja))
