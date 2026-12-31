@@ -401,6 +401,8 @@ def leer_correo(quien="automático"):
             return {"error": str(e)}
         if not todas:
             return {"error": "Falta configurar la casilla de Gmail."}
+        cas_no = cfg(c, "cas_no", [])  # las que este equipo no lee siguen conectadas
+        todas = [x for x in todas if x.get("tag", "") not in cas_no] or todas
         conf = todas[0]
         siguen += [x.get("tag", "") for x in todas if not sin_leer(x)]  # casillas que ya se venían leyendo
         empiezan += [x.get("tag", "") for x in todas if sin_leer(x)]
@@ -849,6 +851,8 @@ def estado():
             r["lector_viejo"] = m.get("metodo") == "google" and bool(m.get("ultima")) and m.get("version", 1) < casilla.VERSION
             r["lector_version"] = m.get("version", 1)
             r["tipos_no"] = cfg(bd(), "tipos_no", [])
+            cn = cfg(bd(), "cas_no", [])
+            r["cas_l"] = [{"t": x.get("tag", ""), "n": x.get("oficina") or ("Otra oficina" if x.get("tag") else "Principal"), "c": x.get("casilla", ""), "no": x.get("tag", "") in cn} for x in casillas(bd())]
             if es_local():
                 r["actualizacion"] = {**actualizar.estado, "puede": actualizar.INSTALADA, "auto": cfg(bd(), "auto", True), "sola": cfg(bd(), "auto", True) and actualizar.toca(CASA / "actualizacion")}
             r["correo_listo"] = bool((cfg(bd(), "correo") or {}).get("clave"))
@@ -1020,6 +1024,9 @@ def _al_lector(tipo, **d):
         return falla("Para buscar en los mails hay que actualizar el lector de Google, en Ajustes.")
     try:
         todas = casillas(bd(), True)
+        if tipo == "buscar":
+            cas_no = cfg(bd(), "cas_no", [])
+            todas = [x for x in todas if x.get("tag", "") not in cas_no] or todas
         if tipo == "buscar" and len(todas) > 1:
             return jsonify(_buscar_en_todas(todas, **d))
         conf = casilla_de(bd(), d.get("id", "")) if d.get("id") else todas[0]
@@ -1235,7 +1242,7 @@ def equipos_conectados(c):
     e, todas = este_equipo(c), casillas(c, True)
     c.commit()
     todas = [x for x in todas if x.get("metodo", "google") == "google" and x.get("url")]
-    yo = {"id": e["id"], "n": e["n"], "t": "pc", "v": actualizar.VERSION, "a": time.time() - USO.get("t", 0) < 180, "c": [x.get("casilla", "") for x in todas]}
+    yo = {"id": e["id"], "n": e["n"], "t": "pc", "v": actualizar.VERSION, "a": time.time() - USO.get("t", 0) < 180, "c": [x.get("casilla", "") for x in todas if x.get("tag", "") not in cfg(c, "cas_no", [])]}
     r, viejos, fallas = [], [], []
     for x in todas:
         try:
@@ -1938,7 +1945,11 @@ def poner_tipos():
     if len(no) == len(casilla.TIPOS_M):
         return falla("Marcar al menos un tipo.")
     c = bd()
-    if set(no) == set(cfg(c, "tipos_no", [])):
+    tags, antes = [x.get("tag", "") for x in casillas(c)], cfg(c, "cas_no", [])
+    cas = antes if cuerpo().get("cas") is None else [t for t in tags if t in cuerpo()["cas"]]
+    if tags and len(cas) == len(tags):
+        return falla("Marcar al menos una casilla.")
+    if set(no) == set(cfg(c, "tipos_no", [])) and set(cas) == set(antes):
         return jsonify(ok=True)
     cortada = LECTURA.locked()
     PARAR.set()
@@ -1955,11 +1966,12 @@ def poner_tipos():
                 cfg_poner(c, "correo", conf)
                 cfg_poner(c, "casillas", [{k: v for k, v in x.items() if k != "ultima"} for x in cfg(c, "casillas", [])])
             cfg_poner(c, "tipos_no", no)
+            cfg_poner(c, "cas_no", cas)
             auditar(c, g.u["usuario"], "Configuración de mail", "no lee: " + (", ".join(no) or "nada"))
             c.commit()
     finally:
         PARAR.clear()
-    if n or cortada:
+    if n or cortada or set(antes) - set(cas):
         threading.Thread(target=leer_correo, daemon=True).start()
     return jsonify(ok=True, vuelven=n)
 

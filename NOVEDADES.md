@@ -1,4 +1,5 @@
 - Ajustes, Qué mails leer: se elige qué tipos controla cada equipo (partes, planillas de AVL, personal, radiogramas, órdenes, C.O.P. y otros). Los adjuntos de los demás no se bajan. Si después se marca otro tipo, se recuperan los que se habían salteado
+- Con varias casillas conectadas, ahí mismo se elige cuáles lee cada equipo. La que no se marca sigue conectada y se puede retomar
 - Corregido: en el celular, la barra de avance podía tardar mucho en aparecer. Ahora sale desde el comienzo, y también hay una para las órdenes de servicio y los C.O.P.
 - Más, Equipos con acceso: cuántos equipos tienen la app abierta, cuáles siguen leyendo en segundo plano, el nombre, la versión y las casillas de mail que lee cada uno, y cuándo entró por última vez
 - Avisa cuando un equipo nuevo tiene acceso, si entró uno sin identificar y si alguien probó con otra clave. Para usarlo hay que actualizar una vez el lector de Google de cada casilla: la app muestra los pasos
