@@ -1,3 +1,8 @@
+- Cumplimientos tiene la sección "Personal en operativos": todos los efectivos afectados a Sol a Sol y otros operativos, con su lugar, de qué CPR vienen, desde cuándo, hasta cuándo y en qué horario. Se agrupan por lugar, por CPR o por operativo, y se buscan por nombre
+- La ficha de cada efectivo afectado lo dice arriba, con el horario, la avanzada, el C.O.P. y los puestos de ese destino
+- Si la lista de una avanzada ya terminó y no llegó la siguiente, se avisa que falta confirmar quién sigue
+- Se puede cargar un listado en Excel o Word, o agregar efectivos pegando los legajos
+- Corregido: no se reconocía al CPR General Alvear cuando venía escrito "GRAL.ALVEAR"
 - Cada CPR muestra sus puestos de vigilancia, destacamentos y postas: teléfono, móvil, encargado y los efectivos informados en cada uno, en las solapas Informe y Resumen
 - Los puestos se ven en el mapa de la pantalla principal y en el mapa de hechos con una casilla amarilla: al tocarla se abre el puesto con su gente
 - Salen de la planilla diaria, del vademécum y de las planillas con coordenadas. Se pueden agregar, corregir y ubicar a mano
