@@ -1,3 +1,7 @@
+- Mapa de la pantalla principal: los móviles que están de operativo en este momento se ven como un punto que titila de rojo a azul, y los suspendidos por su CPR, en gris. Al tocarlos se abre el operativo con su horario, el móvil y el personal que debería estar
+- Operativos en conjunto: cuando una orden de servicio junta móviles de varios CPR en una localidad, se ven todos en esa zona, uno al lado del otro. Si la orden no dice el domicilio, se muestran donde está el CPR
+- Refuerzos entre CPR: si un CPR manda solo efectivos y otro pone el móvil, no se inventa un móvil y la ventana dice en cuál irían
+- El mapa muestra la ubicación de cada CPR. Las que no surgen de las planillas son aproximadas, van con borde punteado y se corrigen a mano
 - Dos tipos nuevos de infracción: "Infracción de agroquímicos" y "Chatarrería y metales". Los partes que habían quedado en "Otros" por citar la Ley 10.699, el Decreto 499/91, la Resolución 46/16 o la Ley 13.564 se reclasifican solos
 - El encuadre legal ahora revisa esas normas: pulverizadora en un pueblo, máquina sin inscribir, aplicador sin carnet, falta de receta, chatarrería sin libro, con el libro incompleto, sin inscripción o sin habilitación municipal. Dice qué artículo corresponde y qué conviene que figure en el acta
 - La guía de control suma chatarrerías y el carnet de aplicador, y los artículos citados se abren con su resumen y el texto oficial
