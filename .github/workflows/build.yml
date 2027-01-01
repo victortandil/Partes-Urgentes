@@ -25,6 +25,7 @@ jobs:
       - run: python pruebas/robos.py
       - run: python pruebas/archivos.py
       - run: python pruebas/fluidez.py
+      - run: python pruebas/puestos.py
       - run: python pruebas/avisos_pu.py
       - run: python pruebas/cpr.py
       - run: python pruebas/aprehendidos.py

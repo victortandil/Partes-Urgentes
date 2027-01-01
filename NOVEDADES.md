@@ -1,3 +1,6 @@
+- Cada CPR muestra sus puestos de vigilancia, destacamentos y postas: teléfono, móvil, encargado y los efectivos informados en cada uno, en las solapas Informe y Resumen
+- Los puestos se ven en el mapa de la pantalla principal y en el mapa de hechos con una casilla amarilla: al tocarla se abre el puesto con su gente
+- Salen de la planilla diaria, del vademécum y de las planillas con coordenadas. Se pueden agregar, corregir y ubicar a mano
 - La pantalla ya no se traba mientras se cargan los mails: las planillas de Excel y los Word se abren aparte, sin frenar lo que se está usando
 - Las planillas ya leídas no se vuelven a interpretar cada vez que entra un dato nuevo, así que también es más rápido pasar de una pantalla a otra
 - Al tocar una planilla u otro archivo de las listas se abre el original con la aplicación predeterminada: en el celular y en la PC donde está instalada la app
