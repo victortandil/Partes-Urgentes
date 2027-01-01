@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://wms.ign.gob.ar; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://script.google.com https://script.googleusercontent.com https://api.github.com https://raw.githubusercontent.com http://127.0.0.1:9400 http://127.0.0.1:9401 http://127.0.0.1:9402; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://wms.ign.gob.ar; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://script.google.com https://script.googleusercontent.com https://api.github.com https://raw.githubusercontent.com http://127.0.0.1:9400 http://127.0.0.1:9401 http://127.0.0.1:9402; base-uri 'none'; form-action 'self'">
 <meta name="theme-color" content="#12294a">
 <title>SIPRE Gestión</title>
 <link rel="stylesheet" href="/static/vendor/leaflet.css">
@@ -25,6 +25,7 @@
 <script src="/reglas.js"></script>
 <script src="/lector.js"></script>
 <script src="/excel.js"></script>
+<script src="/aparte.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/intervalo.js"></script>
 <script src="/static/aprehendidos.js"></script>

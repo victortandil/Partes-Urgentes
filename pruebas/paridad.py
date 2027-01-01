@@ -4,7 +4,7 @@ from pathlib import Path
 R = Path(__file__).resolve().parent.parent; MAL = []; lee = lambda p: (R / p).read_text("utf-8")
 def ok(n, c, d=""): print("OK " if c else "MAL", n, "" if c else d, flush=True); c or MAL.append(n)
 sc = lambda p: [x.split("/")[-1] for x in re.findall(r'<script[^>]*src="([^"]+)"', lee(p))]
-PC, AN = sc("pc/static/index.html"), sc("android/www/index.html"); SOLO_PC, SOLO_AN = {"arranque.js", "celulares.js", "qrcode.js"}, {"antes.js", "qrcode.js", "excel.js", "jsqr.js", "lector.js", "movil.js", "reglas.js"}
+PC, AN = sc("pc/static/index.html"), sc("android/www/index.html"); SOLO_PC, SOLO_AN = {"arranque.js", "celulares.js", "qrcode.js"}, {"antes.js", "aparte.js", "qrcode.js", "excel.js", "jsqr.js", "lector.js", "movil.js", "reglas.js"}
 hay = {p.name for p in (R / "pc/static").glob("*.js")}
 ok("las mismas pantallas, en el mismo orden", [x for x in PC if x not in SOLO_PC] == [x for x in AN if x not in SOLO_AN], set(PC) ^ set(AN)); ok("ningún archivo quedó afuera", hay <= set(PC), hay - set(PC))
 P = {n: json.loads(re.search(r"PERFIL = (\{.*\})", lee(f"perfiles/{n}.js"), re.S)[1]) for n in ("tandil", "coordinacion")}; A, B = P["tandil"], P["coordinacion"]

@@ -2,11 +2,31 @@
 // Lector de partes en el navegador. Usa las mismas reglas que lector.py (reglas.js se genera desde ahí).
 window.Lector = (() => {
   const R = window.REGLAS;
-  const norm = s => { let o = ''; for (let i = 0; i < s.length; i++) { const b = s[i].normalize('NFD')[0].toUpperCase(); o += b.length === 1 ? b : s[i]; } return o; };
+  const ASCII = /^[\x00-\x7f]*$/, norm = s => { if (ASCII.test(s)) return s.toUpperCase(); let o = ''; for (let i = 0; i < s.length; i++) { if (s.charCodeAt(i) < 128) { o += s[i].toUpperCase(); continue; } const b = s[i].normalize('NFD')[0].toUpperCase(); o += b.length === 1 ? b : s[i]; } return o; };
   class NoLegible extends Error {}
 
   // ---------------------------------------------------------- texto de archivos
   async function inflar(b) { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
+  // Lector de XML propio, con lo justo para Word y Excel: el del navegador no existe fuera de la pantalla, y este trabajo se hace aparte para no trabarla
+  const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }, sinEnt = s => s.includes('&') ? s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (m, d, h, n) => d || h ? String.fromCodePoint(Math.min(0x10ffff, d ? +d : parseInt(h, 16))) : ENT[n] === undefined ? m : ENT[n]) : s;
+  class Nodo {
+    constructor(q, a, pa) { const i = q.indexOf(':'); this.q = q; this.localName = i < 0 ? q : q.slice(i + 1); this.a = a; this.ns = pa ? pa.ns : {}; this.children = []; this.m = null; this.tx = ''; if (a.includes('xmlns')) { this.ns = { ...this.ns }; for (const x of this.attributes) if (x.name === 'xmlns') this.ns[''] = x.value; else if (x.name.startsWith('xmlns:')) this.ns[x.name.slice(6)] = x.value; } }
+    get namespaceURI() { const i = this.q.indexOf(':'); return this.ns[i < 0 ? '' : this.q.slice(0, i)] || null; }
+    get attributes() { const r = []; for (const m of this.a.matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { const i = m[1].indexOf(':'); r.push({ name: m[1], localName: i < 0 ? m[1] : m[1].slice(i + 1), value: sinEnt(m[2] === undefined ? m[3] : m[2]) }); } return r; }
+    getAttribute(n) { const x = this.attributes.find(y => y.name === n); return x ? x.value : null; }
+    get textContent() { return this.m ? this.m.map(x => typeof x === 'string' ? x : x.textContent).join('') : this.children.length ? this.children.map(x => x.textContent).join('') : this.tx; }
+    getElementsByTagNameNS(_, t) { const r = [], v = n => { for (const h of n.children) { if (h.localName === t) r.push(h); v(h); } }; v(this); return r; }
+  }
+  function arbol(s, mal) {
+    const malo = () => { throw new NoLegible(mal); }, rx = /<(?:!--[\s\S]*?--|!\[CDATA\[([\s\S]*?)\]\]|\?[\s\S]*?\?|![^>]*|\/\s*([^\s>]+)\s*|([^\s>\/!?]+)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?))>/g; let n = null, raiz = null, p = 0, m; s = s.replace(/\r\n?/g, '\n');
+    const pon = t => { if (!n) { if (t.trim()) malo(); return; } if (n.children.length && !n.m) { if (!t.trim()) return; n.m = [n.tx, ...n.children]; } if (n.m) n.m.push(t); else n.tx += t; };
+    while ((m = rx.exec(s))) {
+      if (m.index > p) { const t = s.slice(p, m.index); if (t.includes('<')) malo(); pon(sinEnt(t)); } p = rx.lastIndex;
+      if (m[3]) { if (!n && raiz) malo(); const h = new Nodo(m[3], m[4], n); if (n) { if (n.m) n.m.push(h); else if (n.tx.trim()) n.m = [n.tx, ...n.children, h]; n.children.push(h); } else raiz = h; if (!m[5]) { h.pa = n; n = h; } }
+      else if (m[2]) { if (!n || n.q !== m[2]) malo(); const h = n; n = n.pa; h.pa = null; } else if (m[1] !== undefined) pon(m[1]);
+    }
+    if (!raiz || n || s.slice(p).trim()) malo(); return raiz;
+  }
   async function zip(b) {
     const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let f = b.length - 22;
     while (f >= 0 && v.getUint32(f, true) !== 0x06054b50) f--;
@@ -42,7 +62,7 @@ window.Lector = (() => {
     }
   }
   async function docx(b) {
-    const z = await zip(b), xml = async n => { const d = new DOMParser().parseFromString(new TextDecoder().decode(await z[n]()), 'application/xml'); if (d.getElementsByTagName('parsererror').length) throw new NoLegible('El archivo Word está dañado.'); return d.documentElement; };
+    const z = await zip(b), xml = async n => { return arbol(new TextDecoder().decode(await z[n]()), 'El archivo Word está dañado.'); };
     if (!z['word/document.xml']) throw new NoLegible('El archivo no es un documento de Word.');
     const c = [], e = []; bloques(await xml('word/document.xml'), c);
     for (const n of Object.keys(z)) if (/^word\/header\d*\.xml$/.test(n)) bloques(await xml(n), e);
@@ -291,7 +311,7 @@ window.Lector = (() => {
     let fe = fs.find(cerca) || null; if (fe && fe !== fs[0]) av.push('La fecha de inicio es de otra planilla: se usó la de cierre'); else if (!fe) { fe = recibido ? recibido.slice(0, 10) : null; av.push(fs.length && fe ? 'La fecha de la planilla no es la del mail: se usó la del mail' : 'La planilla no tiene fecha: se usó la del mail'); }
     return fe ? { cpr, fecha: fe, efectivos, superficie: sup, recorren: rec, total: tot || mv.size, km, moviles: [...mv.values()], avisos: av } : null;
   }
-  const tablas = async b => { if (b[0] !== 0x50 || b[1] !== 0x4b) return ''; const z = await zip(b), s = []; if (!z['word/document.xml']) return ''; bloques(new DOMParser().parseFromString(new TextDecoder().decode(await z['word/document.xml']()), 'application/xml').documentElement, s, c => c.map(x => x.replace(/\s+/g, ' ').trim()).join('\t')); return s.join('\n'); };
+  const tablas = async b => { if (b[0] !== 0x50 || b[1] !== 0x4b) return ''; const z = await zip(b), s = []; if (!z['word/document.xml']) return ''; bloques(arbol(new TextDecoder().decode(await z['word/document.xml']()), 'El archivo Word está dañado.'), s, c => c.map(x => x.replace(/\s+/g, ' ').trim()).join('\t')); return s.join('\n'); };
   const GRV = R.graves.map(([k, n, a, b]) => [k, new RegExp(a), new RegExp(b)]), POLI_ = new RegExp(R.policia), ROBO_L = new RegExp(R.robo_l);
   function graves(d, ps = []) { // por qué un parte es grave, igual que en la PC
     const cab = norm(['calificacion', 'extracto', 'modalidad'].map(k => d[k] || '').join('\n')), rel = norm(d.sintesis || ''), r = GRV.filter(([, a, b]) => a.test(cab) || b.test(rel)).map(x => x[0]).filter(k => k !== 'robo' || (d.tipo || '').startsWith('Robo') || /ROBO|ASALTO/.test(cab)), pol = ps.filter(p => { const o = norm(p.ocupacion || ''); return POLI_.test(o) && !/RETIRAD|JUBILAD|\bEX\b/.test(o); });
@@ -301,5 +321,7 @@ window.Lector = (() => {
     let f = []; try { if (b[0] === 0x50) f = (await tablas(b)).split('\n').filter(x => x.includes('\t')).map(x => x.split('\t')); else if (b[0] === 0xd0) { let previa = false; for (const x of crudo(b).split('\x07\x07')) { const c = x.split('\x07'); if (c.length > 1) { const a = c[0].replace(/^\n+|\n+$/g, ''); f.push([previa && a.length < 120 ? a : a.slice(a.lastIndexOf('\n') + 1), ...c.slice(1)]); } previa = c.length > 1; } } } catch { return []; }
     return f.map(x => x.map(c => c.replace(/[\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)).slice(0, 14)).filter(x => x.some(Boolean)).slice(0, 300);
   };
-  return { graves, texto, tablas, filas, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
+  // listados de la Coordinación: si nombra a un solo CPR es de ese; si reúne a varios, cada fila dice de cuál es
+  const varios = h => { const v = new Set(); for (const y of h) for (const f of y.f) { const q = norm(f.join(' ')).replace(/\./g, ' '); if (/\b(?:C ?P ?R|CDO|CMDO|COMANDO|PREV\w*|RURAL)\b/.test(q)) for (const [c, , rx] of ORDEN_CPR) if (rx.test(q)) v.add(c); } return [...v]; };
+  return { varios, arbol, graves, texto, tablas, filas, parte, planilla, norm, detectarCpr, NoLegible, zip, cfb, tipos: R.tipos.map(t => [t[0], t[1]]), contravenciones: R.tipos.filter(t => t[3]).map(t => t[0]), otras: R.tipos.filter(t => t[3] === null).map(t => t[0]), cprs: PERFIL.cprs };
 })();

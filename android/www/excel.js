@@ -2,7 +2,7 @@
 // Lee planillas de Excel (.xlsx y .xls) y radiogramas en el celular. Es el mismo lector que pc/excel.py: un cambio en uno va también en el otro.
 // Los datos de salud se descartan siempre, antes de guardar nada. Los de familia y domicilio también, salvo que se activen los datos personales en ese teléfono.
 window.Excel = (() => {
-  const { norm, zip, cfb, NoLegible } = Lector, MAX_FILAS = 4000, MAX_COLS = 90, MAX_LARGO = 400;
+  const { norm, zip, cfb, arbol, NoLegible } = Lector, MAX_FILAS = 4000, MAX_COLS = 90, MAX_LARGO = 400;
   const OMITIR = /VEHICULAR|CARPETA|\bSP ?13\b|NUMERICO|ESTIMULO/;
   const OMITIR_P = new RegExp(OMITIR.source.replace('VEHICULAR|CARPETA|', '')), PRIVADA_P = /DIAGNOS|CUIL|\bD\.? ?N\.? ?I\b.*(?:CONY|HIJO|FAMILIAR)/; let completa = false; // con los datos personales activados se guardan dos planillas más, sin los DNI de la familia
   const PRIVADA = /\bD\.? ?N\.? ?I\b|DIAGNOS|HIJO|CONYU|FAMILIAR|VINCULO|SANGUIN|DOMICILIO|ESTADO CIVIL|CUIL|NACIMIENTO|TITULAR DEL/, SALUD = /\bCIE\b|CIE-?10|DIAGN|ART\.? ?127|\b[A-Z]\d{2,3}(?:\.\d)?\b(?=.*(?:JUNTA|CITAD))/;
@@ -22,7 +22,7 @@ window.Excel = (() => {
     return { h: nombre, f: r };
   }
   async function xlsx(b) {
-    const z = await zip(b), hay = n => Object.hasOwn(z, n), xml = async n => { const d = new DOMParser().parseFromString(new TextDecoder().decode(await z[n]()), 'application/xml'); if (d.getElementsByTagName('parsererror').length) throw new NoLegible('La planilla está dañada o no se pudo abrir.'); return d.documentElement; };
+    const z = await zip(b), hay = n => Object.hasOwn(z, n), xml = async n => { return arbol(new TextDecoder().decode(await z[n]()), 'La planilla está dañada o no se pudo abrir.'); };
     const de = (e, t) => [...e.getElementsByTagNameNS('*', t)], hijos = (e, t) => [...e.children].filter(x => x.localName === t), texto = e => [...e.children].map(x => x.localName === 't' ? x.textContent : x.localName === 'r' ? texto(x) : '').join('');
     if (!hay('xl/workbook.xml')) throw new NoLegible('El archivo no es una planilla de Excel.');
     const comp = hay('xl/sharedStrings.xml') ? hijos(await xml('xl/sharedStrings.xml'), 'si').map(texto) : [], fechas = [], r = [];

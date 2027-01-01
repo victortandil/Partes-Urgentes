@@ -1,3 +1,5 @@
+- La pantalla ya no se traba mientras se cargan los mails: las planillas de Excel y los Word se abren aparte, sin frenar lo que se está usando
+- Las planillas ya leídas no se vuelven a interpretar cada vez que entra un dato nuevo, así que también es más rápido pasar de una pantalla a otra
 - Al tocar una planilla u otro archivo de las listas se abre el original con la aplicación predeterminada: en el celular y en la PC donde está instalada la app
 - También desde Novedades, los radiogramas, las planillas de móviles, Revisar y los últimos mails leídos
 - El original se baja de la casilla en el momento, así que hace falta internet

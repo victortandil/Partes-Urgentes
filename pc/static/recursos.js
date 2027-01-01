@@ -2,7 +2,8 @@
 // Cumplimientos (planillas de Excel) y radiogramas de los CPR. La PC y el celular entregan las hojas como texto; acá se interpretan, igual en los dos.
 const PROPIA = PERFIL.propia, nomDep = c => c === PROPIA ? c : 'CPR ' + c;
 const Recursos = (() => {
-  const N = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[°º]/g, '').replace(/\s+/g, ' ').trim(), titulo = s => (s || '').toLowerCase().replace(/(^|[\s.(\-])([a-zñáéíóúü])/g, (m, a, b) => a + b.toUpperCase());
+  const N0 = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[°º]/g, '').replace(/\s+/g, ' ').trim(), NM = new Map(), // la misma celda se consulta muchas veces: lo corto se recuerda
+    N = s => { if (!s) return ''; if (s.length > 60) return N0(s); let r = NM.get(s); if (r === undefined) { if (NM.size > 60000) NM.clear(); NM.set(s, r = N0(s)); } return r; }, titulo = s => (s || '').toLowerCase().replace(/(^|[\s.(\-])([a-zñáéíóúü])/g, (m, a, b) => a + b.toUpperCase());
   const cprDe = t => { const q = N(t).replace(/\./g, ''); if (RX_PROPIA.test(q)) return PROPIA; const c = cprHalla(q, true); return c === 'Las Flores' && !/LAS FLORES/.test(q) ? null : c; };
   const VACIO = /^(?:NO POSEEN?|NO CONSTA|NO LEGIBLE|NO|S\/?N|S\/?D|N\/?C|SIN DATOS?|-+|0)$/, val = s => VACIO.test(N(s)) ? '' : (s || '').trim(), leg = s => { const d = (s || '').replace(/[.\s]/g, ''); return /^\d{5,6}$/.test(d) ? d : ''; }, serieK = s => N(s).replace(/[^A-Z0-9]/g, '');
   // fechas como vienen: 2027-01-14, 14/01/2027, 13/08/2.026, 2027
@@ -38,7 +39,10 @@ const Recursos = (() => {
       const L = f.slice(c.nombre + 1, c.dominio).map(leg).find(Boolean); if (L) u = { legajo: L, nombre: titulo(f[c.nombre]), cpr: libro.cpr || cprDe(f.slice(0, 4).join(' ')) }; const g = k => c[k] < 0 ? '' : val(f[c[k]] || ''), dm = g('dominio'); if (u && /\d{3}/.test(dm)) r.push({ t: 'auto', ...u, dominio: dm.toUpperCase(), marca: titulo(g('marca')), modelo: g('modelo'), anio: g('anio'), calidad: titulo(g('calidad')) }); } return r;
   }
   // devuelve [{ t: tipo, cpr, ...datos }] de una hoja
-  function hoja(h, libro) {
+  // una planilla ya leída no cambia: lo que se sacó de cada hoja se recuerda mientras la hoja exista. Se entrega una copia, porque después se le agregan datos
+  const HECHAS = new WeakMap(), RADIOS = new Map(), hoja = (h, libro) => { let m = HECHAS.get(h); if (!m) HECHAS.set(h, m = new Map()); const k = `${libro.cpr}|${libro.nombre}`; let r = m.get(k); if (!r) m.set(k, r = hoja0(h, libro)); return r.map(x => ({ ...x })); };
+  const radio = x => { const k = [x.cpr, x.recibido, x.nombre, x.asunto, x.texto].join('\u0001'); let r = RADIOS.get(k); if (!r) { if (RADIOS.size > 6000) RADIOS.clear(); RADIOS.set(k, r = radio0(x)); } return { ...r, moviles: [...r.moviles] }; };
+  function hoja0(h, libro) {
     if (/VEHICULAR/.test(N(libro.nombre))) return vehicular(h, libro); const kr = carrera(h, libro), bp = basePersonal(h, libro); if (kr.length && !bp.length) return kr; const r = [...bp, ...kr], F = h.f, tit = []; let cab = null, clase = '';
     for (let i = 0; i < F.length; i++) {
       const f = F[i], ll = f.filter(Boolean), us = {}; let n = 0;
@@ -89,7 +93,7 @@ const Recursos = (() => {
   const TIPOS_R = [['Sanción', /SANCION(?:ES)? DISCIPLIN|APERCIBIMIENTO/], ['Licencia por matrimonio', /MATRIMONIO|CASAMIENTO|NUPCIAS/], ['Donación de sangre', /DONA\w* (?:DE )?SANGRE/], ['Licencia anual', /\bJ\.?P\.?K\b|LICENCIA (?:ANUAL|ORDINARIA|REGLAMENTARIA)|FRACCION DE (?:SU )?LIC|\bVACACION/], ['Alta médica', /ALTA MEDICA|OTORG\w+ (?:EL )?ALTA|\bDADA? DE ALTA|INFORMANDO ALTA/], ['Asistencia familiar', /ASIST\w*\.? (?:A )?F(?:LIAR|AMILIAR)/], ['Carpeta médica', /\bR\.?M\.?H\b|\bR\.?A\.?T\b|\bT\.?N\.?O\b|JUNTA MEDICA|SANIDAD|REPOSO/], ['Operativo suspendido', /SUSPE\w+.{0,40}OPERATIVO|OPERATIVO.{0,40}SUSPE|SUSP\. OPERATIVO/], ['Sanción', /SANCION|APERCIB/], ['Móvil en taller', /\bTALLER\b|MECANICA (?:LIGERA|PESADA|GENERAL)|\bSERVICE\b/], ['Exceso de velocidad', /EXCE\w*.{0,30}VELOCIDAD/], ['Jefe a cargo', /(?:A CARGO|AL FRENTE)\s+DEL?\s+(?:(?:ESTE|ESTA|LA|EL|DICH[OA])\s+)?(?:COMANDO|C\.?\s?P\.?\s?R\b|DEPENDENCIA|ELEMENTO|SUB ?COORDINACION|COORDINACION|JEFATURA)|INFORM\w* JEF[EA] DE TURNO|A CARGO DEL? (?:DEL? )?DESPACHO|COMO JEF[EA] DE TURNO|JEF[EA] DE TURNO (?:DEL? )?C\.?P\.?R|\bREASUM\w+/], ['Móvil fuera de servicio', /FUERA DE SERVICIO|DESPERFECTO|RADIADO|SECUESTRO DEL MOVIL/], ['Orden de servicio suspendida', /(?:O\.? ?S\b|ORD\w*\.? (?:DE )?(?:SERVICIO|SCIO)).*(?:SUSPENDE|SUSPENCION|SUSPENSION|SUSPENDID)|(?:SUSPENDE|SUSPENCION|SUSPENSION|SUSPENDID).*(?:O\.? ?S\b|ORD\w*\.? (?:DE )?(?:SERVICIO|SCIO))/], ['Fin de operativo', /(?:FINALIZAD[OA]|FINALIZ[OA]\b|FINALIZACION|CULMIN\w+|POR TERMINAD[OA]).{0,60}(?:OPERATIVO|ORDEN DE SERV|\bO\.? ?S\b|SERVICIO|INTERCEPT)|OPERATIVO.{0,40}(?:FINALIZAD|CULMIN)/], ['Inicio de operativo', /(?:\bINICI(?:A|O|AN|ANDO|ADO)\b|COMIENZO|COMIENZA).{0,60}(?:OPERATIVO|ORDEN DE SERV|\bO\.? ?S\b|COBERTURA|INTERCEPT)/], ['Movimiento de móvil', /\bSALE\b|SALIDA|\bBAJA MOVIL|\bBAJA\b.{0,20}MOVIL|DIRIGEN|SE RETIRA|INGRESA|REGRESA|DE JURISDICCION/], ['Pedido u orden', /SOLICIT|REMIT|DEBERA/]];
   const MES = { ENERO: 1, FEBRERO: 2, MARZO: 3, ABRIL: 4, MAYO: 5, JUNIO: 6, JULIO: 7, AGOSTO: 8, SEPTIEMBRE: 9, SETIEMBRE: 9, OCTUBRE: 10, NOVIEMBRE: 11, DICIEMBRE: 12 };
   const porDias = (c, f) => { const m = /\b(\d{1,3})\s*(?:\([^)]*\)\s*)?DIAS/.exec(c); if (!m || !f || +m[1] > 400 || +m[1] < 1) return null; const d = new Date(f + 'T12:00'); d.setDate(d.getDate() + +m[1] - 1); return d.toISOString().slice(0, 10); };
-  function radio(x) {
+  function radio0(x) {
     const t = x.texto, q = N(t.replace(/\n/g, ' | ')), asunto = N((x.asunto || '') + ' ' + (x.nombre || '')), pos = /TEXTO\s*:/i.exec(t), cuerpo = (pos ? t.slice(pos.index + pos[0].length) : t.split('\n').slice(4).join('\n')).trim(), c = N(cuerpo.replace(/\n/g, ' '));
     const campo = rx => { const m = rx.exec(t); return m ? m[1].replace(/[\s.\-–]+$/, '').trim() : ''; }, dm = /FECHA\s*:?\s*(?:[A-Z]+,?\s+)?(\d{1,2})\s*(?:\/|-|DE\s+|\s)\s*(\d{1,2}|[A-Z]+)\s*(?:\/|-|DEL?\s+|\s)\s*(\d[.\d]*)/.exec(q); let f = null;
     if (dm) { const m = MES[dm[2]] || +dm[2]; if (m) f = fecha(`${dm[1]}/${m}/${dm[3]}`).f; }
@@ -133,15 +137,18 @@ const Recursos = (() => {
     const P = new Map(), V = new Map(); for (const f of act) for (const x of f.xs) { if (!x.legajo || !x.nombre) continue; const n = N(x.nombre).split(' ').filter(w => w.length > 2).sort().join(' '); if (n.includes(' ')) { const m = P.get(f.cpr + '|' + n) || new Map(); if (!m.has(x.legajo)) m.set(x.legajo, { x, f }); P.set(f.cpr + '|' + n, m); } if (f.t === 'conducir' && x.vence) { const m = V.get(f.cpr + '|' + x.legajo) || new Map(); m.set(x.vence, { x, f }); V.set(f.cpr + '|' + x.legajo, m); } }
     for (const m of P.values()) if (m.size > 1) { const l = [...m]; ojo(l[0][1].f.cpr, `${l[0][1].x.nombre} figura con ${l.length} legajos: ${l.map(([k, y]) => `${sr3(k)} en ${arch(y.f)}`).join(' y ')}`, 1); } for (const m of V.values()) if (m.size > 1) { const l = [...m]; ojo(l[0][1].f.cpr, `${l[0][1].x.nombre}: la licencia de conducir vence el ${l.map(([k, y]) => `${k.split('-').reverse().join('/')} según ${arch(y.f)}`).join(' y el ')}`, 1); }
   }
-  function estado(datos, planillas, hoy) {
-    const fuentes = new Map(), entregas = [], operHist = [], recHist = [], licHist = [], hist = [], dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5), radios = datos.radios.map(radio).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora) || b.recibido.localeCompare(a.recibido));
+  const estado = (...a) => deCorrido(estadoP(...a));
+  function* estadoP(datos, planillas, hoy) { // con pausas: la pantalla puede atender los toques entre un pedazo y otro
+    const fuentes = new Map(), entregas = [], operHist = [], recHist = [], licHist = [], hist = [], dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5), crudos = []; for (const x of datos.radios) { crudos.push(radio(x)); if (crudos.length % 20 === 0) yield; }
+    const radios = crudos.sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora) || b.recibido.localeCompare(a.recibido));
     for (const l of [...datos.libros].sort((a, b) => a.recibido.localeCompare(b.recibido))) {
       const c = l.cpr || l.hojas.map(h => h.f.slice(0, 40).map(f => cprDe(f.join(' '))).find(Boolean)).find(Boolean), lb = { ...l, cpr: c }, tipos = new Set(); if (!c) continue;
       for (const h of l.hojas) { const xs = hoja(h, lb), g = new Map(); for (const x of xs) if (x.cpr) { if (x.t === 'recorrida') { recHist.push(x); continue; } if (x.t === 'operativo') operHist.push({ ...x, rec: l.recibido }); if (x.t === 'licencia') { licHist.push({ ...x }); if (/BIMESTRAL/.test(N(l.nombre))) continue; } g.has(x.t) ? g.get(x.t).push(x) : g.set(x.t, [x]); } for (const [t, v] of g) if (HIST.has(t)) hist.push({ cpr: c, t, rec: l.recibido, nombre: l.nombre, hoja: h.h, xs: v.filter(x => x.cpr === c) }); for (const [t, v] of g) { tipos.add(t); for (const cp of new Set(v.map(x => x.cpr))) { if (l.cpr && cp !== l.cpr && t !== 'contacto' && !(ES_COORD && l.cpr === PROPIA)) continue; const cab = t === 'licencia' ? '' : N(h.h) + '|' + N((h.f.find(f => f.filter(Boolean).length > 4) || []).join('|')).slice(0, 200); fuentes.set([cp, t, cab].join('|'), { cpr: cp, t, rec: l.recibido, nombre: l.nombre, hoja: h.h, xs: v.filter(x => x.cpr === cp) }); } } }
-      entregas.push({ cpr: c, recibido: l.recibido, nombre: l.nombre, tipos: [...tipos] });
+      entregas.push({ cpr: c, recibido: l.recibido, nombre: l.nombre, tipos: [...tipos] }); yield;
     }
     const R = { personal: [], conducir: [], licencia: [], movil: [], chaleco: [], arma: [], equipo: [], total: [], operativo: [], contacto: [], fono: [], datos: [], auto: [], mant: [], carrera: [], traslado: [], junta: [] }, avisos = [], ojo = (cpr, tx, g) => { if (!avisos.some(a => a.cpr === cpr && a.tx === tx)) avisos.push({ cpr, tx, g: !!g }); }, sr = r => r.length === 5 ? r.slice(0, 2) + '.' + r.slice(2) : r, fc = f => f ? f.split('-').reverse().join('/') : '';
     for (const cpr of new Set([...fuentes.values()].map(f => f.cpr))) for (const t of Object.keys(R)) {
+      yield;
       let fs = [...fuentes.values()].filter(f => f.cpr === cpr && f.t === t).sort((a, b) => b.rec.localeCompare(a.rec)); if (!fs.length) continue; fs = fs.filter(f => dias(f.rec.slice(0, 10), fs[0].rec.slice(0, 10)) <= 75); if (['personal', 'conducir', 'licencia', 'movil', 'operativo', 'contacto', 'fono', 'datos', 'auto', 'junta'].includes(t)) fs = fs.slice(0, 1);
       if (t !== 'chaleco' && t !== 'arma' && t !== 'equipo') { for (const f of fs) R[t].push(...f.xs.map(x => ({ ...x, rec: f.rec, de: f.nombre }))); continue; }
       const m = new Map(); // la misma arma, chaleco o equipo figura en varias planillas: se junta por número de serie
@@ -154,14 +161,14 @@ const Recursos = (() => {
     for (const r of radios) if (r.sit && r.hasta && r.hasta < hoy && r.legajo) for (const y of R.licencia) if (y.legajo === r.legajo && y.sit === r.sit && !y.hasta && (!y.desde || !r.desde || Math.abs(dias(r.desde, y.desde)) <= 7) && r.hasta >= (y.desde || '')) { y.hasta = r.hasta; y.porRadio = true; }
     for (const x of R.personal) if (!x.telefono) { const y = R.fono.find(z => z.legajo === x.legajo); if (y) x.telefono = y.telefono; } for (const x of R.licencia) if (x.sit === 'Sin tipo informado') { const y = R.personal.find(z => z.legajo === x.legajo); if (y && y.situacion && !/ACTIV/i.test(y.situacion)) x.sit = sitDe(y.situacion); }
     for (const k of ['mant', 'traslado']) { const m = new Map(); for (const h of [...hist].sort((a, b) => b.rec.localeCompare(a.rec))) if (h.t === k) for (const x of h.xs) { const c = k === 'mant' ? [x.ro, x.service, x.km].join('|') : [x.legajo, x.f || x.anio, N(x.a).replace(/[^A-Z]/g, '')].join('|'); if (!m.has(c)) m.set(c, { ...x, rec: h.rec, de_: h.nombre }); } R[k] = [...m.values()]; }
-    inconsistencias(hist, radios, hoy, ojo);
+    yield; inconsistencias(hist, radios, hoy, ojo); yield;
     // la misma persona con otra fecha de último ascenso: lo más común es una planilla que quedó vieja
     const porL = new Map(); for (const x of R.carrera) if (x.fua) porL.set(x.legajo, [...(porL.get(x.legajo) || []), x]); const vieja = new Map(); for (const l of porL.values()) { const m = l.reduce((a, b) => a.fua > b.fua ? a : b); for (const x of l) if (x.fua < m.fua && x.fua.slice(0, 4) !== m.fua.slice(0, 4)) { const k = x.cpr + '|' + x.de; vieja.set(k, [...(vieja.get(k) || []), `${x.nombre} (${x.fua.slice(0, 4)}, otra planilla dice ${m.fua.slice(0, 4)})`]); } }
     for (const [k, l] of vieja) { const [c, a] = k.split('|'); ojo(c, `Fechas de último ascenso atrasadas en "${a.replace(/\.\w+$/, '')}": ${[...new Set(l)].slice(0, 5).join(', ')}${l.length > 5 ? ` y ${l.length - 5} más` : ''}`, 1); }
     // lo último que se supo de cada móvil: motor, chasis y kilómetros pueden venir en una planilla vieja, en un pedido de service o en un radiograma
     const mvs = new Map(); for (const h of [...hist].sort((a, b) => a.rec.localeCompare(b.rec))) if (h.t === 'movil' || h.t === 'mant') for (const x of h.xs) { const y = mvs.get(x.ro) || {}; for (const c of ['motor', 'chasis', 'orden', 'dominio', 'marca', 'modelo', 'service', 'expte']) if (x[c]) y[c] = x[c]; if (x.km) y.km = { n: x.km, f: h.rec.slice(0, 10), de: 'planilla' }; mvs.set(x.ro, y); }
     for (const r of [...radios].reverse()) for (const ro of r.moviles.length === 1 ? r.moviles : []) { const c = N(r.cuerpo), m = /(?:ODOMETRO|KILOMETRAJE (?:TOTAL )?(?:ACTUAL|DEL MOVIL|DE TABLERO))[^\d]{0,40}(\d{2,3}[.,]?\d{3})\b/.exec(c), ri = /REGISTRO INSTITUCIONAL[^\d]{0,8}(\d{4,6})/.exec(c), y = mvs.get(ro) || {}; if (m && (!y.km || r.fecha >= y.km.f)) y.km = { n: +m[1].replace(/\D/g, ''), f: r.fecha, de: 'radiograma' + (r.nro ? ' ' + r.nro : '') }; if (ri && !y.orden) y.orden = ri[1]; if (/\bSERVICE\b|CAMBIO DE ACEITE/.test(c) && (!y.service || r.fecha > y.service)) y.service = r.fecha; mvs.set(ro, y); }
-    // controles cruzados
+    yield; // controles cruzados
     const quien = new Map(); for (const x of [...R.personal, ...R.conducir, ...R.licencia, ...R.arma, ...R.chaleco]) if (x.legajo && x.nombre) { const a = N(x.nombre).split(' '), k = x.legajo; if (!quien.has(k)) quien.set(k, { a, n: x.nombre, cpr: x.cpr }); else if (!a.some(w => w.length > 2 && quien.get(k).a.some(z => z === w || parecidas(z, w)))) ojo(x.cpr, `El legajo ${sr3(k)} figura para dos personas: ${quien.get(k).n} y ${x.nombre}`); }
     for (const x of R.licencia) { if (x.mal) ojo(x.cpr, `Fecha imposible en la situación de revista de ${x.nombre}: ${x.mal}`); if (x.desde && x.hasta && x.hasta < x.desde) { ojo(x.cpr, `${x.nombre}: la ${x.sit.toLowerCase().startsWith('l') ? x.sit.toLowerCase() : 'situación ' + x.sit} termina antes de empezar (${fc(x.desde)} a ${fc(x.hasta)})`); x.hasta = null; } else if (x.hasta && x.hasta < hoy) { x.vencida = true; if ((x.rec || '').slice(0, 10) > x.hasta) ojo(x.cpr, `${x.nombre} sigue en la planilla como ${x.sit}, pero terminaba el ${fc(x.hasta)}`); } }
     for (const x of R.conducir) if (x.mal) ojo(x.cpr, `Fecha imposible en la licencia de conducir de ${x.nombre}: ${x.mal}`);
@@ -175,21 +182,29 @@ const Recursos = (() => {
     return { ...R, mvs, hist, licHist, operHist, recHist, radios, avisos, direcciones, entregas: entregas.sort((a, b) => b.recibido.localeCompare(a.recibido)) };
   }
   const sr3 = l => l.replace(/(\d+)(\d{3})$/, '$1.$2');
-  return { estado, radio, hoja, N, sr3, cprDe };
+  return { estado, estadoP, radio, hoja, N, sr3, cprDe };
 })();
 
 // ---------------------------------------------------------------- pantallas
 S.rec = { c: '', q: '', v: 'resumen' }; S.rad = { c: '', t: '', q: '' };
 let REC = null;
 // si un archivo rompe el cálculo se lo deja afuera y se dice cuál es, en vez de quedar sin ninguna planilla
-function estadoSeguro(d, p, hoy) {
-  const D = { ...d, libros: (d.libros || []).filter(l => l && l.recibido && Array.isArray(l.hojas)).map(l => ({ ...l, nombre: l.nombre || 'Sin nombre', asunto: l.asunto || '', hojas: l.hojas.filter(h => h && Array.isArray(h.f)).map(h => ({ ...h, h: String(h.h || ''), f: h.f.map(f => (f || []).map(c => c === null || c === undefined ? '' : c)) })) })), radios: (d.radios || []).filter(r => r && r.recibido && typeof r.texto === 'string') };
-  try { return Recursos.estado(D, p, hoy); } catch (e) {
+const LIMPIAS = new WeakMap(), limpiaH = h => { let r = LIMPIAS.get(h); if (!r) LIMPIAS.set(h, r = { ...h, h: String(h.h || ''), f: h.f.map(f => (f || []).map(c => c === null || c === undefined ? '' : c)) }); return r; };
+const estadoSeguro = (...a) => deCorrido(estadoPasos(...a));
+function* estadoPasos(d, p, hoy) {
+  const D = { ...d, libros: (d.libros || []).filter(l => l && l.recibido && Array.isArray(l.hojas)).map(l => ({ ...l, nombre: l.nombre || 'Sin nombre', asunto: l.asunto || '', hojas: l.hojas.filter(h => h && Array.isArray(h.f)).map(limpiaH) })), radios: (d.radios || []).filter(r => r && r.recibido && typeof r.texto === 'string') };
+  try { return yield* Recursos.estadoP(D, p, hoy); } catch (e) {
     anotarFalla(e, 'planillas'); const mal = [], va = (k, x) => { try { Recursos.estado({ ...D, libros: [], radios: [], [k]: [x] }, [], hoy); return true; } catch { mal.push(x); return false; } }, r = Recursos.estado({ ...D, libros: D.libros.filter(x => va('libros', x)), radios: D.radios.filter(x => va('radios', x)) }, p, hoy);
     for (const x of mal) r.avisos.push({ cpr: x.cpr || PROPIA, tx: `No se pudo usar el archivo "${x.nombre || x.asunto || 'sin nombre'}": tiene un formato que la app no entiende` }); return r;
   }
 }
-async function traerRecursos() { if (REC && REC.marca === S.marca) return REC; const [d, p] = await Promise.all([api('recursos'), traerPlanillas()]), r = estadoSeguro(d, p, iso(new Date())); r.marca = S.marca; REC = r; try { unificar(r, p); } catch (e) { anotarFalla(e, 'nombres'); } return REC; }
+// en la PC las planillas llegan de nuevo en cada consulta: si es la misma, se usa la que ya se había leído
+let LIB_V = new Map(); function mismasHojas(l) { if (window.API_PROPIA) return; const m = new Map(); for (const x of l) { const k = [x.recibido, x.nombre, x.cpr, JSON.stringify(x.hojas).length].join('|'), y = LIB_V.get(k); if (y) x.hojas = y; m.set(k, x.hojas); } LIB_V = m; }
+let REC_X = null; // si varias pantallas lo piden a la vez, se calcula una sola vez
+async function traerRecursos() {
+  if (REC && REC.marca === S.marca) return REC; if (REC_X && REC_X.marca === S.marca) return REC_X.p; const marca = S.marca, x = { marca };
+  x.p = (async () => { const [d, p] = await Promise.all([api('recursos'), traerPlanillas()]); mismasHojas(d.libros || []); const r = await sinTrabar(estadoPasos(d, p, iso(new Date()))); r.marca = marca; await respiro(); try { unificar(r, p); } catch (e) { anotarFalla(e, 'nombres'); } REC = r; return r; })().finally(() => { if (REC_X === x) REC_X = null; }); REC_X = x; return x.p;
+}
 const fr = f => !f ? '' : /^\d{4}$/.test(f) ? f : fch(f), faltanD = f => Math.round((dia(f) - dia(iso(new Date()))) / 864e5), legT = l => l ? 'Leg. ' + Recursos.sr3(l) : '';
 const plazo = n => n < 0 ? `hace ${-n} ${n === -1 ? 'día' : 'días'}` : n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
 const cprsVer = () => S.u.rol === 'cpr' ? [S.u.cpr] : [...S.est.cprs, PROPIA];

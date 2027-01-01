@@ -228,6 +228,7 @@ const cargando = () => { const m = $('#marco'); return !!m && m.hasAttribute('da
 async function respiro(espera) { if (espera && !document.hidden) for (let i = 0; i < 8 && !quieta(500); i++) await new Promise(r => setTimeout(r, 250)); if (performance.now() - RESPIRO < 20) return; await new Promise(r => { COLA_R.push(r); CANAL.port2.postMessage(0); }); RESPIRO = performance.now(); }
 // un trabajo largo escrito con pausas (yield): todo junto, o de a pedazos
 const deCorrido = g => { let r; do r = g.next(); while (!r.done); return r.value; }, aPasos = async g => { for (;;) { const r = g.next(); if (r.done) return r.value; if (performance.now() - RESPIRO >= 20) await respiro(true); } };
+const sinTrabar = async g => { for (;;) { const r = g.next(); if (r.done) return r.value; if (performance.now() - RESPIRO >= 20) await respiro(); } }; // de a pedazos y sin esperar: alguien está mirando la pantalla que lo pidió
 function* reglaP(f) { try { yield* f(); } catch (e) { regla(() => { throw e; }); } } // como regla, para trabajos con pausas
 // los partes que no cambiaron siguen siendo los mismos objetos: así no se vuelve a analizar todo cada vez que entra uno
 let IGUALES = new Map(); function reusar(l) { const m = new Map(), r = l.map(h => { const t = JSON.stringify(h), v = IGUALES.get(h.id), x = v && v[0] === t ? v : [t, h]; m.set(h.id, x); return x[1]; }); IGUALES = m; return r; }
