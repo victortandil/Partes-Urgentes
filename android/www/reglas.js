@@ -279,9 +279,21 @@ window.REGLAS = {
    true
   ],
   [
+   "Infracción de agroquímicos",
+   "AQ",
+   "10\\.?699|\\b499\\s*/\\s*(?:19)?91\\b|\\bRES\\w*\\W[^\\n\\d]{0,20}\\b46\\s*/\\s*(?:20)?16\\b|\\b27\\.?279\\b|AGROQUIMIC|FITOSANIT|PLAGUICID|PULVERIZADOR",
+   true
+  ],
+  [
+   "Chatarrería y metales",
+   "MC",
+   "\\b13\\.?564\\b|\\b1\\.?018\\s*/\\s*(?:20)?07\\b|METALES\\s+(?:NO\\s+)?FERROS|CHATARR|(?:COMPRA\\s*-?\\s*(?:Y\\s+)?VENTA|COMPRAVENTA)\\s+DE\\s+METAL",
+   true
+  ],
+  [
    "Faltas agrarias",
    "FA",
-   "8\\.?785|10\\.?699|FALTAS?\\s+AGRARIA|AGROQUIMIC|FITOSANIT",
+   "8\\.?785|FALTAS?\\s+AGRARIA",
    true
   ],
   [

@@ -432,7 +432,9 @@ _TIPOS = [
     ("Contravención Ley 8031", "CO", r"8\.?031", _C),
     ("Guías y marcas", "GU", r"10\.?891|GUIAS?\s+(?:UNICA|DE\s+(?:TRASLADO|CAMPANA|HACIENDA|TRANSITO))|(?:SIN|CARE\w+|FALTA\w*|NO\s+POSEE\w*)\s[^.\n]{0,30}\bGUIAS?\b|INF\w*\.?[^.\n]{0,20}(?:MARCAS?\s+Y\s+SENAL|\bGUIAS?\b)", _C),
     ("Cereales y granos", "CE", r"CEREAL|CARTA\s+DE\s+PORTE|\bGRANOS?\b", _C),
-    ("Faltas agrarias", "FA", r"8\.?785|10\.?699|FALTAS?\s+AGRARIA|AGROQUIMIC|FITOSANIT", _C),
+    ("Infracción de agroquímicos", "AQ", r"10\.?699|\b499\s*/\s*(?:19)?91\b|\bRES\w*\W[^\n\d]{0,20}\b46\s*/\s*(?:20)?16\b|\b27\.?279\b|AGROQUIMIC|FITOSANIT|PLAGUICID|PULVERIZADOR", _C),
+    ("Chatarrería y metales", "MC", r"\b13\.?564\b|\b1\.?018\s*/\s*(?:20)?07\b|METALES\s+(?:NO\s+)?FERROS|CHATARR|(?:COMPRA\s*-?\s*(?:Y\s+)?VENTA|COMPRAVENTA)\s+DE\s+METAL", _C),
+    ("Faltas agrarias", "FA", r"8\.?785|FALTAS?\s+AGRARIA", _C),
     ("Código Rural", "CR", r"10\.?081|CODIGO\s+RURAL", _C),
     ("Infracción SENASA", "SE", r"SENASA|723\s*/\s*(?:20)?25|806\s*[/\-]\s*(?:20)?25|503\s*/\s*(?:20)?22|134\s*/\s*(?:20)?[12]\d|LAVADO|TRANSITO\s+DE\s+(?:HACIENDA|ANIMALES)", _C),
     ("Siniestro vial", "SV", r"ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE", _O),
@@ -741,9 +743,9 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     calif = g("calificacion")
     if re.fullmatch(r"(?:DELITO |HECHO )?(?:PENAL|CONTRAVENCIONAL|CONTRAVENCION)", norm(calif)):  # dice de qué clase es, no qué se investiga: eso está en la carátula
         m = re.search(r"[“\"]([^”\"\n]{4,120})[”\"]", g("extracto"))
-        calif = _limpiar(m[1]) if m else calif
+        calif = _limpiar(m[1]) if m else _limpiar(re.sub(r"(?i)^.*?\bCC?AR?\.?\s*(?=INF)", "", g("extracto"))) if re.search(r"(?i)\bINF\w*\W+ART", g("extracto")) else calif
     extracto = re.sub(r"(?i)^(?:C\.?P\.?R\.?[^:\n]{0,30}|C?CC?AR?)\s*:[.\s]*", "", g("extracto"))
-    extracto = re.sub(r"(?i)^C\.?P\.?R\.?\s[^:\n“\"]{0,40}?\bCC?AR?\.?\s*(?=[“\"])", "", extracto)
+    extracto = re.sub(r"(?i)^C\.?P\.?R\.?\s[^:\n“\"]{0,40}?\bCC?AR?\.?\s*(?=[“\"]|INF)", "", extracto)
     extracto = _limpiar(re.sub(r"(?i)\b(?:I?PP\W{0,3})?\d\d-\d\d-\d{5,6}-\d\d(?:/\d\d)?", "", extracto))
     tipo = clasificar(calif, extracto, g("modalidad"))
     if tipo == "Otros" and "SENASA" in norm(g("juzgado") + g("ministerio")):

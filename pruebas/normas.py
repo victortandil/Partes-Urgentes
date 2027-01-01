@@ -6,7 +6,7 @@ import servir_movil
 from playwright.sync_api import sync_playwright
 MAL = []
 def ok(n, c, d=""): print("OK " if c else "MAL", n, "" if c else str(d)[:600], flush=True); c or MAL.append(n)
-S, T, A = "Infracción SENASA", "Infracción de tránsito", "Infracción de alimentos"; HOY = "2026-12-20"
+S, T, A = "Infracción SENASA", "Infracción de tránsito", "Infracción de alimentos"; Q, M = "Infracción de agroquímicos", "Chatarrería y metales"; HOY = "2026-12-20"
 # tipo, cita, relato, resultado, faltas que tiene que reconocer (y no otras), texto que tiene que decir
 C = [
  (S, "Art. 15 inc. B Res. 806/2025", "Se intercepta camión jaula, se constata que carece de certificado de lavado y desinfección.", "ok", "lav", ""),
@@ -59,6 +59,15 @@ C = [
  (T, "ART. 40 INC. A LEY 24.449", "Circulaba con carnet de conducir vencido.", "ok", "tlic", ""),
  (T, "ART. 40 INC. A LEY 24.449", "No posee registro.", "ok", "tlic", ""),
  (T, "Infracción Ley 24.449", "Circulaba por camino rural enlodado dentro de las 72 horas posteriores a las lluvias.", "no", "tbar", "11.862"),
+ (Q, "INF. ART. 34 DEC. 499/91 e INF. ART. 3 RES.46/16", "Se intercepta máquina pulverizadora autopropulsada, el operario carecía de carnet habilitante de aplicador y la máquina no posee inscripción.", "ok", "aqin aqca", ""),
+ (Q, "INF. ART. 34 DEC. 499/91", "Se intercepta máquina pulverizadora circulando por la planta urbana con los picos colocados.", "ok", "aqpu", ""),
+ (Q, "INF. ART. 34 DEC. 499/91", "Se intercepta en la ruta un mosquito que circulaba con los picos sin tapar.", "ok", "aqpi", ""),
+ (Q, "INF. ART. 34 DEC. 499/91", "Se intercepta una pulverizadora, el conductor no posee carnet habilitante ni licencia de conducir.", "no", "aqca tlic", "Resolución 46/16"),
+ (Q, "ART. 40 INC. A LEY 24.449", "Aplicaban herbicida en el lote sin receta agronómica.", "no", "aqre", "10.699"),
+ (M, "INF. ART 1 LEY 13.564", "En la chatarrería se constata que no poseía el libro foliado y rubricado, hallándose cobre y aluminio.", "ok", "metl", ""),
+ (M, "INF. ART 1 LEY 13.564", "En el local de compra venta de metales no ferrosos carecían de inscripción en el registro y de habilitación municipal.", "no", "metr meth", "art. 7"),
+ (M, "INF. ART 1 LEY 13.564", "En la chatarrería el libro se encontraba incompleto.", "no", "meti", "art. 8"),
+ (M, "INF. ART 1 LEY 13.564", "Se labra infracción en el comercio.", "corto", "", ""),
 ]
 # incisos escritos de cualquier forma: pegados, sin comas, sin comillas
 I = [('Art. 34; 40 inc. “A”“C” ley de tránsito N° 24.449','34 40a 40c'),('ART 40 INC "A""C" LEY 24.449','40a 40c'),('ART 40 INC A C LEY 24.449','40a 40c'),('ART 40 INC AC LEY 24.449','40a 40c'),('ART 40 INC. ABC LEY 24.449','40a 40b 40c'),('ART 40 INC A,C Y D LEY 24.449','40a 40c 40d'),('ART 40 INC A-C LEY 24.449','40a 40c'),('ART 40 INC A/C LEY 24.449','40a 40c'),('ART. 40 INC. “A Y B” LEY 24.449','40a 40b'),('ART 40 INCISO A) C) LEY 24.449','40a 40c'),('ART 40 "A" "C" LEY 24.449','40a 40c'),('ART 40 A Y C LEY 24.449','40a 40c'),('ART. 40 INC A INC C LEY 24.449','40a 40c'),('INCISOS A Y C DEL ART. 40 LEY 24.449','40a 40c'),('ART 40 INC C Y A LEY 24.449','40c 40a'),('ART 40 INC. A. C. LEY 24.449','40a 40c'),
@@ -77,6 +86,8 @@ with sync_playwright() as p:
     for t, cita, rel, res, fal, dice in C:
         r = g.evaluate("h=>{const x=Encuadre.de(h);return [x.r,x.faltas.filter(f=>!f.leve).map(f=>f.k).sort().join(' '),textoEnc(h).join(' '),!!bloqueEncuadre(h)]}", dict(id=1, tipo=t, calificacion=cita, sintesis=rel, extracto="", modalidad="", fecha=HOY, cpr="Tandil"))
         ok(f"{cita[:44]} | {rel[:50]}", r[0] == res and r[1] == " ".join(sorted(fal.split())) and dice in r[2] and r[3], (res, fal, r))
+    r = g.evaluate("h=>textoEnc(h).join(' ')", dict(id=78, tipo=Q, calificacion="ART. 34 DEC. 499/91", sintesis="Se labra infracción a la máquina.", extracto="", modalidad="", zona="Rural", fecha=HOY, cpr="Azul")); ok("art. 34 en zona rural: se aclara qué inciso", "inciso 3" in r, r)
+    r = g.evaluate("async()=>{const o=[];for(const k of ['D499/91|34','R46/2016|3|','13564|1','D1018/07|10'])o.push((ART_AP[k.replace(/[|]$/,'')]||[''])[0].length>40&&!!LEYES[k.split('|')[0]]);return o}"); ok("los artículos nuevos tienen su resumen y su fuente", all(r), r)
     for tx, e in I: r = g.evaluate("s=>[...Citas.articulos(mayus(s))].map(a=>a.n+a.inc.toLowerCase()).join(' ')", tx); ok(f"incisos: {tx}", r == e, r)
     r = g.evaluate("h=>bloqueEncuadre(h)[1].textContent", dict(id=77, tipo=S, calificacion="ART. 9 LEY 18284", sintesis="Transportaba alimentos. Se constató la falta del carnet de manipulación de alimentos.", extracto="", modalidad="", fecha=HOY)); ok("la sanción y la exigencia del carnet", "Conviene agregar el art. 21" in r and "corregir" not in r and "24.449" not in r, r)
     for l in open(__file__.replace("normas.py", "frases.txt"), encoding="utf-8"):

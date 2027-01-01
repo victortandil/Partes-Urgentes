@@ -812,7 +812,7 @@ def reclasificar():
     """Una vez por versión del lector: los partes sin tipo o con infracciones, y sin tocar, se vuelven a interpretar."""
     c = abrir()
     try:
-        if cfg(c, "tipos_v") == 7:
+        if cfg(c, "tipos_v") == 8:
             return
         for h in c.execute("SELECT id,avisos,lat,lon FROM hechos WHERE avisos LIKE '%fuera de la zona%' AND lat IS NOT NULL").fetchall():  # el límite oeste dejaba afuera parte de Bolívar, Olavarría, Laprida y Lamadrid
             if lector.en_zona(h["lat"], h["lon"]):
@@ -849,7 +849,7 @@ def reclasificar():
                 n["calificacion"] = d["calificacion"]
             if n:
                 c.execute(f"UPDATE hechos SET {','.join(k + '=?' for k in n)},modificado=? WHERE id=?", [*n.values(), ahora(), h["id"]])
-        cfg_poner(c, "tipos_v", 7)
+        cfg_poner(c, "tipos_v", 8)
         c.commit()
     finally:
         c.close()
