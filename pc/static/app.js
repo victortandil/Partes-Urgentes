@@ -340,7 +340,7 @@ function ponerFondo() {
     'Satélite': capa(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', '© Esri, Maxar'),
     'Esquema sin internet': L.layerGroup([], { attribution: cred })
   };
-  let esquema = null; const extra = cartografia(false), ctl = L.control.layers(bases, extra, { position: 'topleft' }).addTo(MAPA);
+  let esquema = null; const extra = cartografia(false), ctl = L.control.layers(bases, extra, { position: 'topleft' }).addTo(MAPA); ctl.addOverlay(capaCatastro(), 'Catastro de ARBA (de cerca)');
   const alCambiar = n => { S.base = n; const e = n === 'Esquema sin internet'; if (e !== !!esquema) { verMapaEsquema(e); } };
   const verMapaEsquema = e => { Object.values(esquema || extra).forEach(x => { MAPA.removeLayer(x); ctl.removeLayer(x); }); const g = cartografia(e); if (e) esquema = g; else { esquema = null; Object.assign(extra, g); } Object.entries(g).forEach(([k, x]) => ctl.addOverlay(x, k)); };
   // si un servicio de mapas no responde, pasa al siguiente en vez de dejar el mapa vacío

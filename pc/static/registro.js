@@ -30,7 +30,7 @@ addEventListener('offline', () => { if (!CORTE_T) CORTE_T = Date.now(); });
 addEventListener('online', () => { if (!CORTE_T) return; Registro.anotar('conexion', 'internet', `Sin internet de ${horaR(CORTE_T)} a ${horaR(Date.now())}, ${duro(Date.now() - CORTE_T)}.`); CORTE_T = 0; });
 // el mapa de fondo viene de internet; los límites y los puntos, no
 let MOSAICOS = 0, MOS_T = 0;
-L.TileLayer.addInitHook(function () { this.on('tileload', () => { MOSAICOS = 0; }); this.on('tileerror', () => { if (++MOSAICOS !== 4) return; Registro.anotar('conexion', 'mapa', 'No se pudo bajar el mapa de fondo.'); if (Date.now() - MOS_T > 6e5 && S.u) { MOS_T = Date.now(); avisar('No se pudo bajar el mapa de fondo. Los límites y los puntos se ven igual.', 6000, 'mal'); } }); });
+L.TileLayer.addInitHook(function () { this.on('tileload', () => { MOSAICOS = 0; }); this.on('tileerror', () => { if (this.options.aparte) return; if (++MOSAICOS !== 4) return; Registro.anotar('conexion', 'mapa', 'No se pudo bajar el mapa de fondo.'); if (Date.now() - MOS_T > 6e5 && S.u) { MOS_T = Date.now(); avisar('No se pudo bajar el mapa de fondo. Los límites y los puntos se ven igual.', 6000, 'mal'); } }); });
 
 const cuandoR = x => { const f = t => new Date(t).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }); return x.n > 1 && x.t - x.p > 6e4 ? `${f(x.p)} a ${f(x.t)}` : f(x.t); };
 async function todoRegistro() { // la PC suma lo que anotó el programa que lee los mails

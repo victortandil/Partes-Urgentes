@@ -1,3 +1,9 @@
+- Corregido: la lectura de los vademécum quedaba trabada. Un archivo que no se podía bajar frenaba a los demás y volvía a empezar. Ahora cada mail queda anotado al terminar, el que falla tres veces se saltea y se baja solo el último vademécum de cada CPR. Vale también para órdenes, C.O.P. y listados
+- Mapa de la pantalla principal: se acerca pellizcando, con la rueda del mouse o con los botones. De cerca se abre el mapa de calles y, más cerca, las parcelas del Catastro de ARBA, con los móviles, los puestos y los CPR en su lugar. Necesita internet
+- Los nombres de las localidades del mapa van en blanco sobre un cartel negro con borde fino, y se corren para que las marcas no los tapen
+- El Catastro de ARBA se puede prender también en el mapa de hechos
+- Los círculos de los móviles en operativo son un 30 % más chicos, y alcanza con tocar cerca para abrirlos
+- Corregido: en la PC no se guardaban los listados de personal en operativos que llegan por mail
 - Mapa de la pantalla principal: los móviles que están de operativo en este momento se ven como un punto que titila de rojo a azul, y los suspendidos por su CPR, en gris. Al tocarlos se abre el operativo con su horario, el móvil y el personal que debería estar
 - Operativos en conjunto: cuando una orden de servicio junta móviles de varios CPR en una localidad, se ven todos en esa zona, uno al lado del otro. Si la orden no dice el domicilio, se muestran donde está el CPR
 - Refuerzos entre CPR: si un CPR manda solo efectivos y otro pone el móvil, no se inventa un móvil y la ventana dice en cuál irían

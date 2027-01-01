@@ -920,7 +920,7 @@ def _cabeceras(r):
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     r.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com https://wms.ign.gob.ar; "
+        "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com https://wms.ign.gob.ar https://geo.arba.gov.ar; "
         "style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
     if request.path.startswith("/api/"):
         r.headers["Cache-Control"] = "no-store"
@@ -1270,7 +1270,7 @@ def ver_documentos():
 def poner_documento():
     j = cuerpo()
     k, d = str(j.get("clave", ""))[:120], j.get("datos")
-    if not re.fullmatch(r"(?:OS|COP|DM|VAD|LEY|META|HD)\|.+", k) or not isinstance(d, dict):
+    if not re.fullmatch(r"(?:OS|COP|DM|VAD|LEY|META|HD|AF)\|.+", k) or not isinstance(d, dict):
         abort(400)
     bd().execute("INSERT INTO documentos VALUES(?,?) ON CONFLICT(clave) DO UPDATE SET datos=excluded.datos", (k, json.dumps(d, ensure_ascii=False)))
     bd().commit()
