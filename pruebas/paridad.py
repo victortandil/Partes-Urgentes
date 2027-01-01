@@ -13,7 +13,7 @@ nf = re.findall(r"^(?:async )?function (\w+)", "\n".join(lee(f"pc/static/{x}") f
 # lo que pide la pantalla lo tienen que atender la PC y el celular
 comun = "".join(lee(f"pc/static/{x}") for x in PC if x in hay and x not in SOLO_PC); pide = {re.split(r"[/$]", x)[0] for x in re.findall(r"api\([`'\"]([\w/${}.]+)", comun)}
 atiende = {x.split("/")[0] for x in re.findall(r'@app\.\w+\("/api/([^"]+)"', lee("pc/app.py"))}; cel = {x.split("/")[0] for x in re.findall(r"(?:ruta|a) === '([\w/]+)'", lee("android/www/movil.js"))}
-PROPIO = {"usuarios", "clave", "salir", "config", "celular", "correo", "lector", "casillas", "cerrar", "actualizar", "login", "instalar", "copia"}  # cuentas, casillas y actualización: cada equipo tiene lo suyo
+PROPIO = {"usuarios", "clave", "salir", "config", "celular", "correo", "lector", "casillas", "cerrar", "actualizar", "login", "instalar", "copia", "abrir"}  # cuentas, casillas y actualización: cada equipo tiene lo suyo
 ok("la PC atiende todo lo que pide la pantalla", pide <= atiende, pide - atiende); ok("el celular atiende todo lo que pide la pantalla", pide - PROPIO <= cel, pide - PROPIO - cel)
 # cada partido, con todo
 JS = """const fs=require('fs'),l=f=>fs.readFileSync(process.argv[1]+'/pc/static/'+f,'utf8'),corta=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));const d=l('partidos.js'),t=l('dependencias.js'),p=l('localidades.js');

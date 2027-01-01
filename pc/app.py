@@ -979,6 +979,7 @@ def estado():
     r = {"instalado": bool(hay), "local": es_local(), "demo": DEMO, "usuario": None, "version": actualizar.VERSION,
          "cprs": lector.CPRS, "tipos": [[n, s] for n, s, _ in lector.TIPOS], "contravenciones": lector.CONTRAVENCIONES, "otras": lector.OTRAS}
     if u:
+        r["abre"] = u["rol"] != "cpr" and puede_abrir()
         r["usuario"] = {k: u[k] for k in ("id", "usuario", "nombre", "rol", "cpr")}
         q, p = "SELECT COUNT(*), MAX(modificado), COALESCE(SUM(estado='revisar'),0) FROM hechos", []
         if u["rol"] == "cpr":
@@ -1644,15 +1645,9 @@ def original(hid, h):
     if ruta.startswith("mail:"):  # vino en la copia de un celular: el original se baja recién ahora
         mid, _, i = ruta[5:].partition("#")
         try:
-            conf = casilla_de(bd(), mid)
-            if not conf:
-                raise KeyError
-            xls = {"xls": True, "omitir": excel.OMITIR.pattern} if conf.get("version", 1) >= 2 else {}
-            ms = casilla.hablar(conf, "bajar", ids=[mid], **xls)["mails"]
+            x = bajar_original(mid, a["nombre"], i)
         except (KeyError, correo.ErrorCorreo, secreto.NoSePuede) as e:
             return falla(str(e) if not isinstance(e, KeyError) else "Primero hay que conectar la casilla.")
-        l = [x for x in (ms[0]["adj"] if ms else []) if x.get("b64")]
-        x = next((x for x in l if x["nombre"] == a["nombre"]), l[int(i)] if i.isdigit() and int(i) < len(l) else None)
         if not x:
             return falla("El original ya no está en la casilla.", 404)
         ruta = guardar_archivo(base64.b64decode(x["b64"] + "=="), a["nombre"])[1]
@@ -1747,6 +1742,98 @@ def correos():
     return jsonify([dict(x) for x in bd().execute(
         "SELECT id,mid,de,asunto,fecha,archivo,ruta IS NOT NULL tiene,resultado,detalle,pendiente,hecho_id FROM correos "
         "ORDER BY pendiente DESC, fecha DESC, id DESC LIMIT 200")])
+
+
+def bajar_original(ident, nombre, i=""):
+    """Un adjunto tal como vino, pedido a la casilla en el momento. None si el mail o el archivo ya no están."""
+    conf = casilla_de(bd(), ident)
+    if not conf or conf.get("metodo") != "google":
+        raise KeyError(ident)
+    ms = casilla.hablar(conf, "bajar", ids=[ident], pdf=True, **({"xls": True} if conf.get("version", 1) >= 2 else {}))["mails"]
+    l = [x for x in (ms[0]["adj"] if ms else []) if x.get("b64")]
+    return next((x for x in l if x["nombre"] == nombre), l[int(i)] if i.isdigit() and int(i) < len(l) else None)
+
+
+def buscar_original(nombre, rec):
+    """Los enviados por la propia casilla no quedan en la lista de mails: se buscan por el minuto en que salieron y el nombre exacto."""
+    try:
+        t = int(datetime.strptime(rec, "%Y-%m-%d %H:%M").replace(tzinfo=casilla.ARGENTINA).timestamp())
+    except ValueError:
+        return None
+    for conf in casillas(bd(), True):
+        if conf.get("metodo") != "google" or conf.get("version", 1) < 4:
+            continue
+        for m in casilla.hablar(conf, "buscar", q=f"has:attachment after:{t - 60} before:{t + 120}", pag=None)["mails"]:
+            if nombre in m["adj"]:
+                r = casilla.hablar(conf, "adjunto", id=m["id"], n=m["adj"].index(nombre))
+                if r.get("b64"):
+                    return r
+    return None
+
+
+@app.post("/api/original")
+@requiere(*GESTION)
+def original_lista():
+    """Un archivo de las listas, por nombre y por cuándo llegó: el guardado en esta PC o, si no, el de la casilla."""
+    j, c = cuerpo(), bd()
+    nombre, rec = str(j.get("nombre", ""))[:300], str(j.get("rec", ""))[:16]
+    l = c.execute("SELECT mid,fecha,ruta FROM correos WHERE archivo=? ORDER BY substr(fecha,1,16)=? DESC, substr(fecha,1,10)=? DESC, fecha DESC LIMIT 5", (nombre, rec, rec[:10])).fetchall()
+    x = l[0] if l else {"ruta": None, "mid": None}
+    if x["ruta"] and (DATOS / "originales" / x["ruta"]).is_file():
+        return jsonify(nombre=nombre, b64=base64.b64encode((DATOS / "originales" / x["ruta"]).read_bytes()).decode())
+    try:
+        for (i,) in c.execute("SELECT id FROM origen WHERE mid=?", (x["mid"],)).fetchall():  # el mismo mail puede estar en más de una casilla
+            try:
+                r = bajar_original(i, nombre)
+            except KeyError:
+                continue
+            if r:
+                return jsonify(nombre=r["nombre"], b64=r["b64"])
+        r = buscar_original(nombre, rec)
+        if r:
+            return jsonify(nombre=r["nombre"], b64=r["b64"])
+    except (correo.ErrorCorreo, secreto.NoSePuede) as e:
+        return falla(str(e))
+    return falla("El original no está en la casilla: se borró o se cargó a mano.", 404)
+
+
+ABREN = (".doc", ".docx", ".rtf", ".pdf", ".xls", ".xlsx", ".csv", ".jpg", ".jpeg", ".png", ".webp", ".txt")  # nada que se ejecute ni traiga macros con otro nombre
+
+
+def puede_abrir():
+    return bool(es_local() and not DEMO and (os.name == "nt" or os.environ.get("PARTES_PRUEBA_ABRIR")))
+
+
+@app.post("/api/abrir")
+@requiere(*GESTION)
+def abrir_archivo():
+    """Abre un archivo con el programa predeterminado de Windows. Solo si la app se está usando en esta misma PC."""
+    j = cuerpo()
+    nombre = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", str(j.get("nombre", ""))).strip(" .")
+    base, ext = os.path.splitext(nombre)
+    if not puede_abrir() or not base or ext.lower() not in ABREN:
+        return jsonify(abierto=False)
+    try:
+        datos = base64.b64decode(str(j.get("b64", "")))
+        raiz = DATOS / "abiertos"
+        for v in raiz.glob("*") if raiz.is_dir() else ():  # las copias de más de un día se borran
+            if time.time() - v.stat().st_mtime > 86400:
+                shutil.rmtree(v, ignore_errors=True)
+        donde = raiz / secrets.token_hex(6)
+        donde.mkdir(parents=True)
+        f = donde / (base[:120] + ext)
+        f.write_bytes(datos)
+        if os.name == "nt":
+            try:  # marcado como bajado de internet: Word y Excel lo abren en vista protegida
+                with open(f"{f}:Zone.Identifier", "w") as z:
+                    z.write("[ZoneTransfer]\nZoneId=3\n")
+            except OSError:
+                pass
+            os.startfile(f)
+        return jsonify(abierto=True)
+    except (OSError, ValueError) as e:
+        logging.warning("No se pudo abrir un archivo: %s", type(e).__name__)
+        return jsonify(abierto=False)
 
 
 @app.get("/api/origenes")

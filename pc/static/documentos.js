@@ -125,7 +125,7 @@ async function procesar(t, m) {
   } else if (t === 'VAD') {
     for (const x of adj) if (/\.(?:DOCX?|PDF)$/.test(x.q) && !/CARATULA|RADIOGRAMA/.test(x.q)) { const r = await conText(m.id, x.n), c = cprEn(m.asunto + ' ' + x.a) || cprEn(m.de) || (r.texto ? cprEn(r.texto.slice(0, 600)) : r.b64 ? cprEn((await LeePdf.leer(bytes64(r.b64))).slice(0, 30).map(l => l.t || l.c.join(' ')).join(' ')) : ''), k = 'VAD|' + c, ya = DOCS.get(k); if (!c || ya && ya.rec > base.rec) continue; if (ya && ya.mid === m.id && (ya.ent || []).length && ya.per && /\.PDF$/.test(x.q)) continue; const lv = await lineasVade(r); if (lv.error) { if (!ya || !ya.ent) await guardaD(k, { t: 'VAD', cpr: c, ...base, n: x.n, archivo: x.a, error: lv.error }); continue; } await guardarVade(c, base, x.n, x.a, lv.l, lv.viejo); }
   } else if (t === 'HD') {
-    for (const x of adj) if (/\.XLSX?$/.test(x.q)) { const r = await conText(m.id, x.n); if (r.hojas) await guardarAnual(r.hojas, { ...base, archivo: x.a }); }
+    for (const x of adj) if (/\.XLSX?$/.test(x.q)) { const r = await conText(m.id, x.n); if (r.hojas) await guardarAnual(r.hojas, { ...base, n: x.n, archivo: x.a }); }
   } else for (const x of adj) { // cada D.M.P.T. una sola vez
     const n = /DMPT[_ -]*(\d{2,5})/.exec(x.q); if (!n || !/\.PDF$/.test(x.q) || [...DOCS.values()].some(d => d.t === 'DM' && d.arch === x.q.replace(/\s*\(\d+\)/, ''))) continue; const r = await conText(m.id, x.n); if (!r.b64) continue; const d = Papel.dmpt(await pdfTexto(Uint8Array.from(atob(r.b64), c => c.charCodeAt(0))), x.a); if (d) await guardaD('DM|' + d.nro, { ...d, ...base, n: x.n, archivo: x.a, arch: x.q.replace(/\s*\(\d+\)/, '') });
   }

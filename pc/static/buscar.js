@@ -1,7 +1,8 @@
 'use strict';
 // Buscador general, búsqueda en la casilla y datos personales de los efectivos
 S.bus = { q: '' };
-let abrirArchivo = async (b, nombre) => guardarArchivo(b, nombre), activarPersonal = null, fotoDe = () => null, ponerFoto = null;
+// en la PC donde está instalada la app lo abre Windows; desde otro equipo de la red, o si Windows no puede, se baja
+let abrirArchivo = async (b, nombre) => { if (S.est.abre) { const u = new Uint8Array(await b.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); const r = await api('abrir', 'POST', { nombre, b64: btoa(t) }).catch(() => ({})); if (r.abierto) return; } await guardarArchivo(b, nombre); }, activarPersonal = null, fotoDe = () => null, ponerFoto = null;
 const juntoB = s => plano(s).replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1'), pegado = s => plano(s).replace(/[^a-z0-9ñ]/g, '');
 // arma una prueba: todas las palabras, en cualquier orden, sin acentos ni puntos en los números; una patente o serie se encuentra con o sin espacios
 function pruebaB(q) { const w = juntoB(q).split(/\s+/).filter(Boolean), p = pegado(q), cod = p.length > 4 && /\d/.test(p) && /^[\w\s.\-/]+$/.test(q); return (...t) => { const x = juntoB(t.filter(Boolean).join(' ')); return w.every(y => x.includes(y)) || cod && pegado(x).includes(p); }; }
@@ -58,7 +59,7 @@ async function buscarMails(q, ef) {
   try { await traer(); } catch (e) { cont.replaceChildren(el('p', {}, e.message)); }
 }
 async function verAdjunto(m, i, ef) {
-  avisar('Bajando...'); const r = await api('adjunto', 'POST', { id: m.id, n: i }); if (!r.b64) throw new Error(r.error || 'No se pudo bajar el archivo.'); const b = Uint8Array.from(atob(r.b64), c => c.charCodeAt(0)), ex = (/\.(\w+)$/.exec(r.nombre) || [0, ''])[1].toLowerCase(), tipo = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }[ex] || r.tipo || 'application/octet-stream', bl = new Blob([b], { type: tipo });
+  avisar('Bajando...'); const r = await api('adjunto', 'POST', { id: m.id, n: i }); if (!r.b64) throw new Error(r.error || 'No se pudo bajar el archivo.'); const b = Uint8Array.from(atob(r.b64), c => c.charCodeAt(0)), tipo = tipoMime(r.nombre, r.tipo), bl = new Blob([b], { type: tipo });
   if (!/^image\/(jpeg|png|webp)$/.test(tipo)) return abrirArchivo(bl, r.nombre);
   ventana(r.nombre, m.asunto, el('img', { src: URL.createObjectURL(bl), alt: r.nombre, style: 'max-width:100%;border-radius:8px' }), [ef && ponerFoto ? el('button.btn.p', { onclick: intentar(async () => { await ponerFoto(ef.l, bl); avisar('Guardada como foto del efectivo.'); informe('p', ef.l); }) }, 'Usar como foto') : null, el('button.btn', { onclick: intentar(() => guardarArchivo(bl, r.nombre)) }, 'Guardar o enviar'), el('button.btn', { onclick: () => ef ? buscarMails('', ef) : buscarMails(S.bus.q) }, 'Volver')]);
 }

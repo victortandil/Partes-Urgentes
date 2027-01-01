@@ -1,3 +1,7 @@
+- Al tocar una planilla u otro archivo de las listas se abre el original con la aplicación predeterminada: en el celular y en la PC donde está instalada la app
+- También desde Novedades, los radiogramas, las planillas de móviles, Revisar y los últimos mails leídos
+- El original se baja de la casilla en el momento, así que hace falta internet
+- Las planillas que mandó la propia casilla ya no dicen "Lo mandó" sin ningún nombre
 - Robos calificados aparte de los demás robos: en el inicio, en Hechos, en Estadísticas, en la comparación de los CPR y en el informe mensual
 - Se separan por variante: con arma de fuego, con arma blanca, con lesiones, con privación de la libertad, en banda, en despoblado, con fractura y otras
 - Si la carátula dice solo "robo" pero el relato cuenta un arma usada, golpes o una privación de la libertad, también se separa, y la ficha lo aclara
