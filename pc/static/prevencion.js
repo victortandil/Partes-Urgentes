@@ -4,8 +4,8 @@
 
 // ---------------------------------------------------------------- cálculo
 const GRUPOS = {
-  todos: ['Todos los rurales', ['Abigeato', 'Hurto', 'Robo', 'Daño', 'Averiguación de ilícito', 'Usurpación', 'Incendio', 'Caza o pesca ilegal', 'Ingreso a campo sin permiso', 'Ingreso a campo (delito)']],
-  abigeato: ['Abigeato', ['Abigeato']], propiedad: ['Hurto y robo', ['Hurto', 'Robo', 'Averiguación de ilícito']], intrusos: ['Caza e ingreso a campos', ['Caza o pesca ilegal', 'Ingreso a campo sin permiso', 'Ingreso a campo (delito)']]
+  todos: ['Todos los rurales', ['Abigeato', 'Hurto', 'Robo', 'Robo calificado', 'Daño', 'Averiguación de ilícito', 'Usurpación', 'Incendio', 'Caza o pesca ilegal', 'Ingreso a campo sin permiso', 'Ingreso a campo (delito)']],
+  abigeato: ['Abigeato', ['Abigeato']], propiedad: ['Hurto y robo', ['Hurto', 'Robo', 'Robo calificado', 'Averiguación de ilícito']], intrusos: ['Caza e ingreso a campos', ['Caza o pesca ilegal', 'Ingreso a campo sin permiso', 'Ingreso a campo (delito)']]
 };
 const PARTIDOS = CPRS_P.map(c => [c, CPR_T[c].g || c]);
 const BASES = Object.fromEntries(CPRS_P.map(c => [c, CPR_T[c].base]));

@@ -1,3 +1,7 @@
+- Robos calificados aparte de los demás robos: en el inicio, en Hechos, en Estadísticas, en la comparación de los CPR y en el informe mensual
+- Se separan por variante: con arma de fuego, con arma blanca, con lesiones, con privación de la libertad, en banda, en despoblado, con fractura y otras
+- Si la carátula dice solo "robo" pero el relato cuenta un arma usada, golpes o una privación de la libertad, también se separa, y la ficha lo aclara
+- Los robos con armas o con violencia ya no quedan en "Armas" ni en "Violencia de género". Los partes guardados se corrigen solos, sin tocar los que se cambiaron a mano
 - Coordinación: cada uno de los 11 CPR tiene su propio color, bien distinto de los demás, en los gráficos y en las listas
 - Las faltas al Código Alimentario (C.A.A.) tienen su propio tipo: "Infracción de alimentos". Los partes ya guardados en "Otros" se corrigen solos, sin tocar los que se cambiaron a mano
 - Infracciones de alimentos: sugiere artículos según el relato (carne en mal estado, sin sello o sin frío, productos vencidos, carnet de manipulador, comercio sin habilitar)

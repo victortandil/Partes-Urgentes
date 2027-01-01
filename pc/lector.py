@@ -395,13 +395,20 @@ def detectar_cpr(*textos):
 
 # (nombre, sigla del mapa, cómo se reconoce, clase). Clase: False es delito, True es infracción, None es otra intervención
 _D, _C, _O = False, True, None
+# Robo calificado: lo dice la carátula, el extracto o la modalidad (arts. 165 a 167 del Código Penal). No cuenta una captura, un hallazgo o un pedido de secuestro por un robo ajeno
+_LIB = r"PRIV\w*\.?\s+(?:ILEG\w*\.?\s+)?(?:(?:DE|LA|A|SU)\s+){0,3}LIBERTAD"
+_ROBO_C = (r"^(?![\s\S]*(?:CAPTURA|COMPARENDO|PEDIDO|HALLAZGO|REQUISITORIA)[^\n]{0,90}\bROBO)[\s\S]*?(?:\bROBO\b(?:(?!\bHURTO|\bDANO|AMENAZA|ENCUBRIM|ABIGEAT)[^\n]){0,90}?(?:\bCALIFICADO|(?<=ROBO )CAL(?:IF)?\.|\bAGRAVADO|\bAGRAV\.|"
+           r"(?:CON|USO\s+(?:DE|INDEBIDO\s+DE)|MEDIANTE|EMPLEO\s+DE|USANDO|PORTANDO)\s+(?:EL\s+|UN\s+|UNA\s+|USO\s+DE\s+){0,3}ARMAS?\b|MANO\s+ARMADA|EN\s+BANDA\b|DESPOBLADO|\bLESION|\bESCALAMIENTO|\bEFRACCION|\bHOMICIDIO|\bMUERTE|\b16[567]\b(?!\s*(?:TER|QUATER|QUINQUIES))|" + _LIB + r")|"
+           r"(?:" + _LIB + r"|\bLESIONES)[^\n]{0,60}\bROBO\b|\bASALTO\s+(?:A|EN|CON)\b)")
+
 _TIPOS = [
     ("Homicidio", "HO", r"HOMICIDIO|FEMICIDIO", _D),
     ("Estupefacientes", "ES", r"23\.?737|ESTUPEFAC|CANNABIS|MARIHUANA|COCAINA|NARCO", _D),
     ("Abigeato", "AB", r"ABIGEATO|CUATRER|167\s*(?:TER|QUATER)|FAENA", _D),
     ("Caza o pesca ilegal", "CA", r"\bCAZA|CAZADOR|GALGUER|FURTIV|PESCA\b|FAUNA|\b22\.?421\b|\b11\.?477\b|\b3\.?237\s*/\s*(?:19)?95|ART[^\n]{0,30}\b2(?:6[4-9]|7[0-4])\b[^\n]{0,60}10\.?081", _C),
+    ("Robo calificado", "RC", _ROBO_C, _D),
     ("Abuso sexual", "AS", r"ABUSO\s+SEXUAL", _D),
-    ("Violencia de género o familiar", "VG", r"VIOLENCIA|12\.?569|26\.?485", _D),
+    ("Violencia de género o familiar", "VG", r"(?<!ROBO CON )(?<!ROBO CON LA )VIOLENCIA|12\.?569|26\.?485", _D),
     ("Armas", "AR", r"189\s*BIS|ARMAS?\s+DE\s+FUEGO|(?:TENENCIA|PORTACION)[^.]{0,25}ARMA", _D),
     ("Robo", "RO", r"\bROBO", _D),
     ("Hurto", "HU", r"\bHURTO", _D),
@@ -453,6 +460,8 @@ _GRAVES = [
     ("denunciado", "Personal policial denunciado", r"ABUSO\s+DE\s+AUTORIDAD|APREMIOS|VEJACION|SEVERIDADES|INCUMPLIMIENTO\s+(?:DE\s+)?(?:LOS\s+)?DEBERES|MAL\s+DESEMPENO|\bA\.?G\.?A\.?I\b|ASUNTOS\s+INTERNOS", r"\bA\.?G\.?A\.?I\.?\b|ASUNTOS\s+INTERNOS|APREMIOS\s+ILEGALES|ABUSO\s+DE\s+AUTORIDAD|DENUNCI\w+\s+(?:PENAL\w*\s+)?(?:CONTRA|EN\s+CONTRA\s+DEL?|A\s+UN[OA]?)\s+(?:EL\s+|LA\s+|UN\s+|UNA\s+|AL\s+)?(?:PERSONAL\s+POLICIAL|EFECTIVOS?\b|NUMERARI|POLICIAS?\b|OFICIAL|SARGENTO)|(?:IMPUTAD[OA]|DENUNCIAD[OA]|SINDICAD[OA]|ACUSAD[OA]|DEMORAD[OA]|APREHENDID[OA])\s+(?:(?!POR\b)[^.;\n]){0,45}(?:EFECTIVO\s+POLICIAL|(?:EMPLEAD[OA]|FUNCIONARI[OA])\s+POLICIAL|NUMERARI[OA]|POLICIA\s+EN\s+ACTIVIDAD)"),
     ("accidente", "Personal policial en un accidente", r"(?:ACCIDENTE|SINIESTRO|COLISION|CHOQUE|VUELCO|DESPISTE)[^\n]{0,60}(?:PERSONAL\s+POLICIAL|EFECTIVO|NUMERARI|IN\s+ITINERE)", _POL + _NOVE + r"{0,110}" + _CHOC + r"|IN\s+ITINERE|(?:ACCIDENTE|SINIESTRO|VUELCO|COLISION)[^.;\n]{0,40}(?:PROTAGONIZAD[OA]\s+POR|SUFRID[OA]\s+POR)\s+(?:EL\s+|LA\s+|UN\s+|UNA\s+)?(?:PERSONAL\s+POLICIAL|EFECTIVO|NUMERARI|OFICIAL|SARGENTO)"),
 ]
+# en el relato de un robo, aunque la carátula diga solo "robo": lastimaron a alguien
+_ROBO_L = r"(?:PROPIN|PROVOC|CAUS|OCASION)\w*\s+[^.;\n]{0,40}?(?:LESION|HERIDAS?\b|GOLPES?\b|TRAUMAT)|(?<!NO )(?<!SIN )\bGOLPE(?:A|AN|ARON|ANDO|ADO|ADA|ADOS)\w*\s+(?:(?:BRUTAL|SALVAJE|FISICA)MENTE\s+)?(?:A|AL|EN\s+(?:LA\s+CABEZA|EL\s+ROSTRO|LA\s+CARA))\b"
 _POLICIA = r"\bPOLICIA|\bPOLICIAL|NUMERARI"
 
 
@@ -460,7 +469,9 @@ def graves(d, personas=()):
     """Por qué un parte es grave: lista de claves de _GRAVES, vacía si no lo es."""
     cab, rel = norm("\n".join(d.get(k) or "" for k in ("calificacion", "extracto", "modalidad"))), norm(d.get("sintesis") or "")
     r = [k for k, _, a, b in _GRAVES if re.search(a, cab) or re.search(b, rel)]
-    if "robo" in r and not (d.get("tipo") == "Robo" or re.search(r"ROBO|ASALTO", cab)):
+    if d.get("tipo") == "Robo calificado" and "robo" not in r:
+        r.insert(0, "robo")
+    if "robo" in r and not ((d.get("tipo") or "").startswith("Robo") or re.search(r"ROBO|ASALTO", cab)):
         r.remove("robo")
     pol = [p for p in personas if re.search(_POLICIA, norm(p.get("ocupacion") or "")) and not re.search(r"RETIRAD|JUBILAD|\bEX\b", norm(p.get("ocupacion") or ""))]
     if pol and d.get("tipo") == "Siniestro vial" and "accidente" not in r:
@@ -720,6 +731,10 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     tipo = clasificar(calif, extracto, g("modalidad"))
     if tipo == "Otros" and "SENASA" in norm(g("juzgado") + g("ministerio")):
         tipo = "Infracción SENASA"
+    if tipo == "Robo" and not re.search(r"CAPTURA|COMPARENDO|PEDIDO|HALLAZGO|REQUISITORIA", norm(calif + "\n" + extracto)):  # la carátula dice solo robo, pero el relato cuenta un arma usada, una privación de la libertad o golpes
+        rs = norm(libres["sintesis"] or "")
+        if re.search(_ROBO_C, norm(" ".join(("ROBO", g("modalidad"))))) or any(re.search(x, rs) for x in (_GRAVES[0][3], _GRAVES[1][3], _ROBO_L)):
+            tipo = "Robo calificado"
     if tipo == "Otros":
         avisos.append("No se pudo clasificar el tipo de hecho")
     m = re.search(r"\d{2}\s?-\s?\d{2}\s?-\s?\d{5,6}\s?-\s?\d{2}(?:\s?/\s?\d{2})?", texto)
