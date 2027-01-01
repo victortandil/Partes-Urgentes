@@ -1,3 +1,5 @@
+- Mapa: los móviles de operativo se ven con un patrullero con la baliza titilando en lugar de un círculo, y los efectivos sin patrullero, con un policía de uniforme. El signo de pregunta indica que la ubicación es aproximada, y el de exclamación, que el CPR suspendió el operativo. La referencia está abajo del mapa
+- En los refuerzos, los efectivos del CPR que no aporta móvil tienen su propio icono
 - Corregido: la lectura de los vademécum quedaba trabada. Un archivo que no se podía bajar frenaba a los demás y volvía a empezar. Ahora cada mail queda anotado al terminar, el que falla tres veces se saltea y se baja solo el último vademécum de cada CPR. Vale también para órdenes, C.O.P. y listados
 - Mapa de la pantalla principal: se acerca pellizcando, con la rueda del mouse o con los botones. De cerca se abre el mapa de calles y, más cerca, las parcelas del Catastro de ARBA, con los móviles, los puestos y los CPR en su lugar. Necesita internet
 - Al acercar el mapa aparecen las etiquetas de los móviles de operativo, y más cerca los efectivos que deberían estar en cada uno
