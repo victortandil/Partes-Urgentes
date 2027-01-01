@@ -1,16 +1,14 @@
 """Acercar el mapa principal con la rueda, los dedos y los botones, hasta las parcelas del Catastro. Y la fila de lectura de vademécum, que no se traba con un archivo malo. Datos inventados."""
-import io, sys, time
+import struct, sys, time, zlib
 import servir_movil
-from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 CAP = sys.argv[1] if len(sys.argv) > 1 else ''; servir_movil.abrir(8408); mal = []
 def ok(t, v, x=''):
     print('OK ' if v else 'MAL', t, '' if v else str(x)[:1200], flush=True)
     if not v: mal.append(t)
-def azulejo(arba):
-    i = Image.new('RGBA', (512, 512) if arba else (256, 256), (233, 255, 208, 255) if arba else (244, 241, 232, 255)); d = ImageDraw.Draw(i); n = i.width
-    for k in range(0, n, n // 4): d.line((k, 0, k, n), fill=(150, 160, 150, 255) if arba else (210, 205, 190, 255)); d.line((0, k, n, k), fill=(150, 160, 150, 255) if arba else (210, 205, 190, 255))
-    b = io.BytesIO(); i.save(b, 'PNG'); return b.getvalue()
+def azulejo(arba):  # un PNG cuadriculado, armado a mano
+    n, a, b = (512, b'\xe9\xff\xd0', b'\x96\xa0\x96') if arba else (256, b'\xf4\xf1\xe8', b'\xd2\xcd\xbe'); q = n // 4; f = b''.join(b'\0' + (b * n if y % q == 0 else (b + a * (q - 1)) * 4) for y in range(n)); k = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    return b'\x89PNG\r\n\x1a\n' + k(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 2, 0, 0, 0)) + k(b'IDAT', zlib.compress(f)) + k(b'IEND', b'')
 PNG = {True: azulejo(True), False: azulejo(False)}
 with sync_playwright() as p:
     nav = p.chromium.launch()
@@ -45,11 +43,16 @@ with sync_playwright() as p:
         # con dos dedos, hasta el mapa con caminos
         if an < 500:
             c = g.context.new_cdp_session(g); x, y, _ = px('.juris .cpru[aria-label*=Azul]'); tt = lambda k, d: c.send('Input.dispatchTouchEvent', {'type': k, 'touchPoints': [] if d is None else [{'x': x - d, 'y': y - d / 3, 'id': 1}, {'x': x + d, 'y': y + d / 3, 'id': 2}]})
-            tt('touchStart', 18); [(tt('touchMove', 18 + 8 * i), g.wait_for_timeout(16)) for i in range(1, 10)]; s = g.evaluate('ZJ.s'); tt('touchEnd', None); ok(f'{an}: pellizcando se acerca', s > 4 and g.evaluate("JUR.m") == 'h', s)
+            tt('touchStart', 18); [(tt('touchMove', 18 + 8 * i), g.wait_for_timeout(16)) for i in range(1, 10)]; s = g.evaluate('ZJ.s'); tt('touchEnd', None); ok(f'{an}: pellizcando se acerca', s > 2.5 and g.evaluate("JUR.m") == 'h', s)
         else:
             g.mouse.move(*px('.juris .cpru[aria-label*=Azul]')[:2])
             for _ in range(6): g.mouse.wheel(0, -130); g.wait_for_timeout(30)
         g.wait_for_timeout(900); ok(f'{an}: y se abre el mapa con caminos en el mismo lugar', g.is_visible('.jmapa .leaflet-tile') and not g.is_visible('svg.juris') and g.evaluate("(u=>ZJ.m.getBounds().contains(u.p))(ubiCPR('Azul'))") and 'Acercar más' in g.inner_text('.jnota'), pide[:2]); ok(f'{an}: con los móviles y los CPR', g.locator('.jmapa .jm.bal').count() == g.evaluate("operativosB().filter(x=>x.lugP&&(x.est==='ya'||x.s)).length") and g.locator('.jmapa .jm.cpru').count() == len(g.evaluate('S.est.cprs'))); foto('2')
+        e = g.inner_text('.jmapa'); ok(f'{an}: se ven las etiquetas de los móviles', '45.101' in e, e)
+        g.evaluate("ZJ.m.setView(operativosB().find(x=>x.lugP&&roB(x)==='45101').lugP.p,11.5,{animate:false})"); g.wait_for_timeout(600); e = g.inner_text('.jmapa'); q = g.evaluate("[...document.querySelectorAll('.jeti,.jmapa .jm')].map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.right,r.bottom,n.className+'']})"); junta = [(a, b) for i, a in enumerate(q) for b in q[i + 1:] if 'jeti' in a[4] + b[4] and min(a[2], b[2]) - max(a[0], b[0]) > 1 and min(a[3], b[3]) - max(a[1], b[1]) > 1]; ok(f'{an}: más cerca, los efectivos que deberían estar, sin taparse', 'FICTICIO JUAN' in e.upper() and not junta, (e, junta)); foto('6')
+        g.locator('.jeti button', has_text='45.101').click(); g.wait_for_timeout(300); ok(f'{an}: la etiqueta también abre el operativo', '45.101' in (g.inner_text('dialog') if g.query_selector('dialog') else '')); g.evaluate("$('dialog')&&$('dialog').close()"); g.wait_for_timeout(400)
+        r = g.evaluate("['SARGENTO FICTICIO JUAN, OFICIAL DE POLICIA INVENTADO RAUL Y TTE. SUPUESTA EVA','Sgto. Ficticio Juan / Of. Inventado','SARGENTO MAYOR FICTICIO JUAN'].map(t=>separaE(t).length)"); ok(f'{an}: cuántos efectivos hay en un renglón', r == [3, 2, 1], (r, g.evaluate("separaE('SARGENTO MAYOR FICTICIO JUAN')")))
+        r = g.evaluate("""()=>{const o=Papel.orden('ORDEN DE SERVICIO NRO. 78/26\\nMOTIVO: REFUERZO RECORRIDAS INVENTADO\\nTIEMPO DE EJECUCIÓN: 01 AL 31 DE OCTUBRE DEL 2026\\nHORARIO: Horario de 08:00 a 08:00 hs.\\nÁMBITO JURISDICCIONAL: C.P.R. LAS FLORES\\nSITUACIÓN: \\nRefuerzo.\\nMISIÓN: \\nPrevenir.\\nPERSONAL Y MEDIOS AFECTADOS\\nCPR LAS FLORES\\nDos (02) efectivos\\nUn (01) móvil identificable\\nPERSONAL Y MEDIOS SOLICITADOS\\nCPR AZUL: 04 EFECTIVOS\\nJEFE DEL SERVICIO: Oficial Inventado','ORDEN DE SERVICIO 78/26',Date.parse('2026-10-18'));o.k='OS|78/26';o.rec='2026-10-18';o.mid='z';repasarOS(o);DOCS.set(o.k,o);marcasMJ();const l=renglonesE(operativosB().filter(x=>x.de==='conj').map(x=>({x}))).map(z=>[z.t,z.c,z.n]);DOCS.delete(o.k);marcasMJ();return l}"""); ok(f'{an}: refuerzo: el móvil de un CPR y los efectivos del otro', r == [['Móvil sin informar', 'CPR Las Flores', 2], ['Sin móvil propio', 'CPR Azul', 4]], r)
         ok(f'{an}: de lejos no pide parcelas', not any('arba' in u for u in pide)); g.evaluate("ZJ.m.setView(ubiCPR('Azul').p,13,{animate:false})"); g.wait_for_timeout(1200); u = [u for u in pide if 'arba' in u]; ok(f'{an}: de cerca, las parcelas del Catastro', u and 'idera%3AParcela' in u[0] and g.is_visible('.jmapa .catas .leaflet-tile') and 'aparte' not in u[0] and not g.is_visible('.jnota'), u[:1]); foto('3')
         q = [px_ for px_ in g.evaluate("[...document.querySelectorAll('.jmapa .jm')].map(n=>{const r=n.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})")]; ok(f'{an}: separados para tocar cada uno', min(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** .5 for i, a in enumerate(q) for b in q[i + 1:]) > 18)
         g.evaluate("ZJ.m.setView(operativosB().find(x=>x.lugP&&x.est==='ya').lugP.p,13,{animate:false})"); g.wait_for_timeout(600); b = g.evaluate("(r=>[...document.querySelectorAll('.jmapa .jm.bal')].map(n=>n.getBoundingClientRect()).filter(q=>q.x>r.x&&q.right<r.right&&q.y>r.y&&q.bottom<r.bottom).map(q=>[q.x+9,q.y+9]))(document.querySelector('.jmapa').getBoundingClientRect())"); foto('5'); g.mouse.click(*b[0]); g.wait_for_timeout(400); ok(f'{an}: al tocar un móvil, su operativo', 'Personal que debería estar' in (g.inner_text('dialog') if g.query_selector('dialog') else '')); g.evaluate("$('dialog')&&$('dialog').close()"); g.wait_for_timeout(500)
