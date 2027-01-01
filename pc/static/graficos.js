@@ -1,6 +1,6 @@
 'use strict';
 // Comparar CPR: tortas, líneas con proyección, horarios, tipo de vehículo y trabajo de cada uno. También dice qué vehículo figura en una infracción
-const COL_CPR = Object.fromEntries(CPRS_P.map((c, i) => [c, ES_COORD ? { c: CLASE_C[c], o: i % 2 ? .6 : 1 } : { c: CLASE_C[c], o: 1 }])), colG = c => COL_CPR[c] ? `fill:var(--${COL_CPR[c].c});stroke:var(--${COL_CPR[c].c});--op:${COL_CPR[c].o}` : '';
+const colG = c => CLASE_C[c] ? `fill:var(--${CLASE_C[c]});stroke:var(--${CLASE_C[c]})` : '';
 // ---- qué vehículo era, según el relato
 const VEH_T = { HA: 'Camión de hacienda con animales', HS: 'Camión de hacienda, no dice si llevaba animales', CE: 'Camión de cereales o semillas', CO: 'Otro camión', PA: 'Auto o camioneta', OV: 'Moto, tractor u otro', ND: 'Sin vehículo o no lo dice' }, VEH_C = { HA: 'c1', HS: 'c3', CE: 'c4', CO: 'c2', PA: 'c7', OV: 'c5', ND: 'gris' };
 const ANI_V = '(?:ANIMAL(?:ES)?|BOVINOS?|VACUNOS?|VACAS?|NOVILL\\w+|VAQUILLONAS?|TERNER\\w+|TOR(?:OS|ITOS)|EQUINOS?|CABALLOS?|YEGUAS?|OVINOS?|OVEJAS?|CORDEROS?|PORCINOS?|CERDOS?|LECHON\\w+|CAPONES|HACIENDA|CABEZAS)', GRA_V = '(?:SOJA|MAIZ|TRIGO|CEBADA|GIRASOL|SORGO|AVENA|COLZA|CENTENO)';

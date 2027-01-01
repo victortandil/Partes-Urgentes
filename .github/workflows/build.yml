@@ -21,6 +21,7 @@ jobs:
       - run: python pruebas/reglas.py --ver
       - run: python pruebas/paridad.py
       - run: python pruebas/normas.py
+      - run: python pruebas/alimentos.py
       - run: python pruebas/avisos_pu.py
       - run: python pruebas/cpr.py
       - run: python pruebas/aprehendidos.py

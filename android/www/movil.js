@@ -2,7 +2,7 @@
 // App del celular: lee la casilla por su cuenta, con el lector instalado en la cuenta de Google,
 // interpreta los partes en el teléfono y los guarda cifrados. No depende de la PC ni de otro servidor.
 const N = window.Nativo || null, NP = window.NativoPantalla || null, EN_PRUEBA = N ? N.prueba() : !!window.__prueba;
-const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 6, VERSION_LECTOR = 4; // VERSION: del lector de partes
+const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 7, VERSION_LECTOR = 4; // VERSION: del lector de partes
 const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), poner: (k, v) => N ? N.guardar(k, v) : v === null ? localStorage.removeItem('s-' + k) : localStorage.setItem('s-' + k, v) };
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla. mas: las otras casillas de la dependencia

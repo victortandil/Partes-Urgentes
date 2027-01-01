@@ -381,7 +381,7 @@ def leer_coordenadas(s):
 
 
 def en_zona(lat, lon):
-    return -38.6 <= lat <= -35.4 and -61.0 <= lon <= -57.9
+    return -38.6 <= lat <= -35.4 and -61.9 <= lon <= -57.9  # hasta el límite oeste de Bolívar y Lamadrid
 
 
 def detectar_cpr(*textos):
@@ -431,6 +431,7 @@ _TIPOS = [
     ("Siniestro vial", "SV", r"ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE", _O),
     ("Infracción de tránsito", "TR", r"24\.?449|TRANSITO|ART\w*\.?\s*(?:40|48|77)\s*INC", _C),
     ("Contravención municipal", "CM", r"ORDENANZA|CODIGO\s+(?:DE\s+FALTAS\s+|CONTRAVENCIONAL\s+)?MUNICIPAL|FALTAS?\s+MUNICIPAL|INF\w*\.?\s+MUNICIPAL", _C),
+    ("Infracción de alimentos", "AL", r"CODIGO\s+ALIMENT|\bC\s?\.\s?A\s?\.?\s?A\b|\bCAA\b(?!\s*\d)|\b18\.?284\b|\b2\.?126\s*/\s*(?:19)?71|LEY[^\n]{0,12}\b11\.?123\b|MANIPULA\w*\s+(?:DE\s+)?ALIMENT|BROMATOLOG", _C),
     ("Otros", "OT", r"(?!)", _O),
 ]
 TIPOS = [t[:3] for t in _TIPOS]

@@ -234,7 +234,7 @@ window.Lector = (() => {
     const le = d.coordenadas.map(coordenadas).filter(Boolean); let co = le[0] || null;
     if (le.slice(1).some(([a, b]) => Math.abs(a - co[0]) + Math.abs(b - co[1]) > .05)) av.push('El parte trae dos ubicaciones distintas: se usó la primera');
     if (!co) co = coordenadas((t.match(/(?:maps\S*|coordenadas?[^\n]{0,80})/gi) || []).join(' '));
-    if (!co) av.push('Sin coordenadas: hay que ubicarlo en el mapa'); else if (!(co[0] >= -38.6 && co[0] <= -35.4 && co[1] >= -61 && co[1] <= -57.9)) av.push('Las coordenadas caen fuera de la zona: verificar');
+    if (!co) av.push('Sin coordenadas: hay que ubicarlo en el mapa'); else if (!(co[0] >= -38.6 && co[0] <= -35.4 && co[1] >= -61.9 && co[1] <= -57.9)) av.push('Las coordenadas caen fuera de la zona: verificar');
     let cpr = detectarCpr(t.split('\n').slice(0, 12).join('\n'), g('dependencia'), cab, L.firma, t), otro = null;
     if (!cpr) { m = /COMANDO\s+DE\s+PREVENCION\s+RURAL\s+([A-Z][A-Z ]+)/.exec(n); otro = m && !cprMail ? m[1].trim() : null; cpr = cprMail || detectarCpr(asunto, archivo); av.push('El CPR no figura en el parte' + (cpr ? ': se dedujo del mail' : '')); }
     else if (cprMail && cprMail !== cpr) av.push(`El mail salió de CPR ${cprMail} pero el parte dice CPR ${cpr}`);

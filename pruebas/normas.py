@@ -6,7 +6,7 @@ import servir_movil
 from playwright.sync_api import sync_playwright
 MAL = []
 def ok(n, c, d=""): print("OK " if c else "MAL", n, "" if c else str(d)[:600], flush=True); c or MAL.append(n)
-S, T = "Infracción SENASA", "Infracción de tránsito"; HOY = "2026-12-20"
+S, T, A = "Infracción SENASA", "Infracción de tránsito", "Infracción de alimentos"; HOY = "2026-12-20"
 # tipo, cita, relato, resultado, faltas que tiene que reconocer (y no otras), texto que tiene que decir
 C = [
  (S, "Art. 15 inc. B Res. 806/2025", "Se intercepta camión jaula, se constata que carece de certificado de lavado y desinfección.", "ok", "lav", ""),
@@ -45,6 +45,16 @@ C = [
  (S, "ART. 40 INC. A LEY 24.449", "Transportaba alimentos. El chofer no posee carnet de manipulación de alimentos.", "no", "aman", "21"),
  (S, "ART. 9 LEY 18.284", "Transportaba alimentos con carnet de manipulador vencido.", "no", "amav", "no vence"),
  (S, "ART. 9 LEY 18.284", "Transportaba alimentos. Carece de carnet de manipulador y de licencia de conducir.", "otras", "aman tlic", "40 inc. a"),
+ (A, "INF. ART. 21 C.A.A", "Se constata que el responsable de la carnicería no poseía carnet de manipulador de alimentos.", "ok", "aman", ""),
+ (A, "INF. ART 21 CAA", "Al solicitarle el carnet sanitario, manifiesta no poseerlo. Carecía de carnet bromatológico.", "ok", "aman", ""),
+ (A, "INF. ART. 21 C.A.A", "Se labra infracción en el comercio.", "corto", "", ""),
+ (A, "INF. ART. 21 C.A.A", "En la carnicería se hallan 40 kilos de carne en estado de descomposición con olor nauseabundo.", "no", "calt", "6 bis"),
+ (A, "INF. ART. 21 C.A.A", "En la carnicería se hallan medias reses sin sello de inspección veterinaria.", "no", "sell", "248"),
+ (A, "ART. 248 C.A.A.", "La carne se encontraba sin refrigeración en el local.", "ok", "cfri", ""),
+ (A, "INF. ART. 21 C.A.A", "El empleado carecía de carnet de manipulador de alimentos y la carnicería no posee habilitación municipal.", "otras", "aman habc", "86"),
+ (A, "ART. 253 CÓDIGO ALIMENTARIO ARGENTINO", "Se decomisan cortes de carne abombada.", "ok", "calt", ""),
+ (T, "ART. 40 INC. A LEY 24.449", "Conducía sin carnet de conducir.", "ok", "tlic", ""),
+ (A, "ART. 6 BIS C.A.A", "Tenía a la venta fiambres vencidos.", "ok", "cven", ""),
  (T, "ART. 40 INC. A LEY 24.449", "Conducía sin carnet y sin seguro.", "inciso", "tlic tseg", ""),
  (T, "ART. 40 INC. A LEY 24.449", "Circulaba con carnet de conducir vencido.", "ok", "tlic", ""),
  (T, "ART. 40 INC. A LEY 24.449", "No posee registro.", "ok", "tlic", ""),

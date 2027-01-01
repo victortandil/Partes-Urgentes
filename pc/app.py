@@ -812,8 +812,12 @@ def reclasificar():
     """Una vez por versión del lector: los partes sin tipo o con infracciones, y sin tocar, se vuelven a interpretar."""
     c = abrir()
     try:
-        if cfg(c, "tipos_v") == 4:
+        if cfg(c, "tipos_v") == 5:
             return
+        for h in c.execute("SELECT id,avisos,lat,lon FROM hechos WHERE avisos LIKE '%fuera de la zona%' AND lat IS NOT NULL").fetchall():  # el límite oeste dejaba afuera parte de Bolívar, Olavarría, Laprida y Lamadrid
+            if lector.en_zona(h["lat"], h["lon"]):
+                av = [a for a in json.loads(h["avisos"] or "[]") if "fuera de la zona" not in a]
+                c.execute("UPDATE hechos SET avisos=?,estado=CASE WHEN estado='revisar' AND ? THEN 'ok' ELSE estado END,modificado=? WHERE id=?", (json.dumps(av, ensure_ascii=False), not av, ahora(), h["id"]))
         a_ver = ["Otros", *lector.OTRAS[:-1], *lector.CONTRAVENCIONES]
         for h in c.execute(f"SELECT id,archivo,avisos,estado,tipo FROM hechos WHERE tipo IN ({','.join('?' * len(a_ver))}) AND NOT COALESCE(editado,0) AND archivo IS NOT NULL", a_ver).fetchall():
             try:
@@ -823,7 +827,7 @@ def reclasificar():
             if tipo not in ("Otros", h["tipo"]):
                 av = [a for a in json.loads(h["avisos"] or "[]") if a != "No se pudo clasificar el tipo de hecho"]
                 c.execute("UPDATE hechos SET tipo=?,avisos=?,estado=?,modificado=? WHERE id=?", (tipo, json.dumps(av, ensure_ascii=False), "revisar" if av else "ok", ahora(), h["id"]))
-        cfg_poner(c, "tipos_v", 4)
+        cfg_poner(c, "tipos_v", 5)
         c.commit()
     finally:
         c.close()

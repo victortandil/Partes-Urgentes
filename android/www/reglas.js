@@ -309,6 +309,12 @@ window.REGLAS = {
    true
   ],
   [
+   "Infracción de alimentos",
+   "AL",
+   "CODIGO\\s+ALIMENT|\\bC\\s?\\.\\s?A\\s?\\.?\\s?A\\b|\\bCAA\\b(?!\\s*\\d)|\\b18\\.?284\\b|\\b2\\.?126\\s*/\\s*(?:19)?71|LEY[^\\n]{0,12}\\b11\\.?123\\b|MANIPULA\\w*\\s+(?:DE\\s+)?ALIMENT|BROMATOLOG",
+   true
+  ],
+  [
    "Otros",
    "OT",
    "(?!)",

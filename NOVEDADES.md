@@ -1,3 +1,8 @@
+- Coordinación: cada uno de los 11 CPR tiene su propio color, bien distinto de los demás, en los gráficos y en las listas
+- Las faltas al Código Alimentario (C.A.A.) tienen su propio tipo: "Infracción de alimentos". Los partes ya guardados en "Otros" se corrigen solos, sin tocar los que se cambiaron a mano
+- Infracciones de alimentos: sugiere artículos según el relato (carne en mal estado, sin sello o sin frío, productos vencidos, carnet de manipulador, comercio sin habilitar)
+- Los partes del oeste de Bolívar, Lamadrid, Laprida y Olavarría ya no figuran como "fuera de la zona"
+- Guía: por el Código Alimentario intervienen Bromatología municipal y SENASA (Decreto 697/2026)
 - Botón de pausa en la barra de lectura: frena todas las casillas hasta tocar continuar, y sigue desde donde quedó
 - Pantalla principal: el fondo queda quieto, sin acercamiento ni cambios según la hora
 - Mapa principal: se quitaron los bordes de colores
