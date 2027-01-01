@@ -1,3 +1,6 @@
+- Los listados de personal afectado a operativos se buscan también entre los mails enviados por cada casilla conectada, no solo entre los recibidos, y se entienden con más formatos de columnas
+- Partes enviados a la Superintendencia: se lee entero el número de seis cifras y se usa el que le puso el CPR, lo sustraído ya no se mezcla con el relato, y la calificación sale de la carátula cuando el formulario solo dice "contravencional" o "penal". Lo ya guardado se corrige solo
+- Aviso nuevo cuando el cuartel de los datos no es el mismo que el del relato
 - Cumplimientos tiene la sección "Personal en operativos": todos los efectivos afectados a Sol a Sol y otros operativos, con su lugar, de qué CPR vienen, desde cuándo, hasta cuándo y en qué horario. Se agrupan por lugar, por CPR o por operativo, y se buscan por nombre
 - La ficha de cada efectivo afectado lo dice arriba, con el horario, la avanzada, el C.O.P. y los puestos de ese destino
 - Si la lista de una avanzada ya terminó y no llegó la siguiente, se avisa que falta confirmar quién sigue

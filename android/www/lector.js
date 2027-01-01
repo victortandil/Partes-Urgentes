@@ -217,6 +217,8 @@ window.Lector = (() => {
   const quitar = (s, izq, der = izq) => s.replace(re(`^[${izq}]+`), '').replace(re(`[${der}]+$`), '');
   // una orden de servicio también trae IPP, fiscalía y relato: se la reconoce por los títulos que un parte nunca tiene
   const esOrden = n => new Set((n.match(/TIEMPO\s+DE\s+EJECUCION|AMBITO\s+JURISDICCIONAL|PERSONAL\s+Y\s+MEDIOS\s+(?:AFECTADOS|SOLICITADOS)|INSTRUCCIONES\s+DE\s+COORDINACION|DISPOSICION\s+OPERATIVA|JEFE\s+DEL\s+SERVICIO|SUPERVISOR(?:ES)?\s+DEL?\s+(?:SERVICIO|OPERATIVO)/g) || []).map(x => x.replace(/\s+/g, ' '))).size >= 3;
+  // un renglón largo de elementos sigue siendo la lista y no el relato: empieza con una cantidad y no cuenta nada
+  const esLista = x => { const q = norm(x); return /^[^A-Z0-9_]*(?:\d{1,4}|UNA?|UNO|DOS|TRES|CUATRO|CINCO|SEIS|VARI[OA]S)\b/.test(q) && !/\b(?:QUE|SE|FUE|FUERON|QUIEN|REFIERE|MANIFIESTA|DENUNCIA|CONSTATA|HS|HORAS)\b/.test(q); };
   function parte(tx, cab = '', archivo = '', asunto = '', cprMail = null) {
     let t = tx.replace(/(?:principio|final) del formulario/gi, '').replace(/^(\W*(?:nombres? y apellidos?|apellidos? y nombres?)(?:\s*\/\s*raz[oó]n social)?)[ \t]+(?=[^:\n]+$)/gim, '$1: ').replace(/^(\W*ocupaci[oó]n)[ \t]+(?=[^:\n]+$)/gim, '$1: ').replace(/^(\W*domicilio[^\n]*?)[ \t]*\n\W*altura\s*:\s*(\d{1,5})\W*$/gim, '$1 $2').replace(/\n\s*\n+/g, '\n').trim();
     const d = {}, L = { sustraidos: '', secuestrados: '', sintesis: '', personal: '', confeccion: '', firma: '' }, av = [], suel = []; let ps = [];
@@ -228,7 +230,7 @@ window.Lector = (() => {
         let v = quitar(c.replace(/[ \t]*\n\s*/g, '\n'), ' \\n:.\\-');
         if (k === 'sustraidos' || k === 'secuestrados') {
           for (const [q, x] of campos(c, solo(GEN, 'calificacion', 'modalidad', 'coordenadas'))) d[q].push(x);
-          const lar = v.split('\n').filter(x => x.length > 220);
+          const lar = v.split('\n').filter(x => x.length > 220 && !esLista(x));
           if (lar.length) { L.sintesis = (L.sintesis + '\n' + lar.join('\n')).trim(); v = v.split('\n').filter(x => !lar.includes(x)).join('\n'); }
           v = v.split('\n').map(limpiar).filter(x => x && !/^(?:geolocali|imputados?\s*\()/i.test(x)).join('\n');
         }
@@ -239,8 +241,8 @@ window.Lector = (() => {
     telefonos(t, ps);
     if (!L.sintesis) { const l = t.split('\n').filter(p => p.length > 250); if (l.length) { L.sintesis = l.reduce((a, b) => b.length > a.length ? b : a).trim(); av.push('La síntesis no tenía título: se tomó el párrafo más largo'); } }
     L.sintesis = [L.sintesis, ...suel].filter(Boolean).join('\n\n');
-    const n = norm(t), fu = [g('nro_pu'), g('nro_asignado')]; let m = /(?:P\.?\s?U\.?|PARTE\s+URGENTE)[^\d\n]{0,12}(\d{1,5}\s*[/\-]\s*\d{2,4})/.exec(n), nro = null, anio = null; if (m) fu.push(m[1]);
-    const fn = fu.map(f => /(\d{1,5})\s*(?:[/\-]\s*(\d{4}|\d{2}))?(?!\d)/.exec(f)), dos = [0, 1].map(i => fn[i] ? +fn[i][1] : null), ns = fn.filter(Boolean).map(x => [+x[1], x[2] ? +x[2] + (x[2].length === 2 ? 2000 : 0) : null]);
+    const n = norm(t), fu = [g('nro_pu'), g('nro_asignado')]; let m = /(?:P\.?\s?U\.?|PARTE\s+URGENTE)[^\d\n]{0,12}(\d{1,7}\s*[/\-]\s*\d{2,4})/.exec(n), nro = null, anio = null; if (m) fu.push(m[1]);
+    const fn = fu.map(f => /(?<!\d)(\d{1,7})\s*(?:[/\-]\s*(\d{4}|\d{2}))?(?!\d)/.exec(f)), dos = [0, 1].map(i => fn[i] ? +fn[i][1] : null), sup = !!dos[1] && dos[0] > 9999, ns = fn.filter(x => x && !(sup && +x[1] === dos[0])).map(x => [+x[1], x[2] ? +x[2] + (x[2].length === 2 ? 2000 : 0) : null]);
     if (ns.length) { [nro, anio] = ns[0]; anio = anio || (ns.find(x => x[1]) || [])[1] || null; if (new Set(ns.map(x => x[0])).size > 1) av.push('El número de parte no coincide dentro del documento'); } else av.push('Falta el número de parte');
     const toco = anio2(d.ocurrido[0] || ''); let periodo = '', [fe, fin] = fecha(toco), ho = fe ? hora(norm(toco).slice(fin)) : null;
     ho = ho || hora((d.hora[0] || '') + (d.hora.length ? ' hs' : ''));
@@ -258,11 +260,13 @@ window.Lector = (() => {
     let cpr = detectarCpr(t.split('\n').slice(0, 12).join('\n'), g('dependencia'), cab, L.firma, t), otro = null;
     if (!cpr) { m = /COMANDO\s+DE\s+PREVENCION\s+RURAL\s+([A-Z][A-Z ]+)/.exec(n); otro = m && !cprMail ? m[1].trim() : null; cpr = cprMail || detectarCpr(asunto, archivo); av.push('El CPR no figura en el parte' + (cpr ? ': se dedujo del mail' : '')); }
     else if (cprMail && cprMail !== cpr) av.push(`El mail salió de CPR ${cprMail} pero el parte dice CPR ${cpr}`);
-    const calif = g('calificacion'), ext = limpiar(g('extracto').replace(/^(?:C\.?P\.?R\.?[^:\n]{0,30}|C?CC?AR?)\s*:[.\s]*/i, '').replace(/\b(?:I?PP\W{0,3})?\d\d-\d\d-\d{5,6}-\d\d(?:\/\d\d)?/gi, '')), tp = clasificar(calif, ext, g('modalidad')), tipo = tp === 'Otros' && norm(g('juzgado') + g('ministerio')).includes('SENASA') ? 'Infracción SENASA' : tp === 'Robo' && !/CAPTURA|COMPARENDO|PEDIDO|HALLAZGO|REQUISITORIA/.test(norm(calif + '\n' + ext)) && (regla['Robo calificado'].test(norm('ROBO ' + g('modalidad'))) || [GRV[0][2], GRV[1][2], ROBO_L].some(x => x.test(norm(L.sintesis || '')))) ? 'Robo calificado' : tp;
+    let calif = g('calificacion'); if (/^(?:DELITO |HECHO )?(?:PENAL|CONTRAVENCIONAL|CONTRAVENCION)$/.test(norm(calif))) { const q = /[“"]([^”"\n]{4,120})[”"]/.exec(g('extracto')); if (q) calif = limpiar(q[1]); }
+    const ext = limpiar(g('extracto').replace(/^(?:C\.?P\.?R\.?[^:\n]{0,30}|C?CC?AR?)\s*:[.\s]*/i, '').replace(/^C\.?P\.?R\.?\s[^:\n“"]{0,40}?\bCC?AR?\.?\s*(?=[“"])/i, '').replace(/\b(?:I?PP\W{0,3})?\d\d-\d\d-\d{5,6}-\d\d(?:\/\d\d)?/gi, '')), tp = clasificar(calif, ext, g('modalidad')), tipo = tp === 'Otros' && norm(g('juzgado') + g('ministerio')).includes('SENASA') ? 'Infracción SENASA' : tp === 'Robo' && !/CAPTURA|COMPARENDO|PEDIDO|HALLAZGO|REQUISITORIA/.test(norm(calif + '\n' + ext)) && (regla['Robo calificado'].test(norm('ROBO ' + g('modalidad'))) || [GRV[0][2], GRV[1][2], ROBO_L].some(x => x.test(norm(L.sintesis || '')))) ? 'Robo calificado' : tp;
     if (tipo === 'Otros') av.push('No se pudo clasificar el tipo de hecho');
     const ip = /\d{2}\s?-\s?\d{2}\s?-\s?\d{5,6}\s?-\s?\d{2}(?:\s?\/\s?\d{2})?/.exec(t), zn = norm(g('zona')), zona = /(?:SUB|SEMI|PERI)\s*-?URB/.test(zn) ? 'Suburbana' : zn.includes('RURAL') ? 'Rural' : zn.includes('URBAN') ? 'Urbana' : '';
     const lo = d.localidad.map(titulo).filter(Boolean); let partido = titulo(g('partido')), cu = cuartelRomano(g('cuartel'));
     if (!cu) { m = /(?:CUARTEL|CTEL\.?)\s+(?:(?:NRO|N)\s*[.°º]*\s*)?([IVXL]+|\d{1,2})\b/.exec(n); cu = m ? cuartelRomano(m[1]) : ''; }
+    else { const o = new Set([...norm(L.sintesis).matchAll(/\b(?:CUARTEL|CTEL\.?)\s+(?:(?:NRO|N)\s*[.°º]*\s*)?([IVXL]+|\d{1,2})\b/g)].map(x => cuartelRomano(x[1])).filter(Boolean)); if (o.size === 1 && !o.has(cu)) av.push(`El cuartel no coincide: ${cu} en los datos y ${[...o][0]} en el relato`); }
     let lugar = g('lugar'), loc = lo.length ? lo[lo.length - 1] : ''; const ciu = [partido, cpr || '', ...PERFIL.cprs, 'BENITO JUAREZ'].map(norm);
     if (ciu.includes(norm(lugar)) && loc && !ciu.includes(norm(loc))) [lugar, loc] = [d.localidad.length < 2 ? g('localidad') : limpiar(d.localidad[d.localidad.length - 1]), titulo(lugar)];
     if (norm(partido) === 'BENITO JUAREZ') partido = 'Benito Juárez'; if (['BENITO JUAREZ', 'BTO. JUAREZ'].includes(norm(loc))) loc = 'Benito Juárez';

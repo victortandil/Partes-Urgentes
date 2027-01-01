@@ -605,6 +605,16 @@ def buscar_telefonos(texto, personas):
         victimas[0]["telefono"] = hallados[0][1]
 
 
+_LISTA = re.compile(r"^[^A-Z0-9_]*(?:\d{1,4}|UNA?|UNO|DOS|TRES|CUATRO|CINCO|SEIS|VARI[OA]S)\b")
+_RELATA = re.compile(r"\b(?:QUE|SE|FUE|FUERON|QUIEN|REFIERE|MANIFIESTA|DENUNCIA|CONSTATA|HS|HORAS)\b")
+
+
+def es_lista(x):
+    """Un renglón largo de elementos sigue siendo la lista y no el relato: empieza con una cantidad y no cuenta nada."""
+    x = norm(x)
+    return bool(_LISTA.match(x)) and not _RELATA.search(x)
+
+
 def es_orden(n):
     """Una orden de servicio también trae IPP, fiscalía y relato: se la reconoce por los títulos que un parte nunca tiene."""
     return len({re.sub(r"\s+", " ", x) for x in re.findall(r"TIEMPO\s+DE\s+EJECUCION|AMBITO\s+JURISDICCIONAL|PERSONAL\s+Y\s+MEDIOS\s+(?:AFECTADOS|SOLICITADOS)|INSTRUCCIONES\s+DE\s+COORDINACION|DISPOSICION\s+OPERATIVA|JEFE\s+DEL\s+SERVICIO|SUPERVISOR(?:ES)?\s+DEL?\s+(?:SERVICIO|OPERATIVO)", n)}) >= 3
@@ -637,7 +647,7 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
                 # lo que sigue puede traer otras etiquetas generales
                 for campo, x in _campos(cont, {k: _GENERAL[k] for k in ("calificacion", "modalidad", "coordenadas")}):
                     d[campo].append(x)
-                largas = [x for x in v.split("\n") if len(x) > 220]
+                largas = [x for x in v.split("\n") if len(x) > 220 and not es_lista(x)]
                 if largas:  # Juárez pone la síntesis sin título, pegada a los elementos
                     libres["sintesis"] = (libres["sintesis"] + "\n" + "\n".join(largas)).strip()
                     v = "\n".join(x for x in v.split("\n") if x not in largas)
@@ -660,16 +670,19 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     # número de parte
     nro = anio = None
     fuentes = [g("nro_pu"), g("nro_asignado")]
-    m = re.search(r"(?:P\.?\s?U\.?|PARTE\s+URGENTE)[^\d\n]{0,12}(\d{1,5}\s*[/\-]\s*\d{2,4})", n)
+    m = re.search(r"(?:P\.?\s?U\.?|PARTE\s+URGENTE)[^\d\n]{0,12}(\d{1,7}\s*[/\-]\s*\d{2,4})", n)
     if m:
         fuentes.append(m[1])
     numeros, dos = [], [None, None]  # dos: el del encabezado y el asignado por la dependencia
     for i, f in enumerate(fuentes):
-        m = re.search(r"(\d{1,5})\s*(?:[/\-]\s*(\d{4}|\d{2}))?(?!\d)", f)
+        m = re.search(r"(?<!\d)(\d{1,7})\s*(?:[/\-]\s*(\d{4}|\d{2}))?(?!\d)", f)
         if m:
             if i < 2:
                 dos[i] = int(m[1])
             numeros.append((int(m[1]), int(m[2]) + (2000 if len(m[2]) == 2 else 0) if m[2] else None))
+    super_ = bool(dos[1] and (dos[0] or 0) > 9999)  # el del encabezado lo pone la Superintendencia: el del CPR es el asignado
+    if super_:
+        numeros = [x for x in numeros if x[0] != dos[0]]
     if numeros:
         nro, anio = numeros[0]
         anio = anio or next((a for _, a in numeros if a), None)
@@ -726,7 +739,11 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
         avisos.append(f"El mail salió de CPR {cpr_remitente} pero el parte dice CPR {cpr}")
 
     calif = g("calificacion")
+    if re.fullmatch(r"(?:DELITO |HECHO )?(?:PENAL|CONTRAVENCIONAL|CONTRAVENCION)", norm(calif)):  # dice de qué clase es, no qué se investiga: eso está en la carátula
+        m = re.search(r"[“\"]([^”\"\n]{4,120})[”\"]", g("extracto"))
+        calif = _limpiar(m[1]) if m else calif
     extracto = re.sub(r"(?i)^(?:C\.?P\.?R\.?[^:\n]{0,30}|C?CC?AR?)\s*:[.\s]*", "", g("extracto"))
+    extracto = re.sub(r"(?i)^C\.?P\.?R\.?\s[^:\n“\"]{0,40}?\bCC?AR?\.?\s*(?=[“\"])", "", extracto)
     extracto = _limpiar(re.sub(r"(?i)\b(?:I?PP\W{0,3})?\d\d-\d\d-\d{5,6}-\d\d(?:/\d\d)?", "", extracto))
     tipo = clasificar(calif, extracto, g("modalidad"))
     if tipo == "Otros" and "SENASA" in norm(g("juzgado") + g("ministerio")):
@@ -746,6 +763,10 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     if not cuartel:
         mc = re.search(r"(?:CUARTEL|CTEL\.?)\s+(?:(?:NRO|N)\s*[.°º]*\s*)?([IVXL]+|\d{1,2})\b", n)
         cuartel = cuartel_romano(mc[1]) if mc else ""
+    else:
+        otros = {cuartel_romano(x) for x in re.findall(r"\b(?:CUARTEL|CTEL\.?)\s+(?:(?:NRO|N)\s*[.°º]*\s*)?([IVXL]+|\d{1,2})\b", norm(libres["sintesis"]))} - {""}
+        if len(otros) == 1 and cuartel not in otros:
+            avisos.append(f"El cuartel no coincide: {cuartel} en los datos y {otros.pop()} en el relato")
     lugar, localidad = g("lugar"), localidades[-1] if localidades else ""
     ciudades = {norm(x) for x in (partido, cpr or "", *CPRS)} | {"BENITO JUAREZ"}
     if norm(lugar) in ciudades and localidad and norm(localidad) not in ciudades:
