@@ -1,3 +1,4 @@
+- Los puestos de vigilancia se ubican solos en el mapa: se cargaron 247 parajes, estaciones y localidades de los once partidos, del registro oficial argentino. Están El Luchador, López, Tedín Uriburu, El Trigo, Pardo, Rosas y El Gualicho, entre otros
 - Los listados de personal afectado a operativos se buscan también entre los mails enviados por cada casilla conectada, no solo entre los recibidos, y se entienden con más formatos de columnas
 - Partes enviados a la Superintendencia: se lee entero el número de seis cifras y se usa el que le puso el CPR, lo sustraído ya no se mezcla con el relato, y la calificación sale de la carátula cuando el formulario solo dice "contravencional" o "penal". Lo ya guardado se corrige solo
 - Aviso nuevo cuando el cuartel de los datos no es el mismo que el del relato

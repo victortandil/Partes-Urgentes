@@ -2,9 +2,9 @@
 // Puestos de vigilancia y destacamentos. La planilla de choferes dice a qué puesto va cada móvil y nombra a un solo efectivo por móvil: el resto de la dotación trabaja sin figurar.
 // Quien manejaba el móvil de un puesto que sigue activo no se informa como sin servicio: se muestra aparte, con lo que consta y lo que falta confirmar
 const TOPE_PU = 120, NO_PU = /RECORR|SERVICIO|REPAR|MECAN|COMISI|JURISD|COORD|JEFE|DRON|FUERA|GUARDIA|OPERATIV|CHOFER|\bKM\b|RADIAD|TALLER|\bBASE\b|MOTOVEH|SIN |\d/;
-const clavePu = s => { let q = mayus(s || '').replace(/[^A-ZÑ ]/g, ' ').replace(/\s+/g, ' ').trim(), a; do { a = q; q = q.replace(/^(?:DTO|DEST(?:ACAMENTO)?|PUESTO|PTO|DE|VIGILANCIA|AVANZADA|POSTA|RURAL|POLICIAL|PARAJE|VILLA|EL|LA|LOS|LAS) /, ''); } while (q !== a); return q.replace(/^GUALICHO$/, 'GUALICHU'); };
+const clavePu = s => { let q = mayus(s || '').replace(/[^A-ZÑ ]/g, ' ').replace(/\s+/g, ' ').trim(), a; do { a = q; q = q.replace(/^(?:DTO|DEST(?:ACAMENTO)?|PUESTO|PTO|DE|VIGILANCIA|AVANZADA|POSTA|RURAL|POLICIAL|PARAJE|ESTACION|EST|VILLA|EL|LA|LOS|LAS) /, ''); } while (q !== a); return q.replace(/^GUALICHO$/, 'GUALICHU'); };
 // a qué puesto va un móvil: entre paréntesis en la planilla, o escrito en lugar del chofer ("puesto de vigilancia ...")
-const DICE_PU = /\bPUESTO|\bPTO\b|\bDTO\b|\bDEST(?:ACAMENTO)?\b|\bPOSTA\b/, lugarPu = v => { const l = v.lugar || (v.estado === 'puesto' && /\bPUESTO|DESTACAM|\bPOSTA\b/.test(mayus(v.detalle || '')) ? v.detalle : ''); return l && !NO_PU.test(mayus(l)) && clavePu(l).length > 2 ? l : ''; };
+const DICE_PU = /\bPUESTO|\bPTO\b|\bDTO\b|\bDEST(?:ACAMENTO)?\b|\bPOSTA\b/, lugarPu = v => { const l = v.lugar || (v.estado === 'puesto' && /\bPUESTO|DESTACAM|\bPOSTA\b/.test(mayus(v.detalle || '')) ? v.detalle : ''); return l && !NO_PU.test(mayus(l).replace(/\b16 DE JULIO\b/, 'JULIO')) && clavePu(l).length > 2 ? l : ''; };
 // hacen falta 5 días para tomar un nombre como puesto; si la planilla dice "puesto" o "destacamento", alcanza con uno
 let PUE = null; function puestos(PL) { // cpr -> puesto -> móviles, días y choferes; y legajo -> días en que fue chofer, con su puesto
   if (PUE && PUE.PL === PL && PUE.n === (PL || []).length && PUE.can === CANON.size) return PUE; const P = new Map(), E = new Map(), l30 = iso(mas(new Date(), -30));

@@ -2,9 +2,12 @@
 // Puestos de vigilancia, destacamentos y postas que tiene a cargo cada CPR, con los efectivos que figuran en ellos y su lugar en el mapa.
 // Se juntan de cuatro lados: la planilla diaria de móviles, el vademécum, las planillas de personal y lo que se cargue a mano
 S.pv = { f: {}, m: '' };
-// ubicación de parajes y localidades: Georef, Servicio de Normalización de Datos Geográficos de Argentina (apis.datos.gob.ar)
-const LUGAR_PV = { Azul: { ARIEL: [-36.5314, -59.9218], CACHARI: [-36.3767, -59.5046], CHILLAR: [-37.3128, -59.9852], JULIO: [-37.2005, -60.1647], 'PABLO ACOSTA': [-37.16, -59.6523], 'MARTIN FIERRO': [-37.2326, -59.8238], 'VICENTE PEREDA': [-36.6986, -59.7823], PARISH: [-36.5182, -59.6327], SHAW: [-36.6237, -59.7266], LAZZARINO: [-36.9201, -59.72], 'ARROYO DE LOS HUESOS': [-37.0214, -59.5631], 'BOCA DE LA SIERRA': [-37.0699, -59.7631], CAMPODONICO: [-36.3479, -59.7929], 'CUATRO CAMINOS': [-36.446, -59.3655], MIRAMONTE: [-36.3088, -59.4359], NIEVES: [-36.8287, -59.9903], 'SANTA CLARA': [-36.5005, -59.2343], PROTEGIDA: [-37.165, -60.0574], 'MANANTIALES DE PEREDA': [-37.0507, -59.9458] } };
 const clavePV = s => clavePu(mayus(s || '').replace(/["“”']/g, '')), fichaPV = (c, k) => `PV|${c}|${k}`, NO_PV = /VIAL|INFANTERIA|BOMBEROS|MONTADA|CABALLERIA/;
+// el paraje donde queda un puesto, por el nombre. Si en el partido hay dos que podrían ser, no se elige ninguno
+const LUG_PV = new Map(); function lugarPV(c, k) {
+  if (!LUG_PV.has(c)) LUG_PV.set(c, Object.entries(PARAJES[c] || {}).map(([n, p]) => ({ k: clavePV(n), p })).filter(x => x.k.length > 2)); const l = LUG_PV.get(c), y = l.filter(x => x.k === k); if (y.length === 1) return y[0].p; if (y.length || k.length < 5) return null;
+  const z = l.filter(x => x.k.endsWith(' ' + k) || x.k.startsWith(k + ' ') || k.startsWith(x.k + ' ') && x.k.length > 4); return z.length === 1 ? z[0].p : null;
+}
 function puestosDe(c) { // [{ k, n, cpr, ef, movil, ult, vade, p: [lat, lon], dePos, tel, mano }]
   const M = new Map(), da = (n, k = clavePV(n)) => { if (k.length < 3) return null; let x = M.get(k) || [...M.values()].find(y => y.k.length > 4 && k.length > 4 && (y.k.startsWith(k + ' ') || k.startsWith(y.k + ' '))); if (!x) M.set(k, x = { k, n, cpr: c, ef: new Map(), de: new Set(), vade: [] }); return x; }, lim = iso(mas(new Date(), -60));
   const suma = (x, l, n, t, f) => { l = legC(l); const y = x.ef.get(l) || { l, n, q: [], f: '' }; if (!y.q.includes(t)) y.q.push(t); if ((f || '') > y.f) y.f = f; x.ef.set(l, y); };
@@ -16,7 +19,7 @@ function puestosDe(c) { // [{ k, n, cpr, ef, movil, ult, vade, p: [lat, lon], de
   for (const [l, v] of Object.entries(ZF)) for (const d of v) { const m = /^(?:puesto|destacamento|posta)\s+(?:de vigilancia\s+)?(.+)$/i.exec(d.d || ''), h = iso(new Date()); if (!m || d.a > h || d.b && d.b < h) continue; const k = clavePV(m[1]), x = [...M.values()].find(y => y.k === k); if (x) suma(x, l, (GENTE && GENTE.por.get(legC(l)) || {}).n || legT(l), 'confirmado a mano', d.a); }
   const pal = t => mayus(t || '').split(/[^A-ZÑ]+/).filter(w => w.length > 3); for (const x of M.values()) if (x.enc) { const w = pal(x.enc), y = [...x.ef.values()].find(z => pal((GENTE && GENTE.por.get(z.l) || {}).n || z.n).filter(q => w.includes(q)).length > 1); if (y) y.q.unshift('encargado según el vademécum'); else x.ef.set('', { l: '', n: x.enc, q: ['encargado según el vademécum'], f: '' }); x.vade = x.vade.filter(t => !t.startsWith('Encargado:')); }
   for (const [clave, f] of Object.entries(S.pv.f)) { const [, cp, k] = clave.split('|'); if (cp !== c) continue; let j = {}; try { j = JSON.parse(f.campo || '{}'); } catch { continue; } if (!j.n && !j.baja && !f.lat) continue; if (j.baja) { for (const [q, x] of M) if (x.k === k) M.delete(q); continue; } const x = da(j.n || titL(k), k); if (!x) continue; if (j.n) { x.n = j.n; x.de.add('cargado a mano'); } if (f.telefono) x.tel = f.telefono; if (f.lat) { x.p = [f.lat, f.lon]; x.dePos = 'puesta a mano'; } }
-  for (const x of M.values()) if (!x.p) { const L = LUGAR_PV[c] || {}, y = L[x.k] || (CARTO.localidades || []).filter(z => clavePV(z[0]) === x.k).map(z => [z[1], z[2]])[0]; if (y) { x.p = y; x.dePos = 'aproximada: la de la localidad o paraje'; } }
+  for (const x of M.values()) if (!x.p) { const y = lugarPV(c, x.k) || (CARTO.localidades || []).filter(z => clavePV(z[0]) === x.k).map(z => [z[1], z[2]])[0]; if (y) { x.p = y; x.dePos = 'aproximada: la del paraje o estación en el registro oficial'; } }
   return [...M.values()].sort((a, b) => a.n.localeCompare(b.n));
 }
 const titL = s => String(s || '').toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
