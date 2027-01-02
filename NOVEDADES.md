@@ -1,3 +1,5 @@
+- Corregido: al acercar el mapa, el icono de los efectivos sin patrullero se veía como un recuadro blanco
+- Dos órdenes que disponen exactamente lo mismo, o la misma recibida dos veces, ya no duplican móviles ni efectivos en el mapa. La ventana nombra a las dos
 - Mapa: los móviles de operativo se ven con un patrullero con la baliza titilando en lugar de un círculo, y los efectivos sin patrullero, con un policía de uniforme. El signo de pregunta indica que la ubicación es aproximada, y el de exclamación, que el CPR suspendió el operativo. La referencia está abajo del mapa
 - En los refuerzos, los efectivos del CPR que no aporta móvil tienen su propio icono
 - Corregido: la lectura de los vademécum quedaba trabada. Un archivo que no se podía bajar frenaba a los demás y volvía a empezar. Ahora cada mail queda anotado al terminar, el que falla tres veces se saltea y se baja solo el último vademécum de cada CPR. Vale también para órdenes, C.O.P. y listados
