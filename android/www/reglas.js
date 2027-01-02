@@ -318,7 +318,7 @@ window.REGLAS = {
   [
    "Infracción de tránsito",
    "TR",
-   "24\\.?449|TRANSITO|ART\\w*\\.?\\s*(?:40|48|77)\\s*INC",
+   "24\\.?449|13\\.?927|\\b532\\s*/\\s*(?:20)?09\\b|\\bV\\.?\\s?T\\.?\\s?V\\b|(?:VERIFICACION|REVISION)\\s+TECNICA|TRANSITO|ART\\w*\\.?\\s*(?:40|48|77)\\s*INC",
    true
   ],
   [
@@ -392,5 +392,7 @@ window.REGLAS = {
   ]
  ],
  "policia": "\\bPOLICIA|\\bPOLICIAL|NUMERARI",
- "robo_l": "(?:PROPIN|PROVOC|CAUS|OCASION)\\w*\\s+[^.;\\n]{0,40}?(?:LESION|HERIDAS?\\b|GOLPES?\\b|TRAUMAT)|(?<!NO )(?<!SIN )\\bGOLPE(?:A|AN|ARON|ANDO|ADO|ADA|ADOS)\\w*\\s+(?:(?:BRUTAL|SALVAJE|FISICA)MENTE\\s+)?(?:A|AL|EN\\s+(?:LA\\s+CABEZA|EL\\s+ROSTRO|LA\\s+CARA))\\b"
+ "robo_l": "(?:PROPIN|PROVOC|CAUS|OCASION)\\w*\\s+[^.;\\n]{0,40}?(?:LESION|HERIDAS?\\b|GOLPES?\\b|TRAUMAT)|(?<!NO )(?<!SIN )\\bGOLPE(?:A|AN|ARON|ANDO|ADO|ADA|ADOS)\\w*\\s+(?:(?:BRUTAL|SALVAJE|FISICA)MENTE\\s+)?(?:A|AL|EN\\s+(?:LA\\s+CABEZA|EL\\s+ROSTRO|LA\\s+CARA))\\b",
+ "papeles": "(?:\\bSIN\\b|\\bCAREC\\w*|\\bFALTA\\b|\\bFALTANTE|\\bNO\\s+(?:POSE\\w*|TEN\\w*|TIEN\\w*|EXHIB\\w*|PRESENT\\w*|CONTA\\w*|CUENT\\w*|PORTA\\w*|ACREDIT\\w*))[^.;\\n]{0,70}(?:\\bV\\.?\\s?T\\.?\\s?V\\b\\.?|(?:VERIFICACION|REVISION)\\s+TECNICA|LICENCIA\\s+(?:NACIONAL\\s+|HABILITANTE\\s+)?(?:DE\\s+|PARA\\s+)CONDUCIR|CEDULA\\s+(?:VERDE|AZUL|DE\\s+IDENTIFICACION)|SEGURO\\s+(?:OBLIGATORIO|AUTOMOTOR|VIGENTE|DEL\\s+VEHICULO))|(?:\\bV\\.?\\s?T\\.?\\s?V\\b\\.?|(?:VERIFICACION|REVISION)\\s+TECNICA|LICENCIA\\s+(?:NACIONAL\\s+|HABILITANTE\\s+)?(?:DE\\s+|PARA\\s+)CONDUCIR|CEDULA\\s+(?:VERDE|AZUL|DE\\s+IDENTIFICACION)|SEGURO\\s+(?:OBLIGATORIO|AUTOMOTOR|VIGENTE|DEL\\s+VEHICULO))[^.;\\n]{0,50}\\bVENCID|\\bVENCID\\w*[^.;\\n]{0,40}(?:\\bV\\.?\\s?T\\.?\\s?V\\b\\.?|(?:VERIFICACION|REVISION)\\s+TECNICA|LICENCIA\\s+(?:NACIONAL\\s+|HABILITANTE\\s+)?(?:DE\\s+|PARA\\s+)CONDUCIR|CEDULA\\s+(?:VERDE|AZUL|DE\\s+IDENTIFICACION)|SEGURO\\s+(?:OBLIGATORIO|AUTOMOTOR|VIGENTE|DEL\\s+VEHICULO))",
+ "penal": "\\bC\\.?\\s?P\\b(?!\\.?\\s?R)|CODIGO\\s+PENAL|\\bFALSIFIC|\\bADULTER|\\bDELITO"
 };

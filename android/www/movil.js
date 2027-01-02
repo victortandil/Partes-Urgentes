@@ -2,7 +2,7 @@
 // App del celular: lee la casilla por su cuenta, con el lector instalado en la cuenta de Google,
 // interpreta los partes en el teléfono y los guarda cifrados. No depende de la PC ni de otro servidor.
 const N = window.Nativo || null, NP = window.NativoPantalla || null, EN_PRUEBA = N ? N.prueba() : !!window.__prueba;
-const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 11, VERSION_LECTOR = 4; // VERSION: del lector de partes
+const VERSION_APP = N ? N.version() : '0.0.0', REPO = 'victortandil/Partes-Urgentes', VERSION = 12, VERSION_LECTOR = 4; // VERSION: del lector de partes
 const guardado = { leer: k => N ? N.leer(k) : localStorage.getItem('s-' + k), poner: (k, v) => N ? N.guardar(k, v) : v === null ? localStorage.removeItem('s-' + k) : localStorage.setItem('s-' + k, v) };
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let VIN = null; // vínculo con el lector: dirección, clave, nombre y casilla. mas: las otras casillas de la dependencia
@@ -155,7 +155,7 @@ async function pedirA(t, d0, b) {
   throw ult;
 }
 // por la casilla también pasan planillas, radiogramas y mails de otras dependencias
-const RUIDO = /PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b/, SENAL = /\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA/;
+const RUIDO = /PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN(?:ES)?\s+(?:DE\s+)?SERV|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b/, SENAL = /\bP\.?\s?U\b|PARTE\s+URG|INFRAC|ABIGEATO|HURTO|\bROBO|ILICITO|DENUNCIA/;
 const VELOC = /EXCES\w*.{0,20}VELOC/;
 const LIC = /SANCION|APERCIB|J\.?P\.?K|LICENCIA|ASIST|\bR\.?A\.?T\b|\bR\.?M\.?H\b|CASAM|MATRIM|DONACI/;
 function interesa(m) {

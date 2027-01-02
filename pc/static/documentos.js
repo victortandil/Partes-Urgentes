@@ -3,7 +3,8 @@
 // La casilla se consulta con el mismo lector de Google; acá se interpreta y se guarda solo lo que hace falta.
 const Citas = (() => {
   const NUM = '(?:N(?:RO|UMERO)?[.°º: ]*)*', rom = s => { const v = { I: 1, V: 5, X: 10 }; let n = 0; for (let i = 0; i < s.length; i++) n += v[s[i]] < (v[s[i + 1]] || 0) ? -v[s[i]] : v[s[i]]; return n; }, am = s => !s ? 0 : /^\d/.test(s) ? +s : rom(s), a2 = s => String(s).slice(-2);
-  const OS = `(?:\\bO\\.? ?S\\b\\.?|\\bORD(?:EN(?:ES)?)?\\.? ?(?:DE )?(?:SERVICIO|SCIO|SERV)\\b\\.?|\\bO\\. ?(?:DE )?SCIO\\b\\.?)[\\s:]*${NUM}(\\d{1,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b(?:[\\s,.;(-]*(?:AMPLIACION|AMPLIATORIA|AMPL|AMP|AML)[\\s.:]*${NUM}(\\d{1,2}|[IVX]{1,5})\\b)?`;
+  const OS = `(?:\\bO\\.? ?S\\b\\.?|\\bORD(?:EN(?:ES)?)?\\.? ?(?:DE )?(?:SERV[A-Z]{0,7}|SCIO)\\b\\.?|\\bO\\. ?(?:DE )?SCIO\\b\\.?)[\\s:]*${NUM}((?:[0O]{2}\\s*-\\s*)?\\d{1,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b(?:[\\s,.;(-]*(?:AMPLIACION|AMPLIATORIA|AMPL|AMP|AML)[\\s.:]*${NUM}(\\d{1,2}|[IVX]{1,5})\\b)?`;
+  const osN = n => { const p = /^[0O]{2}\s*-\s*(\d+)/.exec(n); return p ? '00-' + p[1].padStart(3, '0') : +n; }; // la Superintendencia numera 00-046/26: no es la 46 de un CPR
   const COP = `(?:\\bC\\. ?O\\. ?P\\b\\.?|\\bCOP\\b\\.?)[\\s:"“”]*(?:SECRETARIA[\\s:.]*)?${NUM}(?!20\\d\\d\\s*[/-]\\s*20\\d\\d)(\\d{1,4} ?[.-]? ?L\\.? ?O\\b\\.?|(?:\\d\\d|IC) ?- ?\\d{1,4}|\\d{3,4})\\s*[/-]\\s*(20\\d\\d|\\d\\d)\\b`, copId = (n, a) => { const lo = /^(\d+)\W*L/.exec(n), p = /^(?:(\d\d|IC)\W*-\W*)?(\d+)$/.exec(n.trim()); return (lo ? `${+lo[1]}-LO` : p ? `${p[1] ? p[1] + '-' : ''}${String(+p[2]).padStart(3, '0')}` : n.replace(/\s/g, '')) + '/' + a2(a); }, DM = `(?:\\bD\\. ?M\\. ?P\\. ?T\\b\\.?|\\bDMPT\\b)[\\s:_]*${NUM}(\\d{2,5})(?:\\s*/\\s*(20\\d\\d|\\d\\d))?\\b`, CIE = '\\bCIE\\b(?: ?-? ?10)?[\\s:.\\-–"“(]{0,8}([A-TV-Z]) ?(\\d\\d)(?:\\.?(\\d))?\\b';
   const L_NOR = `\\b(?:LEY|DECRETO[\\s-]+LEY|DEC\\.?[\\s-]*LEY)\\b\\s*(?:DE TRANSITO|NACIONAL|PROVINCIAL|RURAL|NAC\\.|PCIAL\\.|PROV\\.)?[\\s:]*${NUM}(\\d{1,2}[.,]?\\d{3})\\b`;
   const anioR = m => `R${+m[1]}/${m[2].length === 2 ? (+m[2] > 40 ? '19' : '20') + m[2] : m[2]}`;
@@ -44,22 +45,25 @@ const Citas = (() => {
     }
   }
   function* todas(q) {
-    for (const m of q.matchAll(new RegExp(OS, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 'o', id: `${+m[1]}/${a2(m[2])}|${am(m[3])}` };
+    for (const m of q.matchAll(new RegExp(OS, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 'o', id: `${osN(m[1])}/${a2(m[2])}|${am(m[3])}` };
     for (const m of q.matchAll(new RegExp(COP, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 'k', id: copId(m[1], m[2]) };
     for (const m of q.matchAll(new RegExp(DM, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 't', id: `${+m[1]}${m[2] ? '/' + a2(m[2]) : ''}` };
     for (const m of q.matchAll(new RegExp(CIE, 'g'))) yield { i: m.index, f: m.index + m[0].length, t: 'x', id: m[1] + m[2] + (m[3] || '') };
     for (const a of articulos(q)) yield { i: a.i, f: a.f, t: 'l', id: [a.k, a.n + (a.b ? ' ' + a.b : ''), a.inc].join('|') };
   }
   const uno = (rx, s) => { const m = new RegExp(rx).exec(mayus(s)); return m; };
-  return { todas, articulos, leyesDe, leyDe: q => leyEn(q), os: s => { const m = uno(OS, s); return m && { nro: `${+m[1]}/${a2(m[2])}`, am: am(m[3]) }; }, cop: s => { const m = uno(COP, s); return m && copId(m[1], m[2]); }, copId };
+  return { todas, articulos, leyesDe, leyDe: q => leyEn(q), os: s => { const m = uno(OS, s); return m && { nro: `${osN(m[1])}/${a2(m[2])}`, am: am(m[3]) }; }, cop: s => { const m = uno(COP, s); return m && copId(m[1], m[2]); }, copId };
 })();
 const cprEn = s => Recursos.cprDe(s), DIAS_S = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 
 // ---------------------------------------------------------------- de cada documento, lo que sirve
 const Papel = (() => {
   const una = s => (s || '').replace(/\s+/g, ' ').trim(), tras = (t, rx, max) => { const m = rx.exec(t); return m ? una(m[1]).slice(0, max) : ''; };
+  // "de las 08:00 horas del sábado 10 a las 08:00 horas del martes 13 de octubre": el primer día va sin mes, y si es mayor que el último es del mes anterior
+  const SEM = '(?:DIA )?(?:(?:LUNES|MARTES|MIERCOLES|JUEVES|VIERNES|SABADO|DOMINGO),? )?', RX_DES = new RegExp(`\\bDEL? ${SEM}(\\d{1,2})[°º]?,? (?:A|HASTA) (?:LAS )?\\d{1,2}(?:[:.]\\d\\d)? ?(?:HORAS|HS|H)?\\.? DEL? ${SEM}(\\d{1,2})[°º]? DEL? [A-Z]`);
+  const desdeSin = (q, fin) => { const m = RX_DES.exec(q.replace(/\s+/g, ' ')); if (!m || !fin || +m[2] !== +fin.slice(8)) return ''; const f = new Date(+fin.slice(0, 4), +fin.slice(5, 7) - 1 - (+m[1] > +m[2] ? 1 : 0), +m[1]); return iso(f); };
   function rango(t, rec) { // desde y hasta cuándo rige
-    const q = mayus(t), F = Agenda.fechas(t, rec).map(x => x.f).sort(); if (!F.length) return ['', '']; const d = /\b(?:DEL?|DESDE EL)(?: DIA)? (\d{1,2})[°º]? (?:AL?|HASTA EL)(?: DIA)? \d{1,2}[°º]? DE /.exec(q); if (d) return [F[0].slice(0, 8) + d[1].padStart(2, '0'), F[F.length - 1]]; return [F[0], F[F.length - 1]];
+    const q = mayus(t), F = Agenda.fechas(t, rec).map(x => x.f).sort(); if (!F.length) return ['', '']; const d = /\b(?:DEL?|DESDE EL)(?: DIA)? (\d{1,2})[°º]? (?:AL?|HASTA EL)(?: DIA)? \d{1,2}[°º]? DE /.exec(q); if (d) return [F[0].slice(0, 8) + d[1].padStart(2, '0'), F[F.length - 1]]; return [desdeSin(q, F[0]) || F[0], F[F.length - 1]];
   }
   function orden(t, asunto, rec) {
     const k = Citas.os(t.slice(0, 700)) || Citas.os(asunto); if (!k) return null; t = t.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n'); const q = mayus(t), i = q.search(/TIEMPO DE EJECUCION|\nFECHA\s*:/), j = i < 0 ? -1 : q.slice(i).search(/\n(?:\d+\. ?)?(?:AMBITO|SITUACION)/), blo = i < 0 ? t.slice(0, 1500) : t.slice(i, j < 0 ? i + 500 : i + j), [a, b] = rango(blo, rec), amb = tras(t, /[ÁA]MBITO[^:\n]{0,20}:\s*\n?([^\n]{3,300})/i, 300), cs = Lector_CPRS.filter(c => new RegExp('\\b' + mayus(c) + '\\b').test(q)), lugs = [];
@@ -92,7 +96,7 @@ const Papel = (() => {
     function partir(l) { const m = /^(.{4,90}?)(?:\s*:\s*|\s*[-–]\s*(?=TITULAR|TITTULAR|GERENTE|RESPONSABLE|REPRESENTANTE|PRESIDENTE|TEL|SITO|SITA|CALLE|AVENIDA|RUTA|AV\.|DIRECTORA?|JEFE)|,\s*(?=UBICAD|SIT[OA])|\s+(?=SIT[OA] EN))(.*)$/i.exec(l); if (m) nuevo(m[1], m[2]); else nuevo(l, ''); }
     return r.filter(x => x.t || x.d.length).filter((x, i, a) => !(x.t && !x.d.length && x.t.length < 9)).slice(0, 400);
   }
-  return { orden, anexo, dmpt, vademecum, G };
+  return { desdeSin, orden, anexo, dmpt, vademecum, G };
 })();
 const Lector_CPRS = CPRS_P;
 
@@ -162,7 +166,7 @@ AL_ARMAR.push(() => { if (leerDocs.puesto) return; leerDocs.puesto = true; setTi
 
 // ---------------------------------------------------------------- leyes: el texto oficial, bajado de la página del Estado y guardado
 const GBA = 'https://normas.gba.gob.ar/documentos/', INFO = 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/', ARG = 'https://www.argentina.gob.ar/normativa/nacional/norma-';
-const LEYES = { 18284: ['Código Alimentario (Ley 18.284)', 'https://www.argentina.gob.ar/normativa/nacional/ley-18284-21841/texto'], 24449: ['Ley 24.449, de Tránsito', INFO + '0-4999/818/texact.htm'], 11179: ['Código Penal', INFO + '15000-19999/16546/texact.htm'], 23737: ['Ley 23.737, de Estupefacientes', INFO + '0-4999/138/texact.htm'], 22421: ['Ley 22.421, de Conservación de la Fauna', 'https://www.cms.int/sites/default/files/document/cms_nlp_arg_ley_22421_1981.pdf'], 27330: ['Ley 27.330, de Carreras de Perros', 'https://www.argentina.gob.ar/normativa/nacional/ley-27330-268503/texto'], 14346: ['Ley 14.346, de Maltrato Animal', INFO + '150000-154999/153011/norma.htm'], 8031: ['Decreto-Ley 8.031/73, Código de Faltas', GBA + 'ZBOPDhkV.html'], 10081: ['Decreto-Ley 10.081/83, Código Rural', GBA + '0Y6brfdx.html'], 8785: ['Decreto-Ley 8.785/77, de Faltas Agrarias', GBA + 'yBeE1F7B.html'], 10891: ['Ley 10.891, Guía Única de Traslado', GBA + '0XR8LCaB.html'], 11922: ['Código Procesal Penal de la Provincia', GBA + 'V9OGJUPx.html'], 13982: ['Ley 13.982, del Personal de las Policías', GBA + '0vlPrFeB.html'], 'D1050/09': ['Decreto 1.050/09, reglamentario de la Ley 13.982', GBA + '7DnLACZ6.html'], 'R503/2022': ['Resolución SENASA 503/2022', ARG + '370218/texto'], 'R723/2025': ['Resolución SENASA 723/2025', ARG + '417744/texto'], 'R806/2025': ['Resolución SENASA 806/2025', 'https://www.boletinoficial.gob.ar/detalleAviso/primera/333235/20251022'] };
+const LEYES = { 'D532/09': ['Decreto 532/09, Anexo V, de faltas de tránsito de la Provincia', 'https://normas.gba.gob.ar/documentos/B3yPzhj0.html'], 18284: ['Código Alimentario (Ley 18.284)', 'https://www.argentina.gob.ar/normativa/nacional/ley-18284-21841/texto'], 24449: ['Ley 24.449, de Tránsito', INFO + '0-4999/818/texact.htm'], 11179: ['Código Penal', INFO + '15000-19999/16546/texact.htm'], 23737: ['Ley 23.737, de Estupefacientes', INFO + '0-4999/138/texact.htm'], 22421: ['Ley 22.421, de Conservación de la Fauna', 'https://www.cms.int/sites/default/files/document/cms_nlp_arg_ley_22421_1981.pdf'], 27330: ['Ley 27.330, de Carreras de Perros', 'https://www.argentina.gob.ar/normativa/nacional/ley-27330-268503/texto'], 14346: ['Ley 14.346, de Maltrato Animal', INFO + '150000-154999/153011/norma.htm'], 8031: ['Decreto-Ley 8.031/73, Código de Faltas', GBA + 'ZBOPDhkV.html'], 10081: ['Decreto-Ley 10.081/83, Código Rural', GBA + '0Y6brfdx.html'], 8785: ['Decreto-Ley 8.785/77, de Faltas Agrarias', GBA + 'yBeE1F7B.html'], 10891: ['Ley 10.891, Guía Única de Traslado', GBA + '0XR8LCaB.html'], 11922: ['Código Procesal Penal de la Provincia', GBA + 'V9OGJUPx.html'], 13982: ['Ley 13.982, del Personal de las Policías', GBA + '0vlPrFeB.html'], 'D1050/09': ['Decreto 1.050/09, reglamentario de la Ley 13.982', GBA + '7DnLACZ6.html'], 'R503/2022': ['Resolución SENASA 503/2022', ARG + '370218/texto'], 'R723/2025': ['Resolución SENASA 723/2025', ARG + '417744/texto'], 'R806/2025': ['Resolución SENASA 806/2025', 'https://www.boletinoficial.gob.ar/detalleAviso/primera/333235/20251022'] };
 const nomLey = k => LEYES[k] ? LEYES[k][0] : /^O/.test(k) ? Ordenanzas.nom(k) : /^R/.test(k) ? `Resolución ${k.slice(1)}` : /^D/.test(k) ? `Decreto ${k.slice(1)}` : `Ley ${k.replace(/\B(?=(\d{3})+$)/g, '.')}`;
 const Ley = (() => {
   function texto(h) { const t = h.replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '').replace(/[\r\n\t]+/g, ' ').replace(/<br[^>]*>|<\/(?:p|div|li|tr|h\d|table)>/gi, '\n').replace(/<[^>]+>/g, ''); return new DOMParser().parseFromString(t.replace(/</g, '&lt;'), 'text/html').documentElement.textContent.replace(/[ \u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); }

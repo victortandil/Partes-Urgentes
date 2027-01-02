@@ -398,6 +398,10 @@ def detectar_cpr(*textos):
 _D, _C, _O = False, True, None
 # Robo calificado: lo dice la carátula, el extracto o la modalidad (arts. 165 a 167 del Código Penal). No cuenta una captura, un hallazgo o un pedido de secuestro por un robo ajeno
 _LIB = r"PRIV\w*\.?\s+(?:ILEG\w*\.?\s+)?(?:(?:DE|LA|A|SU)\s+){0,3}LIBERTAD"
+# el relato dice que faltaba o estaba vencido un papel del vehículo o del conductor
+_PAPEL = r"(?:\bV\.?\s?T\.?\s?V\b\.?|(?:VERIFICACION|REVISION)\s+TECNICA|LICENCIA\s+(?:NACIONAL\s+|HABILITANTE\s+)?(?:DE\s+|PARA\s+)CONDUCIR|CEDULA\s+(?:VERDE|AZUL|DE\s+IDENTIFICACION)|SEGURO\s+(?:OBLIGATORIO|AUTOMOTOR|VIGENTE|DEL\s+VEHICULO))"
+_PAPELES_T = r"(?:\bSIN\b|\bCAREC\w*|\bFALTA\b|\bFALTANTE|\bNO\s+(?:POSE\w*|TEN\w*|TIEN\w*|EXHIB\w*|PRESENT\w*|CONTA\w*|CUENT\w*|PORTA\w*|ACREDIT\w*))[^.;\n]{0,70}" + _PAPEL + "|" + _PAPEL + r"[^.;\n]{0,50}\bVENCID|\bVENCID\w*[^.;\n]{0,40}" + _PAPEL
+_PENAL_T = r"\bC\.?\s?P\b(?!\.?\s?R)|CODIGO\s+PENAL|\bFALSIFIC|\bADULTER|\bDELITO"
 _ROBO_C = (r"^(?![\s\S]*(?:CAPTURA|COMPARENDO|PEDIDO|HALLAZGO|REQUISITORIA)[^\n]{0,90}\bROBO)[\s\S]*?(?:\bROBO\b(?:(?!\bHURTO|\bDANO|AMENAZA|ENCUBRIM|ABIGEAT)[^\n]){0,90}?(?:\bCALIFICADO|(?<=ROBO )CAL(?:IF)?\.|\bAGRAVADO|\bAGRAV\.|"
            r"(?:CON|USO\s+(?:DE|INDEBIDO\s+DE)|MEDIANTE|EMPLEO\s+DE|USANDO|PORTANDO)\s+(?:EL\s+|UN\s+|UNA\s+|USO\s+DE\s+){0,3}ARMAS?\b|MANO\s+ARMADA|EN\s+BANDA\b|DESPOBLADO|\bLESION|\bESCALAMIENTO|\bEFRACCION|\bHOMICIDIO|\bMUERTE|\b16[567]\b(?!\s*(?:TER|QUATER|QUINQUIES))|" + _LIB + r")|"
            r"(?:" + _LIB + r"|\bLESIONES)[^\n]{0,60}\bROBO\b|\bASALTO\s+(?:A|EN|CON)\b)")
@@ -439,7 +443,7 @@ _TIPOS = [
     ("Código Rural", "CR", r"10\.?081|CODIGO\s+RURAL", _C),
     ("Infracción SENASA", "SE", r"SENASA|723\s*/\s*(?:20)?25|806\s*[/\-]\s*(?:20)?25|503\s*/\s*(?:20)?22|134\s*/\s*(?:20)?[12]\d|LAVADO|TRANSITO\s+DE\s+(?:HACIENDA|ANIMALES)", _C),
     ("Siniestro vial", "SV", r"ACCIDENTE|SINIESTRO|COLISION|VUELCO|DESPISTE", _O),
-    ("Infracción de tránsito", "TR", r"24\.?449|TRANSITO|ART\w*\.?\s*(?:40|48|77)\s*INC", _C),
+    ("Infracción de tránsito", "TR", r"24\.?449|13\.?927|\b532\s*/\s*(?:20)?09\b|\bV\.?\s?T\.?\s?V\b|(?:VERIFICACION|REVISION)\s+TECNICA|TRANSITO|ART\w*\.?\s*(?:40|48|77)\s*INC", _C),
     ("Contravención municipal", "CM", r"ORDENANZA|CODIGO\s+(?:DE\s+FALTAS\s+|CONTRAVENCIONAL\s+)?MUNICIPAL|FALTAS?\s+MUNICIPAL|INF\w*\.?\s+MUNICIPAL", _C),
     ("Infracción de alimentos", "AL", r"CODIGO\s+ALIMENT|\bC\s?\.\s?A\s?\.?\s?A\b|\bCAA\b(?!\s*\d)|\b18\.?284\b|\b2\.?126\s*/\s*(?:19)?71|LEY[^\n]{0,12}\b11\.?123\b|MANIPULA\w*\s+(?:DE\s+)?ALIMENT|BROMATOLOG", _C),
     ("Otros", "OT", r"(?!)", _O),
@@ -664,7 +668,7 @@ def es_lista(x):
 
 def es_orden(n):
     """Una orden de servicio también trae IPP, fiscalía y relato: se la reconoce por los títulos que un parte nunca tiene."""
-    return len({re.sub(r"\s+", " ", x) for x in re.findall(r"TIEMPO\s+DE\s+EJECUCION|AMBITO\s+JURISDICCIONAL|PERSONAL\s+Y\s+MEDIOS\s+(?:AFECTADOS|SOLICITADOS)|INSTRUCCIONES\s+DE\s+COORDINACION|DISPOSICION\s+OPERATIVA|JEFE\s+DEL\s+SERVICIO|SUPERVISOR(?:ES)?\s+DEL?\s+(?:SERVICIO|OPERATIVO)", n)}) >= 3
+    return len({re.sub(r"\s+", " ", x) for x in re.findall(r"TIEMPO\s+DE\s+EJECUCION|AMBITO\s+JURISDICCIONAL|PERSONAL\s+Y\s+MEDIOS\s+(?:AFECTADOS|SOLICITADOS)|INSTRUCCIONES\s+DE\s+COORDINACION|DISPOSICION\s+OPERATIVA|JEFE\s+DEL\s+SERVICIO|SUPERVISOR(?:ES)?\s+DEL?\s+(?:SERVICIO|OPERATIVO)|AMBITO\s+DE\s+RESPONSABILIDAD|PRESENTE\s+ORDEN\s+DE\s+SERV", n)}) >= 3
 
 
 def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente=None):
@@ -798,6 +802,8 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     tipo = clasificar(calif, extracto, g("modalidad"))
     if tipo == "Otros" and "SENASA" in norm(g("juzgado") + g("ministerio")):
         tipo = "Infracción SENASA"
+    if tipo == "Otros" and re.search(_PAPELES_T, norm(libres["sintesis"])) and not re.search(_PENAL_T, norm(calif + "\n" + extracto)):  # citan una norma que no se reconoce, pero el relato dice que faltaban los papeles del vehículo
+        tipo = "Infracción de tránsito"
     if tipo == "Robo" and not re.search(r"CAPTURA|COMPARENDO|PEDIDO|HALLAZGO|REQUISITORIA", norm(calif + "\n" + extracto)):  # la carátula dice solo robo, pero el relato cuenta un arma usada, una privación de la libertad o golpes
         rs = norm(libres["sintesis"] or "")
         if re.search(_ROBO_C, norm(" ".join(("ROBO", g("modalidad"))))) or any(re.search(x, rs) for x in (_GRAVES[0][3], _GRAVES[1][3], _ROBO_L)):

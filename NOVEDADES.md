@@ -1,3 +1,6 @@
+- Infracciones por falta de VTV, de licencia o de papeles del vehículo: se clasifican como infracción de tránsito aunque citen otra norma, porque también se mira el relato
+- Se agregó el Decreto provincial 532/09, Anexo V, con las multas de tránsito de la Provincia. El artículo 39 es el de la VTV; la app lo da por válido y nombra también el artículo 34 de la ley 24.449
+- Las órdenes de servicio de la Superintendencia ("00-046-26") ya no entran como partes: pasan a Órdenes con su número y sus fechas, aunque el asunto esté mal escrito. Las que habían entrado como hechos se quitan solas
 - Corregido: no se leía el nombre del imputado o de la víctima cuando venía pegado al título ("Datos de imputados: APELLIDO NOMBRE"), sin dos puntos, o solo en el relato. También se separan el domicilio, la localidad y la ocupación cuando están en el mismo renglón. Lo ya guardado se corrige solo
 - El listado de operativos de cada CPR muestra uno solo por operativo, aunque lo dispongan dos órdenes
 - Registro de errores: si un vademécum no se puede leer, se anota el motivo y se avisa. A mano se pueden cargar de hasta 30 MB

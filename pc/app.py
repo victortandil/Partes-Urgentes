@@ -768,7 +768,7 @@ def sacar_ordenes():
     """Una sola vez: las órdenes de servicio que habían entrado como partes dejan de contarse como hechos."""
     c = abrir()
     try:
-        if cfg(c, "sin_ordenes"):
+        if cfg(c, "sin_ordenes") == 2:
             return
         campos = "COALESCE(extracto,'')||' '||COALESCE(sintesis,'')||' '||COALESCE(modalidad,'')||' '||COALESCE(calificacion,'')||' '||COALESCE(personal,'')"
         for h in c.execute(f"SELECT id,archivo,{campos} t FROM hechos WHERE editado=0 AND archivo IS NOT NULL AND ({campos} LIKE '%JURISDICCIONAL%' OR {campos} LIKE '%EJECUCI%' OR {campos} LIKE '%MEDIOS AFECTADOS%' OR {campos} LIKE '%COORDINACION%')").fetchall():
@@ -781,7 +781,7 @@ def sacar_ordenes():
                 c.execute("UPDATE definitivos SET hecho_id=NULL WHERE hecho_id=?", (h["id"],))
                 c.execute("DELETE FROM hechos WHERE id=?", (h["id"],))
                 c.execute("UPDATE correos SET resultado='orden',pendiente=0,hecho_id=NULL WHERE hecho_id=?", (h["id"],))
-        cfg_poner(c, "sin_ordenes", True)
+        cfg_poner(c, "sin_ordenes", 2)
         c.commit()
     finally:
         c.close()
@@ -812,7 +812,7 @@ def reclasificar():
     """Una vez por versión del lector: los partes sin tipo o con infracciones, y sin tocar, se vuelven a interpretar."""
     c = abrir()
     try:
-        if cfg(c, "tipos_v") == 9:
+        if cfg(c, "tipos_v") == 10:
             return
         # el nombre pegado al título no se leía, y la ocupación arrastraba "Estado" y "Tipo de imputado"
         for h in c.execute("SELECT DISTINCT h.id,h.archivo FROM hechos h JOIN personas p ON p.hecho_id=h.id WHERE h.archivo IS NOT NULL AND NOT COALESCE(h.editado,0) AND (COALESCE(p.nombre,'')='' OR p.ocupacion LIKE '%Tipo de%' OR p.domicilio LIKE '%Tipo de%')").fetchall():
@@ -858,7 +858,7 @@ def reclasificar():
                 n["calificacion"] = d["calificacion"]
             if n:
                 c.execute(f"UPDATE hechos SET {','.join(k + '=?' for k in n)},modificado=? WHERE id=?", [*n.values(), ahora(), h["id"]])
-        cfg_poner(c, "tipos_v", 9)
+        cfg_poner(c, "tipos_v", 10)
         c.commit()
     finally:
         c.close()

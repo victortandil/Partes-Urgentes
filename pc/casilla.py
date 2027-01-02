@@ -22,7 +22,7 @@ from perfil import PERFIL, cpr_en
 
 PRUEBA = os.environ.get("PARTES_PRUEBA_LECTOR", "")  # solo para las pruebas automáticas
 DIRECCION = re.compile(r"https://script\.google\.com/(?:a/macros/[\w.-]+/|macros/(?:u/\d+/)?)s/[\w-]{20,}/exec")
-RUIDO = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN DE SERVICIO|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b")
+RUIDO = re.compile(r"PLANIL|CHOFER|\bAVL\b|\bALV\b|RADIOGRAMA|\bRAD\b|CIRCULAR|ORDEN(?:ES)?\s+(?:DE\s+)?SERV|SUSPEN|(?:BAJA|SALIDA|VIAJE)\s+(?:DE\s+)?MOVIL|\bJPK\b|\bRAT\b")
 TANDA = 200  # mails por vuelta
 DIAS_PLANILLAS = 100  # planillas, cumplimientos y radiogramas: solo los recientes
 VERSION = 4  # la del código que se pega en Google; la 2 también entrega Excel la 3, el texto de las invitaciones, y la 4, quién contestó las órdenes
