@@ -28,14 +28,15 @@ window.REGLAS = {
  "persona": {
   "nombre": "(?:NOMBRES?\\s+Y\\s+APELLIDOS?|APELLIDOS?\\s+Y\\s+NOMBRES?|NOMBRES?|APELLIDOS?)(?:\\s*/\\s*RAZON\\s+SOCIAL)?",
   "nacionalidad": "NACIONALIDAD",
-  "nacimiento": "(?:FECHA|LUGAR\\s+Y\\s+FECHA)\\s+(?:DE\\s+)?NAC(?:IMIENTO|\\.)?",
+  "nacimiento": "(?:FECHA|LUGAR\\s+Y\\s+FECHA)\\s+(?:DE\\s+)?NAC(?:IMIENTO|\\.)?|F(?:EC)?\\.?\\s*NAC(?:IMIENTO|\\.)?",
   "dni": "D\\.?\\s?N\\.?\\s?I\\.?(?:\\s*/\\s*C\\.?U\\.?I\\.?[TL]\\.?)?(?:\\s*(?:NRO|N)\\s*[.°º]*)?|DOCUMENTO[^:\\n]{0,25}",
   "edad": "EDAD",
-  "domicilio": "DOMICILI(?:O|ADO)(?:\\s+REAL)?",
-  "localidad": "LOCALIDAD(?:\\s+Y\\s+PARTIDO)?|PARTIDO",
-  "ocupacion": "OCUPACION|PROFESION|OFICIO",
+  "domicilio": "DOMICILI(?:O|ADO)(?:\\s+REAL)?|DO?CLIO|DDO",
+  "localidad": "LOCALIDAD(?:\\s+Y\\s+PARTIDO)?|PARTIDO|DE",
+  "ocupacion": "OCUPACION|PROF(?:ESION)?|OFICIO",
   "apodo": "APODO|ALIAS",
-  "telefono": "TELEFONO|TEL|CELULAR"
+  "telefono": "TELEFONO|TEL|CELULAR",
+  "_otro": "SEXO|ESTADO(?:\\s+CIVIL)?|TIPO\\s+DE\\s+(?:IMPUTADO|VICTIMA|DENUNCIANTE|TESTIGO)|SITUACION|(?:N\\s*[.°º]*\\s*(?:DE\\s+)?)?LEGAJO|PROV(?:INCIA)?|PAIS|INSTRUCCION"
  },
  "rol": [
   [

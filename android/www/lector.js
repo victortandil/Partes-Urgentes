@@ -191,10 +191,24 @@ window.Lector = (() => {
     m = /^[^,;(\d\n]+/.exec(t); p.nombre = limpiar(m ? m[0].split(/\bD\.?N\.?I/i)[0] : '');
     return p.nombre.length > 4 && p.nombre.length < 80 ? p : null;
   }
+  // el nombre pegado al título ("Datos de imputados: PEREZ JUAN - Nacionalidad: ...") o sin dos puntos ("1-Nombre del infractor PEREZ JUAN")
+  const NO_NOM = /\b(?:DATOS|NOMBRES?|APELLIDOS?|NACIONALIDAD|EDAD|DOMICILIO|LOCALIDAD|PARTIDO|OCUPACION|DOCUMENTO|IMPUTAD\w*|VICTIMAS?|DENUNCIANTES?|INFRACTOR\w*|TESTIGOS?|CAUSANTES?|IGNORAD\w*|DESCONOC\w*|NO|SIN|SE|HECHO|ARGENTIN\w*|PERSONAS?|OTROS?|CPR|LEY|ART\w*)\b/, ROLES_T = R.rol.map(x => x[1]).join('|');
+  const ANTES_NOM = /^[\s\S]*\b(?:CIUDADAN[OA]S?|SR|SRA|SENOR|SENORA|MASCULINO|FEMENINO|QUIEN|CONDUCTOR\w*|CHOFER|IDENTIFICAD\w*|LLAMARSE|POR|CON|QUE|SER|AL?|EL|LLAMAD[OA]|JOVEN|MENOR|MAYOR|INFRACTOR\w*|IMPUTAD[OA]|DENUNCIANTE|PRODUCTOR|PROPIETARI[OA]|TITULAR|ENCARGAD[OA]|APREHENDID[OA])\b[\s.,:]*/;
+  const esNombre = s => { const n = norm(s), w = n.match(/[A-Z']+/g) || []; return w.length > 1 && w.length < 7 && w.filter(x => x.length > 2).length > 1 && !/[^A-Z' .,\-]/.test(n.trim()) && !NO_NOM.test(n); };
+  const RX_ROT = re(`^[\\s\\d.\\-)*•]*(NOMBRES?(?:\\s+Y\\s+APELLIDOS?)?\\s+(?:DEL?|DE\\s+LA)\\s+(?:${ROLES_T})[A-Z]*\\s*[:.]?)?[ \\t:.\\-]*([A-Z][A-Z' .,]{4,60}?)[\\s.,;\\-–—]*(?=(?:NACIONALIDAD|(?:C\\.?U\\.?I\\.?[TL]\\.?\\s*/\\s*)?D\\.?\\s?N\\.?\\s?I|C\\.?U\\.?I\\.?[TL]|EDAD|FECHA\\s+DE\\s+NAC|F(?:EC)?\\.?\\s?NAC)[^:\\n]{0,25}:)`, 'gm');
+  function conRotulo(t) { const n = norm(t); let r = '', pos = 0; for (const m of n.matchAll(RX_ROT)) if (esNombre(m[2])) { const i = m.index + m[0].indexOf(m[2], (m[1] ? m[0].indexOf(m[1]) + m[1].length : 0)); r += t.slice(pos, m.index) + '\nNombre: ' + t.slice(i, i + m[2].length) + '\n'; pos = m.index + m[0].length; } return r + t.slice(pos); }
+  function nombrePorDni(t, d) { // si el formulario trae el DNI y no el nombre, el relato suele decirlo
+    if (!/^\d{7,8}$/.test(d || '')) return ''; const n = norm(t);
+    for (const m of n.matchAll(re(`(?<!\\d)${d.slice(0, -6)}\\.?\\s?${d.slice(-6, -3)}\\.?\\s?${d.slice(-3)}(?!\\d)`, 'g'))) {
+      const i0 = Math.max(0, m.index - 130), a = /([A-Z][A-Z' ,]{4,90}?)[\s,.\-(]*(?:\(?\d{1,2}\)?\s*(?:ANOS)?)?[\s,.\-)]*(?:D\.?\s?N\.?\s?I\.?|DOCUMENTO)[\s:.]*(?:N(?:RO|UMERO)?[\s:.°º]*)?$/.exec(n.slice(i0, m.index)); if (!a) continue;
+      let s = t.slice(i0 + a.index, i0 + a.index + a[1].length); const c = ANTES_NOM.exec(norm(s)); s = limpiar(c ? s.slice(c[0].length) : s); const may = /(?:[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ']+[ ,]+)+[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ']+$/.exec(s); if (may && (!esNombre(s) || may[0].length < s.length)) s = may[0]; if (esNombre(s)) return s;
+    } return '';
+  }
   function personas(tit, t) {
+    t = conRotulo(t);
     const rol = (R.rol.find(([, rx]) => re(rx).test(tit)) || ['Otro'])[0], cs = campos(t, PER); let ps = [], a = null;
     for (let [c, v] of cs) {
-      v = limpiar(v.split('\n')[0]);
+      v = limpiar(v.split('\n')[0]); if (c[0] === '_') continue;
       if (!a || c === 'nombre' && 'nombre' in a) { a = { rol }; ps.push(a); }
       if (c === 'dni') { let d = v.replace(/\D/g, ''); if (d.length === 11 && ['20', '23', '24', '27'].includes(d.slice(0, 2))) d = d.slice(2, 10).replace(/^0+/, ''); if (d.length >= 6 && d.length <= 9) v = d; }
       else if (c === 'edad') v = (/\d{1,3}/.exec(v) || [''])[0]; else if (c === 'nacimiento') v = fecha(v)[0] || v;
@@ -238,6 +252,7 @@ window.Lector = (() => {
       }
     }
     const g = c => d[c].map(limpiar).find(Boolean) || '';
+    for (const p of ps) if (!p.nombre) { const x = nombrePorDni(t, p.dni); if (x) p.nombre = x; }
     telefonos(t, ps);
     if (!L.sintesis) { const l = t.split('\n').filter(p => p.length > 250); if (l.length) { L.sintesis = l.reduce((a, b) => b.length > a.length ? b : a).trim(); av.push('La síntesis no tenía título: se tomó el párrafo más largo'); } }
     L.sintesis = [L.sintesis, ...suel].filter(Boolean).join('\n\n');

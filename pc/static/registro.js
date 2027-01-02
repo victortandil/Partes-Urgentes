@@ -16,7 +16,7 @@ const Registro = (() => {
 const ES_RED = /conexi[oó]n|failed to fetch|networkerror|load failed|internet|ERR_|no responde|timed? ?out/i;
 // devuelve si fue una falla de la app; un corte de internet no lo es, pero también se anota
 function anotarFalla(e, donde) {
-  const m = String(e && e.message || e || ''), p = (String(e && e.stack || '').match(/[\w-]+\.js:\d+/g) || []).slice(0, 5).join(' < '); if (!m || /ResizeObserver|AbortError|aborted|interrupted|play\(\)/i.test(m)) return false;
+  const m = String(e && e.message || e || ''), p = (String(e && e.stack || '').match(/[\w-]+\.js:\d+/g) || []).slice(0, 5).join(' < '); if (!m || /ResizeObserver|AbortError|aborted|interrupted|play\(\)|Java object is gone/i.test(m)) return false;
   if (ES_RED.test(m)) { Registro.anotar('conexion', donde || 'app', m); return false; } console.warn('falla:', donde, m, p); Registro.anotar('falla', donde || 'app', m, p); return true;
 }
 const dondeR = () => { try { return S.vista; } catch { return 'arranque'; } };

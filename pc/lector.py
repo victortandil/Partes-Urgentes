@@ -240,14 +240,15 @@ _GENERAL = {
 _PERSONA = {
     "nombre": r"(?:NOMBRES?\s+Y\s+APELLIDOS?|APELLIDOS?\s+Y\s+NOMBRES?|NOMBRES?|APELLIDOS?)(?:\s*/\s*RAZON\s+SOCIAL)?",
     "nacionalidad": r"NACIONALIDAD",
-    "nacimiento": r"(?:FECHA|LUGAR\s+Y\s+FECHA)\s+(?:DE\s+)?NAC(?:IMIENTO|\.)?",
+    "nacimiento": r"(?:FECHA|LUGAR\s+Y\s+FECHA)\s+(?:DE\s+)?NAC(?:IMIENTO|\.)?|F(?:EC)?\.?\s*NAC(?:IMIENTO|\.)?",
     "dni": r"D\.?\s?N\.?\s?I\.?(?:\s*/\s*C\.?U\.?I\.?[TL]\.?)?(?:\s*(?:NRO|N)\s*[.°º]*)?|DOCUMENTO[^:\n]{0,25}",
     "edad": r"EDAD",
-    "domicilio": r"DOMICILI(?:O|ADO)(?:\s+REAL)?",
-    "localidad": r"LOCALIDAD(?:\s+Y\s+PARTIDO)?|PARTIDO",
-    "ocupacion": r"OCUPACION|PROFESION|OFICIO",
+    "domicilio": r"DOMICILI(?:O|ADO)(?:\s+REAL)?|DO?CLIO|DDO",
+    "localidad": r"LOCALIDAD(?:\s+Y\s+PARTIDO)?|PARTIDO|DE",
+    "ocupacion": r"OCUPACION|PROF(?:ESION)?|OFICIO",
     "apodo": r"APODO|ALIAS",
     "telefono": r"TELEFONO|TEL|CELULAR",
+    "_otro": r"SEXO|ESTADO(?:\s+CIVIL)?|TIPO\s+DE\s+(?:IMPUTADO|VICTIMA|DENUNCIANTE|TESTIGO)|SITUACION|(?:N\s*[.°º]*\s*(?:DE\s+)?)?LEGAJO|PROV(?:INCIA)?|PAIS|INSTRUCCION",  # no se guardan: cortan el dato anterior
 }
 _ROL = [("Imputado", r"IMPUTAD|CAUSANTE|INFRACTOR|CONTRAVENTOR|IDENTIFICAD|SINDICAD|SOSPECHOS|APREHENDID|DETENID"),
         ("Víctima", r"VICTIMA|DAMNIFICAD"), ("Denunciante", r"DENUNCIANTE"),
@@ -542,11 +543,55 @@ def _persona_libre(rol, texto):
     return p if 4 < len(p["nombre"]) < 80 else None
 
 
+_NO_NOMBRE = re.compile(r"\b(?:DATOS|NOMBRES?|APELLIDOS?|NACIONALIDAD|EDAD|DOMICILIO|LOCALIDAD|PARTIDO|OCUPACION|DOCUMENTO|IMPUTAD\w*|VICTIMAS?|DENUNCIANTES?|INFRACTOR\w*|TESTIGOS?|CAUSANTES?|IGNORAD\w*|DESCONOC\w*|NO|SIN|SE|HECHO|ARGENTIN\w*|PERSONAS?|OTROS?|CPR|LEY|ART\w*)\b")
+_ANTES_NOMBRE = re.compile(r"^.*\b(?:CIUDADAN[OA]S?|SR|SRA|SENOR|SENORA|MASCULINO|FEMENINO|QUIEN|CONDUCTOR\w*|CHOFER|IDENTIFICAD\w*|LLAMARSE|POR|CON|QUE|SER|AL?|EL|LLAMAD[OA]|JOVEN|MENOR|MAYOR|INFRACTOR\w*|IMPUTAD[OA]|DENUNCIANTE|PRODUCTOR|PROPIETARI[OA]|TITULAR|ENCARGAD[OA]|APREHENDID[OA])\b[\s.,:]*", re.S)
+
+
+def es_nombre(s):
+    """Dos a seis palabras, solo letras, y ninguna que sea un título del formulario."""
+    w = re.findall(r"[A-Z']+", norm(s))
+    return 2 <= len(w) <= 6 and sum(len(x) > 2 for x in w) >= 2 and not re.search(r"[^A-Z' .,\-]", norm(s).strip()) and not _NO_NOMBRE.search(norm(s))
+
+
+def con_rotulo(texto):
+    """El nombre pegado al título ('Datos de imputados: PEREZ JUAN - Nacionalidad: ...') o sin dos puntos ('1-Nombre del infractor PEREZ JUAN') queda como 'Nombre: PEREZ JUAN'."""
+    n, r, pos = norm(texto), [], 0
+    for m in re.finditer(r"^[\s\d.\-)*•]*(NOMBRES?(?:\s+Y\s+APELLIDOS?)?\s+(?:DEL?|DE\s+LA)\s+(?:%s)[A-Z]*\s*[:.]?)?[ \t:.\-]*([A-Z][A-Z' .,]{4,60}?)[\s.,;\-–—]*(?=(?:NACIONALIDAD|(?:C\.?U\.?I\.?[TL]\.?\s*/\s*)?D\.?\s?N\.?\s?I|C\.?U\.?I\.?[TL]|EDAD|FECHA\s+DE\s+NAC|F(?:EC)?\.?\s?NAC)[^:\n]{0,25}:)" % _ROLES, n, re.M):
+        if es_nombre(m[2]):
+            r += [texto[pos:m.start()], "\nNombre: ", texto[m.start(2):m.end(2)], "\n"]
+            pos = m.end()
+    return "".join(r) + texto[pos:]
+
+
+def nombre_por_dni(texto, dni):
+    """Si el formulario trae el DNI y no el nombre, el relato suele decirlo: 'ciudadano PEREZ JUAN DNI: 12.345.678'."""
+    if not re.fullmatch(r"\d{7,8}", dni or ""):
+        return ""
+    n = norm(texto)
+    for m in re.finditer(r"(?<!\d)" + dni[:-6] + r"\.?\s?" + dni[-6:-3] + r"\.?\s?" + dni[-3:] + r"(?!\d)", n):
+        a = re.search(r"([A-Z][A-Z' ,]{4,90}?)[\s,.\-(]*(?:\(?\d{1,2}\)?\s*(?:ANOS)?)?[\s,.\-)]*(?:D\.?\s?N\.?\s?I\.?|DOCUMENTO)[\s:.]*(?:N(?:RO|UMERO)?[\s:.°º]*)?$", n[max(0, m.start() - 130):m.start()])
+        if not a:
+            continue
+        ini = m.start() - len(n[max(0, m.start() - 130):m.start()]) + a.start(1)
+        s = texto[ini:ini + len(a[1])]
+        corte = _ANTES_NOMBRE.match(norm(s))
+        s = _limpiar(s[corte.end():] if corte else s)
+        may = re.search(r"(?:[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ']+[ ,]+)+[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ']+$", s)
+        if may and not es_nombre(s) or may and len(may[0]) < len(s):
+            s = may[0]
+        if es_nombre(s):
+            return s
+    return ""
+
+
 def leer_personas(titulo, texto):
+    texto = con_rotulo(texto)
     rol = next((r for r, rx in _ROL if re.search(rx, titulo)), "Otro")
     personas, actual = [], None
     for campo, v in _campos(texto, _PERSONA):
         v = _limpiar(v.split("\n")[0])
+        if campo[0] == "_":
+            continue
         if campo == "nombre" and (actual is None or "nombre" in actual):
             actual = {"rol": rol}
             personas.append(actual)
@@ -659,6 +704,9 @@ def leer_parte(texto, encabezado="", nombre_archivo="", asunto="", cpr_remitente
     def g(campo):
         return next((x for x in map(_limpiar, d[campo]) if x), "")
 
+    for p in personas:
+        if not p.get("nombre") and (x := nombre_por_dni(texto, p.get("dni"))):
+            p["nombre"] = x
     buscar_telefonos(texto, personas)
     if not libres["sintesis"]:
         largos = [p for p in texto.split("\n") if len(p) > 250]

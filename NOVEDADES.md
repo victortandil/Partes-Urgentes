@@ -1,3 +1,6 @@
+- Corregido: no se leía el nombre del imputado o de la víctima cuando venía pegado al título ("Datos de imputados: APELLIDO NOMBRE"), sin dos puntos, o solo en el relato. También se separan el domicilio, la localidad y la ocupación cuando están en el mismo renglón. Lo ya guardado se corrige solo
+- El listado de operativos de cada CPR muestra uno solo por operativo, aunque lo dispongan dos órdenes
+- Registro de errores: si un vademécum no se puede leer, se anota el motivo y se avisa. A mano se pueden cargar de hasta 30 MB
 - Mapa principal: un solo icono por operativo. Al acercar aparecen los móviles y los efectivos de cada uno, si hay datos; si no los hay, queda el icono sin etiqueta
 - El mismo operativo escrito de dos formas ya no se duplica: se junta si es del mismo CPR, a la misma hora y en lugares que coinciden o están a menos de 3 km. Vale como lugar el cruce de rutas o la rotonda, y la ventana muestra las otras formas en que figura. En Tandil, Camino a las Numancias se toma como Ruta 30
 - Las coordenadas que una orden trae escritas junto al lugar se usan en el mapa

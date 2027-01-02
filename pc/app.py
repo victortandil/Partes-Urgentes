@@ -812,8 +812,17 @@ def reclasificar():
     """Una vez por versión del lector: los partes sin tipo o con infracciones, y sin tocar, se vuelven a interpretar."""
     c = abrir()
     try:
-        if cfg(c, "tipos_v") == 8:
+        if cfg(c, "tipos_v") == 9:
             return
+        # el nombre pegado al título no se leía, y la ocupación arrastraba "Estado" y "Tipo de imputado"
+        for h in c.execute("SELECT DISTINCT h.id,h.archivo FROM hechos h JOIN personas p ON p.hecho_id=h.id WHERE h.archivo IS NOT NULL AND NOT COALESCE(h.editado,0) AND (COALESCE(p.nombre,'')='' OR p.ocupacion LIKE '%Tipo de%' OR p.domicilio LIKE '%Tipo de%')").fetchall():
+            try:
+                ps = lector.leer_parte(*lector.texto_de_archivo((DATOS / "originales" / h["archivo"]).read_bytes()))["personas"]
+            except (OSError, lector.NoLegible):
+                continue
+            if ps and all(p.get("nombre") for p in ps):
+                poner_personas(c, h["id"], ps)
+                c.execute("UPDATE hechos SET modificado=? WHERE id=?", (ahora(), h["id"]))
         for h in c.execute("SELECT id,avisos,lat,lon FROM hechos WHERE avisos LIKE '%fuera de la zona%' AND lat IS NOT NULL").fetchall():  # el límite oeste dejaba afuera parte de Bolívar, Olavarría, Laprida y Lamadrid
             if lector.en_zona(h["lat"], h["lon"]):
                 av = [a for a in json.loads(h["avisos"] or "[]") if "fuera de la zona" not in a]
@@ -849,7 +858,7 @@ def reclasificar():
                 n["calificacion"] = d["calificacion"]
             if n:
                 c.execute(f"UPDATE hechos SET {','.join(k + '=?' for k in n)},modificado=? WHERE id=?", [*n.values(), ahora(), h["id"]])
-        cfg_poner(c, "tipos_v", 8)
+        cfg_poner(c, "tipos_v", 9)
         c.commit()
     finally:
         c.close()

@@ -16,7 +16,7 @@ const Aparte = (() => {
       const w = new Worker(u); w.onmessage = ({ data: d }) => { const ok = espera.get(d.i); espera.delete(d.i); if (ok) ok(d); }; w.onerror = e => { e.preventDefault(); falla(e.message); }; return w;
     })();
   }
-  const falla = t => { if (!no) Registro.anotar('lectura', 'hilo aparte', t || 'no abrió'); no = true; corta(); };
+  const falla = t => { if (!no) Registro.anotar('lectura', 'hilo aparte', t || 'no abrió'); no = true; corta(); setTimeout(() => { no = false; }, 60000); }; // si fue un tropiezo, al minuto se vuelve a probar
   async function hacer(f, a) {
     let d = null, r; if (!no && window.Worker) try { const w = await abrir(), i = ++n; d = await new Promise(ok => { espera.set(i, ok); r = setTimeout(corta, ESPERA); w.postMessage({ i, f, a }); }); } catch (e) { falla(e.message); } finally { clearTimeout(r); }
     if (!d) return TRABAJOS[f](...a); if (d.e !== undefined) throw d.nl ? new Lector.NoLegible(d.e) : new Error(d.e); return d.r;
