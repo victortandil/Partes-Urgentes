@@ -1,0 +1,157 @@
+b'Performing Streamed Install\nSuccess\n'
+Current WebView Update Service state
+  Current WebView package (name, version): (com.google.android.webview, 113.0.5672.136)
+OK  no abre sin el PIN 
+no responde, se vuelve a abrir 
+no responde, se vuelve a abrir 
+OK  pide vincular 
+OK  arma el código del lector en el teléfono 
+OK  se vincula y lee la casilla solo [40, 'listo', '']
+OK  deja lugar a la barra de estado 
+OK  las planillas se abren en un hilo aparte 
+mapas de internet cargados 9
+ley 24449 No se pudo abrir la página. Revisar la conexión a internet.
+ley 11179 No se pudo abrir la página. Revisar la conexión a internet.
+ley 23737 No se pudo abrir la página. Revisar la conexión a internet.
+ley 14346 No se pudo abrir la página. Revisar la conexión a internet.
+ley 8031 73249 ARTÍCULO 61.- (Dec-Ley 9321/79) Será sancionado con multa entre el quince (15) y el cuarenta (40) por ciento d
+ley 10081 107950 ARTICULO 266°: La caza de animales de la fauna silvestre, su persecución o muerte, sea cual fuere el medio emp
+ley 8785 12125 ARTICULO 3°: Las penas que esta ley establece son las siguientes:
+a) Multa hasta el monto de doscientos (200) 
+ley 11922 367481 ARTÍCULO 60.- (Texto según Ley 13943) Calidad. Instancias. Se considerará imputado a toda persona que en cualq
+ley 13982 69667 ARTÍCULO 3º. El ingreso a la carrera se realizará conforme a las prescripciones de la presente Ley y su reglam
+ley D1050/09 189465 ARTÍCULO 196.- Son faltas leves:a) La inasistencia injustificada al servicio.b) Otorgar injustificadamente per
+ley R503/2022 29438 ARTÍCULO 10.- Propietario del transporte. Conductor/chofer. Responsabilidades y obligaciones. Son responsabili
+ley R723/2025 56215 ARTÍCULO 5°.- De las responsabilidades del propietario y/o apoderado del transporte. El propietario y/o apoder
+ley R806/2025 25632 ARTÍCULO 15.- “Certificado Único de Lavado y Desinfección de Vehículos para el Transporte Terrestre de Animale
+prensa Tandil 5 s [62, 0, 5, []]
+prensa Azul 2 s [12, 0, 3, []]
+prensa Olavarría 4 s [44, 0, 18, ['Dos incendios en campos movilizaron a los bomberos']]
+prensa Rauch 5 s [14, 0, 3, []]
+prensa Laprida 2 s [4, 0, 0, ['Abigeato en Laprida: recuperan 21 vaquillonas y aprehenden a']]
+prensa Bolívar 5 s [6, 0, 0, ['Se incendió un tractor en un campo de la zona']]
+prensa Juárez 4 s [5, 0, 3, []]
+prensa Las Flores 1 s [11, 0, 10, []]
+prensa Lamadrid 1 s [4, 0, 1, []]
+prensa Tapalqué 1 s [0, 1, 0, []]
+prensa Alvear 1 s [4, 0, 4, []]
+fotos de noticias {"Olavarría":"11 de 12 | sin foto: news.google.com/rss/articles/CBMilAFBVV9","Azul":"3 de 12 | sin foto: news.google.com/rss/articles/CBMitgFBVV9 news.google.com/rss/articles/CBMicEFVX3l news.google.com/rss/articles/CBMixgFBVV9 news.google.com/rss/articles/CBMixgFBVV9","Laprida":"2 de 4 | sin foto: news.google.com/rss/articles/CBMilwFBVV9 news.google.com/rss/articles/CBMilAFBVV9","Rauch":"8 de 12 | sin foto: news.google.com/rss/articles/CBMimwFBVV9 news.google.com/rss/articles/CBMi8gFBVV9 news.google.com/rss/articles/CBMi4gFBVV9 news.google.com/rss/articles/CBMitAFBVV9","Tandil":"2 de 12 | sin foto: news.google.com/rss/articles/CBMipAFBVV9 news.google.com/rss/articles/CBMiowFBVV9 news.google.com/rss/articles/CBMiywFBVV9 news.google.com/rss/articles/CBMibkFVX3l","Bolívar":"1 de 6 | sin foto: news.google.com/rss/articles/CBMisgFBVV9 news.google.com/rss/articles/CBMiqwFBVV9 news.google.com/rss/articles/CBMiqgJBVV9 news.google.com/rss/articles/CBMi5gFBVV9"}
+OK  el registro de errores recibe lo que anota Android 
+OK  no baja nada de la red propia 
+fuentes 12386 <?xml version="1.0" encoding="utf-8" ?><rss version="2.0" xmlns:News="https://www.bing.com/news/search?q=policiales%20Tandil&amp;qft=interval%3d%228%22&amp;format=rss&amp;setlang=es-ar&amp;cc=ar"><channel><title>policiales Tandil - BingNoticias</title><link>ht ... items 12 ## 92757 <?xml version="1.0" encoding="UTF-8" standalone="yes"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><generator>NFE/5.0</generator><title>"policiales Tandil when:7d" - Google Noticias</title><link>https://news.google.com/search?q=poli ... items 67
+OK  atrás cierra la ficha 
+OK  atrás recorre las páginas de a una hasta el inicio [['prevencion', 'mapa', 'inicio'], ['prevencion', 'mapa', 'inicio']]
+OK  clave guardada cifrada 
+OK  abre el menú para guardar o enviar 
+mensaje a ARCA     topResumedActivity=ActivityRecord{b216d07 u0 com.google.android.apps.messaging/.ui.conversation.LaunchConversationActivity t14}
+ texto a la vista: False destinatario: False
+OK  la consulta de carta de porte abre la app de mensajes     topResumedActivity=ActivityRecord{b216d07 u0 com.google.android.apps.messaging/.ui.conversation.LaunchConversationActivity t14}
+
+no responde, se vuelve a abrir 
+OK  al volver a abrir trae el parte nuevo solo 41
+OK  sin volver a bajar todo {'listar': 2, 'datos': 1, 'bajar': 1}
+OK  conserva la corrección 
+OK  abre sin internet 
+OK  servicio con notificación En espera. Última lectura 03:36 En espera. Última lectura 03:36
+Próxima lectura 03:51
+OK  atrás en el inicio minimiza y sigue en memoria 
+OK  lee minimizada 42
+OK  la notificación avisa 1 parte nuevo sin ver. En espera. Última lectura 03:37 1 parte nuevo sin ver. En espera. Última lectura 03:37
+Próxima lectura 03:38
+tarea 17
+OK  cerrada desde recientes, sigue el servicio 
+OK  lee sin pantalla 43
+OK  al abrir está todo 43
+OK  salir corta todo 
+OK  no vuelve sola 
+OK  al abrir vuelve a leer 
+OK  aviso de alerta grave 
+OK  aviso de parte grave y de delito 
+OK  el grave se repite solo [{"t":"PARTE GRAVE: prueba","x":"CPR Inventado, PU 1","n":3,"id":"4242"}]
+OK  queda programado ['tag=*walarm*:repetir', 'tag=*walarm*:repetir', '*walarm*:repetir']
+OK  al verlo se calla []
+OK  tocar el aviso abre el parte y lo cancela []
+OK  el aviso abre Control 
+OK  el original se ofrece como botón PU 501.docx
+OK  ningún enlace saca de la app 
+OK  quedó vacío 
+archivo Row: 16 _id=1000000018, _data=/storage/emulated/0/Download/x.sipre
+Starting: Intent { act=android.intent.action.VIEW dat=content://media/... typ=application/octet-stream flg=0x1 cmp=com.victortandil.partesurgentes/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+OK  abre la copia al tocar el archivo [43, 'Cargando la copia...\nCopia cargada: 43 partes. Sigue con los nuevos.']
+OK  con la clave cambiada deja de mostrar 
+OK  sin errores []
+OK  se instala junto a la otra b'Performing Streamed Install\nSuccess\n'
+OK  portada de la Coordinación 
+OK  lee las dos casillas sin repetir [22, 'listo', '', 2]
+OK  once CPR 
+OK  pantalla mapa La Plata
+Presidente Peron
+Carlos Casares
+Saladillo
+Pehuajo
+Trenque Lauquen
+General Belgrano
+General Guido
+Maipu
+Lincoln
+Florentino Ameghino
+Suipacha
+Chivilcoy
+Bragado
+General Las Heras
+Marcos Paz
+Gene
+OK  pantalla hechos Hechos0
+Infracciones0
+Otras0
+0 hechos
+Excel
+Cargar parte
+Alta manual
+No hay partes con estos filtros.
+OK  pantalla datos Partes
+Comparar CPR
+No hay partes con estos filtros.
+OK  pantalla localidades Azul
+Tandil
+Benito Juárez
+Rauch
+Las Flores
+Olavarría
+Bolívar
+Laprida
+Lamadrid
+Tapalqué
+Alvear
+Coordinación
+Hechos0
+Infracciones0
+Otros0
+
+Partes en 2027
+
+La planilla de personal no indica quién es el j
+OK  pantalla control Alertas
+Sugerencias de corrección
+Informe de correcciones
+Errores en las planillas
+Ranking mensual de los CPR
+Evolución de cada CPR
+Órdenes sin respuesta
+Pedidos a los CPR
+Rectificaciones y demoras
+En
+OK  pantalla recursos Todavía no hay cumplimientos cargados. Se leen de la casilla con el código nuevo del lector de Google (Ajustes, Casilla de Gmail) o se cargan a mano desde Hechos, Cargar parte.
+OK  pantalla ajustes Casilla de la coordinación
+
+22 hechos leídos de casilla@ejemplo.test.
+
+Planillas y radiogramas enviados por la coordinación: 0.
+
+Última lectura: 02/01/2027 03:43. Se lee cada 15 minutos, aunque la app
+noticias con foto [4, 2]
+OK  busca su propia versión 
+versión publicada ok
+OK  sin errores en la Coordinación []
+TODO BIEN

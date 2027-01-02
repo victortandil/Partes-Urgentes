@@ -1,0 +1,478 @@
+s.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+01-02 03:26:38.984   526   526 D BiometricSchedulerOperation: [Finished / destroy]: {[7] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:38.986   526   526 D BiometricSchedulerOperation: [Finished / destroy]: {[4] com.android.server.biometrics.sensors.face.aidl.FaceGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.010   526   526 D UaBiometricScheduler/FingerprintProvider/default/0: [Finishing] {[7] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+01-02 03:26:39.010   526   526 D UaBiometricScheduler/FingerprintProvider/default/0: [Polled] {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 0
+01-02 03:26:39.013   526   526 D UaBiometricScheduler/FingerprintProvider/default/0: [Started] {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.013   526   526 W BiometricStateCallback: Other authentication client: FingerprintInternalCleanupClient
+01-02 03:26:39.013   526   526 D BiometricStateCallback: State updated from 0 to 0, client {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.014   526   526 D Biometrics/InternalCleanupClient: Starting enumerate: {[10] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0} enrolledList size:0
+01-02 03:26:39.016   526   526 V BiometricSchedulerOperation: started: {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+01-02 03:26:39.016   526   526 D UaBiometricScheduler/FaceProvider/default/4: [Finishing] {[4] com.android.server.biometrics.sensors.face.aidl.FaceGetAuthenticatorIdClient, proto=5, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+01-02 03:26:39.017   526   526 D UaBiometricScheduler/FaceProvider/default/4: [Polled] {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 0
+01-02 03:26:39.017   526   526 D UaBiometricScheduler/FaceProvider/default/4: [Started] {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.017   526   526 W BiometricStateCallback: Other authentication client: FaceInternalCleanupClient
+01-02 03:26:39.017   526   526 D BiometricStateCallback: State updated from 0 to 0, client {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.017   526   526 D Biometrics/InternalCleanupClient: Starting enumerate: {[11] com.android.server.biometrics.sensors.face.aidl.FaceInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0} enrolledList size:0
+01-02 03:26:39.019   526   526 V BiometricSchedulerOperation: started: {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, State: 2
+01-02 03:26:39.019   526   526 D Biometrics/InternalCleanupClient: onEnumerated, remaining: 0
+01-02 03:26:39.019   526   526 D Biometrics/InternalEnumerateClient: Null identifier
+01-02 03:26:39.019   526   526 D Biometrics/InternalCleanupClient: Enumerate onClientFinished: {[10] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+01-02 03:26:39.019   526   526 D BiometricStateCallback: Client finished, state updated to 0, client {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.020   526   526 D BiometricStateCallback: Enrollment state changed: false
+01-02 03:26:39.020   526   526 D BiometricSchedulerOperation: [Finished / destroy]: {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.020   526   526 D Biometrics/InternalCleanupClient: onEnumerated, remaining: 0
+01-02 03:26:39.020   526   526 D Biometrics/InternalEnumerateClient: Null identifier
+01-02 03:26:39.020   526   526 D Biometrics/InternalCleanupClient: Enumerate onClientFinished: {[11] com.android.server.biometrics.sensors.face.aidl.FaceInternalEnumerateClient, proto=6, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+01-02 03:26:39.020   526   526 D BiometricStateCallback: Client finished, state updated to 0, client {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.020   526   526 D BiometricStateCallback: Enrollment state changed: false
+01-02 03:26:39.020   526   526 D BiometricSchedulerOperation: [Finished / destroy]: {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}
+01-02 03:26:39.021   526   526 D UaBiometricScheduler/FingerprintProvider/default/0: [Finishing] {[8] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+01-02 03:26:39.025   526   526 D UaBiometricScheduler/FingerprintProvider/default/0: No operations, returning to idle
+01-02 03:26:39.025   526   526 D UaBiometricScheduler/FaceProvider/default/4: [Finishing] {[5] com.android.server.biometrics.sensors.face.aidl.FaceInternalCleanupClient, proto=7, owner=android, cookie=0, requestId=-1, userId=0}, success: true
+01-02 03:26:39.025   526   526 D UaBiometricScheduler/FaceProvider/default/4: No operations, returning to idle
+01-02 03:26:41.822   852   852 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:26:42.206   526   549 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.pm.PackageInstallerService$Lifecycle
+01-02 03:26:42.206   526   549 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+01-02 03:26:42.286   526   549 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.biometrics.BiometricService
+01-02 03:26:42.286   526   549 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.biometrics.BiometricService took to complete: 0ms
+01-02 03:26:43.397   526   556 D SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.pm.PackageInstallerService$Lifecycle
+01-02 03:26:43.397   526   556 V SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+01-02 03:26:46.816   526   556 D SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.biometrics.BiometricService
+01-02 03:26:46.816   526   556 V SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.biometrics.BiometricService took to complete: 0ms
+01-02 03:26:49.169  1796  1796 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 03:26:49.219  1796  1796 I AndroidRuntime: Using default boot image
+01-02 03:26:49.219  1796  1796 I AndroidRuntime: Leaving lock profiling enabled
+01-02 03:26:49.807  1796  1796 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-02 03:26:49.953  1796  1796 D AndroidRuntime: Calling main entry com.android.commands.locksettings.LockSettingsCmd
+01-02 03:26:54.760  1796  1796 D AndroidRuntime: Shutting down VM
+01-02 03:26:56.141  2104  2104 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 03:26:56.166  2104  2104 I AndroidRuntime: Using default boot image
+01-02 03:26:56.166  2104  2104 I AndroidRuntime: Leaving lock profiling enabled
+01-02 03:26:56.625  2104  2104 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-02 03:26:56.728  2104  2104 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc
+01-02 03:26:56.849  2104  2104 D AndroidRuntime: Shutting down VM
+01-02 03:27:07.584   526   555 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderSearch} won't be persisted.
+01-02 03:27:07.584   526   555 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderDino} won't be persisted.
+01-02 03:27:07.584   526   555 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.searchwidget.SearchWidgetProvider} won't be persisted.
+01-02 03:27:20.865  1920  2665 W android.youtube: Long monitor contention with owner ThreadPoolForeg (2663) at void org.chromium.net.X509Util.ensureInitialized()(PG:7) waiters=0 in void org.chromium.net.X509Util.ensureInitialized() for 3.481s
+01-02 03:27:23.117   526  2346 I ActivityManager: Start proc 2786:com.android.chrome/u0a149 for service {com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService}
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:30)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at sy0.f(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:7)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at CR0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at n3.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at Ji.call(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:10)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at Ki.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:26)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at LJ2.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at fj3.f(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:64)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at dj3.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+01-02 03:27:29.458  2786  2882 E GoogleCertificates: 	at TK.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:8)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at fT0.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:139)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at sy0.f(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:7)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at CR0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at n3.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at Ji.call(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:10)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at Ki.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:26)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at LJ2.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at fj3.f(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:64)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at dj3.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+01-02 03:27:29.508  2786  2882 E GoogleCertificates: 	at TK.run(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:8)
+01-02 03:27:31.425   526  1798 E BiometricService: Enabled callback binder died
+01-02 03:27:31.426   526   984 E BiometricService: Enabled callback binder died
+01-02 03:27:31.630   526   984 W BiometricStateCallback: Callback binder died: android.os.BinderProxy@dc62807
+01-02 03:27:31.687   526   984 W BiometricStateCallback: Removed dead listener for android.os.BinderProxy@dc62807
+01-02 03:27:31.701   526  2460 W BiometricStateCallback: Callback binder died: android.os.BinderProxy@a4b75d
+01-02 03:27:31.703   526  2460 W BiometricStateCallback: Removed dead listener for android.os.BinderProxy@a4b75d
+01-02 03:27:49.993   526   556 D SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.pm.PackageInstallerService$Lifecycle
+01-02 03:27:49.993   526   556 V SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+01-02 03:27:50.001   526   556 D SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.biometrics.BiometricService
+01-02 03:27:50.001   526   556 V SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.biometrics.BiometricService took to complete: 0ms
+01-02 03:27:55.367   526  3540 D SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.pm.PackageInstallerService$Lifecycle
+01-02 03:27:55.367   526  3540 V SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.pm.PackageInstallerService$Lifecycle took to complete: 0ms
+01-02 03:27:55.396   526  3540 D SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.biometrics.BiometricService
+01-02 03:27:55.396   526  3540 V SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.biometrics.BiometricService took to complete: 0ms
+01-02 03:27:58.795  3233  3233 D BiometricsRepositoryImpl: Registering StrongAuthTracker
+01-02 03:27:58.848  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:27:58.861  3233  3233 D BiometricsRepositoryImpl: isNonStrongBiometricAllowed changed for current user
+01-02 03:27:58.895  3648  3648 D nativeloader: Configuring clns-shared-6 for other apk /system/priv-app/GooglePackageInstaller/GooglePackageInstaller.apk. target_sdk_version=34, uses_libraries=, library_path=/system/priv-app/GooglePackageInstaller/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user_de/0/com.google.android.packageinstaller:/system/priv-app/GooglePackageInstaller:/system/lib64:/system_ext/lib64
+01-02 03:27:59.125  3233  3233 V SystemUIBootTiming: StartServices com.android.keyguard.KeyguardBiometricLockoutLogger took to complete: 2ms
+01-02 03:28:04.519   526   600 W system_server: Long monitor contention with owner binder:526_D (1674) at android.content.pm.PackageInstaller$SessionInfo com.android.server.pm.PackageInstallerService.getSessionInfo(int)(PackageInstallerService.java:1158) waiters=0 in com.android.server.pm.PackageInstallerSession com.android.server.pm.PackageInstallerService.getSession(int) for 151ms
+01-02 03:28:04.818   526   600 W system_server: Long monitor contention with owner binder:526_20 (2460) at android.content.pm.PackageInstaller$SessionInfo com.android.server.pm.PackageInstallerService.getSessionInfo(int)(PackageInstallerService.java:1158) waiters=0 in com.android.server.pm.PackageInstallerSession com.android.server.pm.PackageInstallerService.getSession(int) for 155ms
+01-02 03:28:07.049   526   557 I ActivityManager: Start proc 3826:com.google.android.webview:webview_service/u0a133 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+01-02 03:28:08.901   526   579 D PackageInstallerSession: Marking session 736043124 as applied
+01-02 03:28:13.877  1904  3174 W earchbox:search: Long monitor contention with owner ThreadPoolForeg (3175) at void org.chromium.net.X509Util.ensureInitialized()(PG:3) waiters=0 in void org.chromium.net.X509Util.ensureInitialized() for 476ms
+01-02 03:28:16.782  3233  3233 V SystemUIBootTiming: StartServices com.android.systemui.biometrics.BiometricNotificationService took to complete: 1422ms
+01-02 03:28:16.782  3233  3233 W SystemUIService: Initialization of com.android.systemui.biometrics.BiometricNotificationService took 1421 ms
+01-02 03:28:17.785   526   526 D BiometricService: Sensor ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0, sensorId 4, hasEnrollments: false cannot participate in Keystore operations
+01-02 03:28:17.787   526   526 D BiometricService: Sensor ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0, sensorId 0, hasEnrollments: false cannot participate in Keystore operations
+01-02 03:28:17.990  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:28:21.219  1068  2943 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricFaceStatusPreferenceController
+01-02 03:28:21.237  1068  2943 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricFingerprintStatusPreferenceController
+01-02 03:28:21.258  1068  2943 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricSettingsKeyguardPreferenceController
+01-02 03:28:21.258  1068  2943 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricSettingsAppPreferenceController
+01-02 03:28:21.796  1455  1573 I Environment: Environment.isPackageInstalled():237 com.bitstrips.imoji is not installed
+01-02 03:28:25.488  2786  3794 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+01-02 03:28:25.488  2786  3794 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+01-02 03:28:25.488  2786  3794 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:30)
+01-02 03:28:25.488  2786  3794 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+01-02 03:28:25.488  2786  3794 E GoogleCertificates: 	at fI.J(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:41)
+01-02 03:28:25.488  2786  3794 E GoogleCertificates: 	at fI.d(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:32)
+01-02 03:28:25.488  2786  3794 E GoogleCertificates: 	at m80.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+01-02 03:28:25.488  2786  3794 E GoogleCertificates: 	at g21.onTransact(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:498)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at fT0.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:139)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at fI.J(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:41)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at fI.d(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:32)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at m80.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+01-02 03:28:25.496  2786  3794 E GoogleCertificates: 	at g21.onTransact(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:498)
+01-02 03:28:26.976  2786  3794 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+01-02 03:28:26.976  2786  3794 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+01-02 03:28:26.976  2786  3794 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:30)
+01-02 03:28:26.976  2786  3794 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+01-02 03:28:26.976  2786  3794 E GoogleCertificates: 	at fI.J(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:41)
+01-02 03:28:26.976  2786  3794 E GoogleCertificates: 	at fI.d(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:32)
+01-02 03:28:26.976  2786  3794 E GoogleCertificates: 	at m80.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+01-02 03:28:26.976  2786  3794 E GoogleCertificates: 	at g21.onTransact(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:498)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at Bo0.i(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:378)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at fT0.a(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:19)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at fT0.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:5)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at tU0.c(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:139)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at sy0.g(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:29)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at fI.J(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:41)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at fI.d(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:32)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at m80.b(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:3)
+01-02 03:28:27.325  2786  3794 E GoogleCertificates: 	at g21.onTransact(chromium-TrichromeChromeGoogle6432.aab-stable-567263637:498)
+01-02 03:28:36.658  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:28:54.933  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:28:54.936  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:28:54.971  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:28:54.973  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:28:54.975  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:28:54.975  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=1)
+01-02 03:28:58.684  4398  4419 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricFaceStatusPreferenceController
+01-02 03:28:58.685  4398  4419 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricFingerprintStatusPreferenceController
+01-02 03:28:58.701  4398  4419 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricSettingsKeyguardPreferenceController
+01-02 03:28:58.701  4398  4419 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.biometrics.combination.BiometricSettingsAppPreferenceController
+01-02 03:29:53.128   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:29:53.171   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:29:53.171   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:29:53.186   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:29:55.115   526   526 D BiometricService: Sensor ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0, sensorId 4, hasEnrollments: false cannot participate in Keystore operations
+01-02 03:29:55.118   526   526 D BiometricService: Sensor ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0, sensorId 0, hasEnrollments: false cannot participate in Keystore operations
+01-02 03:29:56.980  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:56.981  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:56.985  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:56.987  3233  3233 D BiometricsRepositoryImpl: onStrongAuthRequiredChanged for userId: 0, flag value: 0
+01-02 03:29:58.230  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:58.237  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:58.239  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:58.239  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:58.240  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:58.240  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:29:58.449   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:29:58.450   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:29:58.451   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:29:58.451   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 1 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:29:58.451   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:29:58.459   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:29:58.907   526  1803 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 1
+01-02 03:29:58.908   526   526 E BiometricService: Session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 1
+01-02 03:30:03.221   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:30:03.228   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:30:03.262   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:30:03.284   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 2 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:30:03.295   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:30:03.311   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:30:03.312   526   526 W Looper  : Slow dispatch took 200ms main h=android.os.Handler c=com.android.server.biometrics.BiometricService$$ExternalSyntheticLambda0@457ad33 m=0
+01-02 03:30:04.127   526  1856 D CoreBackPreview: Window{57c0a31 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2e7fe20, mPriority=0, mIsAnimationCallback=false}
+01-02 03:30:07.237   526   542 D CoreBackPreview: Window{e70515a u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@98ff95b, mPriority=0, mIsAnimationCallback=false}
+01-02 03:30:07.853   526  1856 D CoreBackPreview: Window{57c0a31 u0 BiometricPrompt}: Setting back callback null
+01-02 03:30:07.864   526  1856 W InputManager-JNI: Input channel object '57c0a31 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:30:10.240   526   542 D CoreBackPreview: Window{e70515a u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c0501e8, mPriority=0, mIsAnimationCallback=false}
+01-02 03:31:36.378   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:31:36.381   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:31:36.381   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:31:36.383   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:31:37.193   526   526 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798860697192
+01-02 03:31:37.237   526   601 D CoreBackPreview: Window{e70515a u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@20d0510, mPriority=0, mIsAnimationCallback=false}
+01-02 03:31:37.252   526   943 D CoreBackPreview: Window{e70515a u0 BiometricPrompt}: Setting back callback null
+01-02 03:31:37.464   526   526 E BiometricService/AuthSession: mTokenEscrow is null
+01-02 03:31:37.464   526   526 W Looper  : Slow dispatch took 276ms main h=android.os.Handler c=com.android.server.biometrics.BiometricService$2$$ExternalSyntheticLambda5@1763809 m=0
+01-02 03:31:37.494   526  1856 W InputManager-JNI: Input channel object 'e70515a BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:31:38.364   526   557 I ActivityManager: Start proc 5125:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.victortandil.partesurgentes/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 03:31:38.990  5125  5125 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-02 03:31:39.018   526   557 I ActivityManager: Start proc 5159:com.google.android.webview:webview_apk/u0a133 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+01-02 03:31:40.098   526   542 I ActivityManager: Killing 5125:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i0 (adj 0): isolated not needed
+01-02 03:31:40.975   526  1674 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 2
+01-02 03:31:40.981   526   526 W BiometricService: handleClientDied: AuthSession is not current
+01-02 03:31:42.003  5159  5215 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:48)
+01-02 03:31:43.299   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:31:43.301   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:31:43.307   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:31:43.313   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 3 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:31:43.313   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:31:43.314   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:31:43.501   526  1677 D CoreBackPreview: Window{d694724 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e066645, mPriority=0, mIsAnimationCallback=false}
+01-02 03:31:44.391   526  1677 D CoreBackPreview: Window{d694724 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@518bcbb, mPriority=0, mIsAnimationCallback=false}
+01-02 03:31:47.330   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:31:47.338   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:31:47.338   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:31:47.341   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:31:47.391   526  1677 D CoreBackPreview: Window{d694724 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@5b994a1, mPriority=0, mIsAnimationCallback=false}
+01-02 03:31:47.823   526   526 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798860707822
+01-02 03:31:47.828   526   526 E BiometricService/AuthSession: mTokenEscrow is null
+01-02 03:31:47.830   526   898 D CoreBackPreview: Window{d694724 u0 BiometricPrompt}: Setting back callback null
+01-02 03:31:47.867   526  1800 W InputManager-JNI: Input channel object 'd694724 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:31:49.097   526   557 I ActivityManager: Start proc 5293:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.victortandil.partesurgentes/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 03:31:49.205  5293  5293 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-02 03:32:43.378  5193  5405 W Partes  : web: respuesta 404
+01-02 03:32:44.080  5193  5411 W Partes  : web: respuesta 404
+01-02 03:32:44.784  5193  5412 W Partes  : web: respuesta 404
+01-02 03:32:45.481  5193  5413 W Partes  : web: respuesta 404
+01-02 03:32:58.367  5193  5440 W Partes  : web: respuesta 404
+01-02 03:32:58.957  5193  5478 W Partes  : web: dirección no permitida
+01-02 03:32:59.552  5193  5485 W Partes  : web: respuesta 404
+01-02 03:33:00.010  5193  5441 W Partes  : web: respuesta 404
+01-02 03:33:00.986  5193  5490 W Partes  : web: respuesta 404
+01-02 03:33:01.779  5193  5497 W Partes  : web: respuesta 404
+01-02 03:33:02.238  5193  5498 W Partes  : web: respuesta 404
+01-02 03:33:04.286  5193  5499 W Partes  : web: respuesta 404
+01-02 03:33:04.588  5193  5443 W Partes  : web: respuesta 404
+01-02 03:33:04.647  5193  5512 W Partes  : web: dirección no permitida
+01-02 03:33:04.750  5193  5520 W Partes  : web: respuesta 403
+01-02 03:33:05.723  5193  5523 W Partes  : web: respuesta 404
+01-02 03:33:05.978  5193  5516 W Partes  : web: respuesta 404
+01-02 03:33:06.985  5193  5565 W Partes  : web: respuesta 403
+01-02 03:33:07.016  5193  5561 W Partes  : web: respuesta 404
+01-02 03:33:16.436  5193  5618 W Partes  : web: respuesta 404
+01-02 03:33:17.129  5193  5638 W Partes  : web: respuesta 404
+01-02 03:33:17.293  5193  5643 W Partes  : web: respuesta 404
+01-02 03:33:22.651  5193  5645 W Partes  : web: respuesta 404
+01-02 03:33:24.365  5193  5657 W Partes  : web: dirección no permitida
+01-02 03:33:24.390  5193  5577 W Partes  : web: failed to connect to www.eldiarioderauch.com.ar/167.250.5.46 (port 443) from /10.0.2.16 (port 37594) after 15000ms
+01-02 03:33:25.166  5193  5661 W Partes  : web: respuesta 404
+01-02 03:33:26.493  5193  5678 W Partes  : web: respuesta 403
+01-02 03:33:26.589  5193  5619 W Partes  : web: respuesta 404
+01-02 03:33:26.740  5193  5691 W Partes  : web: respuesta 403
+01-02 03:33:26.798  5193  5695 W Partes  : web: respuesta 403
+01-02 03:33:28.730  5193  5708 W Partes  : web: respuesta 404
+01-02 03:33:29.121  5193  5718 W Partes  : web: respuesta 404
+01-02 03:33:29.193  5193  5722 W Partes  : web: respuesta 404
+01-02 03:33:32.642  5193  5808 W Partes  : foto: dirección no permitida
+01-02 03:33:52.488  6013  6013 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 03:33:52.623  6013  6013 I AndroidRuntime: Using default boot image
+01-02 03:33:52.623  6013  6013 I AndroidRuntime: Leaving lock profiling enabled
+01-02 03:33:55.259  6013  6013 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-02 03:33:55.718  6013  6013 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 03:33:57.701  6013  6013 D AndroidRuntime: Shutting down VM
+01-02 03:34:09.237   526  2460 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 3
+01-02 03:34:09.316   526   526 W BiometricService: handleClientDied: AuthSession is not current
+01-02 03:34:09.363   526  1674 I ActivityManager: Killing 5293:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i1 (adj 0): isolated not needed
+01-02 03:34:16.119   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:34:16.120   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:34:16.132   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:34:16.132   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 4 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:34:16.132   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:34:16.133   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:34:16.499   526  1801 D CoreBackPreview: Window{3d545d1 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f7b922f, mPriority=0, mIsAnimationCallback=false}
+01-02 03:34:18.973   526  1801 D CoreBackPreview: Window{3d545d1 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@41da22b, mPriority=0, mIsAnimationCallback=false}
+01-02 03:35:33.552   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:35:33.558   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:35:33.558   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:35:33.569   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:35:33.686   526  1801 D CoreBackPreview: Window{3d545d1 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@6902b12, mPriority=0, mIsAnimationCallback=false}
+01-02 03:35:33.855   526  1801 D CoreBackPreview: Window{3d545d1 u0 BiometricPrompt}: Setting back callback null
+01-02 03:35:33.857   526   526 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798860933856
+01-02 03:35:34.091   526   526 E BiometricService/AuthSession: mTokenEscrow is null
+01-02 03:35:34.096   526   526 W Looper  : Slow dispatch took 239ms main h=android.os.Handler c=com.android.server.biometrics.BiometricService$2$$ExternalSyntheticLambda5@a6e02e3 m=0
+01-02 03:35:34.122   526  1801 W InputManager-JNI: Input channel object '3d545d1 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:35:35.199   526   557 I ActivityManager: Start proc 6632:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i2 for  {com.victortandil.partesurgentes/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 03:35:35.302  6632  6632 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-02 03:35:36.312   526  1684 I ActivityManager: Killing 6632:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i2 (adj 0): isolated not needed
+01-02 03:35:36.569   526  1674 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 4
+01-02 03:35:36.620   526   526 W BiometricService: handleClientDied: AuthSession is not current
+01-02 03:35:38.082   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:35:38.083   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:35:38.084   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:35:38.085   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 5 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:35:38.085   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:35:38.086   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:35:39.393   526  1674 D CoreBackPreview: Window{ac15213 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@deef08b, mPriority=0, mIsAnimationCallback=false}
+01-02 03:35:39.802   526  1684 D CoreBackPreview: Window{ac15213 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@1988898, mPriority=0, mIsAnimationCallback=false}
+01-02 03:35:42.621   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:35:42.624   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:35:42.625   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:35:42.628   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:35:42.667   526   833 D CoreBackPreview: Window{ac15213 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@49d4ae5, mPriority=0, mIsAnimationCallback=false}
+01-02 03:35:42.704   526   526 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798860942703
+01-02 03:35:42.704   526   526 E BiometricService/AuthSession: mTokenEscrow is null
+01-02 03:35:42.730   526  2095 D CoreBackPreview: Window{ac15213 u0 BiometricPrompt}: Setting back callback null
+01-02 03:35:42.773   526  1678 W InputManager-JNI: Input channel object 'ac15213 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:35:43.461   526   557 I ActivityManager: Start proc 6757:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i3 for  {com.victortandil.partesurgentes/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 03:35:43.561  6757  6757 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-02 03:35:55.354   526  1683 I ActivityManager: Killing 6757:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i3 (adj 0): isolated not needed
+01-02 03:35:56.044   526  1805 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 5
+01-02 03:35:56.054   526   526 W BiometricService: handleClientDied: AuthSession is not current
+01-02 03:35:58.502   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:35:58.506   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:35:58.508   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:35:58.508   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 6 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:35:58.509   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:35:58.510   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:35:58.797   526  1805 D CoreBackPreview: Window{6b1b569 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f8c0ac6, mPriority=0, mIsAnimationCallback=false}
+01-02 03:35:59.464   526  1805 D CoreBackPreview: Window{6b1b569 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@70d289b, mPriority=0, mIsAnimationCallback=false}
+01-02 03:36:02.080   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:36:02.085   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:36:02.085   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:36:02.092   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:36:02.156   526  1684 D CoreBackPreview: Window{6b1b569 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@9456e8b, mPriority=0, mIsAnimationCallback=false}
+01-02 03:36:02.533   526   526 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798860962533
+01-02 03:36:02.536   526   526 E BiometricService/AuthSession: mTokenEscrow is null
+01-02 03:36:02.538   526  1684 D CoreBackPreview: Window{6b1b569 u0 BiometricPrompt}: Setting back callback null
+01-02 03:36:02.553   526  1684 W InputManager-JNI: Input channel object '6b1b569 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:36:02.931  6876  6930 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+01-02 03:36:03.097   526   557 I ActivityManager: Start proc 6947:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i4 for  {com.victortandil.partesurgentes/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 03:36:03.215  6947  6947 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-02 03:37:37.419   526  1801 W ActivityManager: Exception when unbinding service com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService
+01-02 03:37:40.081  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:37:40.082  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:37:40.090  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:37:40.090  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:37:40.092  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:37:40.092  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:37:46.270  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.271  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.474  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.475  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.665  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.666  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.723  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.723  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.730  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.730  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.770  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.770  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.853  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.854  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.928  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:46.928  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:47.024  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:47.025  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:47.144  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:47.144  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:49.546  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:49.548  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:50.427  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:37:50.427  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:38:05.311  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:38:05.314  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:04.860  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:04.866  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:20.261  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:20.264  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:20.452  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:20.452  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:22.238  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:22.239  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:23.133   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:39:23.134   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:39:23.140   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:39:23.141   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 7 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:39:23.141   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:39:23.142   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:39:23.442   526  1805 D CoreBackPreview: Window{7591276 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@831876f, mPriority=0, mIsAnimationCallback=false}
+01-02 03:39:24.836   526  1678 D CoreBackPreview: Window{7591276 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b1192fe, mPriority=0, mIsAnimationCallback=false}
+01-02 03:39:24.881  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:24.884  6947  6972 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 03:39:28.668   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:39:28.696   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:39:28.696   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:39:28.699   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:39:28.786   526  1512 D CoreBackPreview: Window{7591276 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@dbe6c8, mPriority=0, mIsAnimationCallback=false}
+01-02 03:39:29.163   526   526 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798861169163
+01-02 03:39:29.165   526   526 E BiometricService/AuthSession: mTokenEscrow is null
+01-02 03:39:29.193   526  1861 D CoreBackPreview: Window{7591276 u0 BiometricPrompt}: Setting back callback null
+01-02 03:39:29.232   526  1792 W InputManager-JNI: Input channel object '7591276 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:39:37.176   526   943 I ActivityManager: Killing 6947:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i4 (adj 0): isolated not needed
+01-02 03:40:52.301   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:40:52.303   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.partesurgentes Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:40:52.304   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:40:52.304   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 8 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:40:52.304   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:40:52.353   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:40:52.749   526   839 D CoreBackPreview: Window{cbfa4db u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ee61a89, mPriority=0, mIsAnimationCallback=false}
+01-02 03:40:53.999   526  1792 D CoreBackPreview: Window{cbfa4db u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3aef154, mPriority=0, mIsAnimationCallback=false}
+01-02 03:40:56.600   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:40:56.604   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:40:56.604   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:40:56.611   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:40:56.683   526  1792 D CoreBackPreview: Window{cbfa4db u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@1fe9c16, mPriority=0, mIsAnimationCallback=false}
+01-02 03:40:56.718   526   526 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798861256718
+01-02 03:40:56.720   526   526 E BiometricService/AuthSession: mTokenEscrow is null
+01-02 03:40:56.722   526   839 D CoreBackPreview: Window{cbfa4db u0 BiometricPrompt}: Setting back callback null
+01-02 03:40:56.903   526   839 W InputManager-JNI: Input channel object 'cbfa4db BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:40:57.606   526   557 I ActivityManager: Start proc 7335:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:1/u0i5 for  {com.victortandil.partesurgentes/org.chromium.content.app.SandboxedProcessService0:1}
+01-02 03:40:57.708  7335  7335 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:1
+01-02 03:41:06.751  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:06.752  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:06.753  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:06.753  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:06.773  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:06.774  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:14.676  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:14.677  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:14.697  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:14.699  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:14.700  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:41:14.700  3233  3233 D BiometricsRepositoryImpl: currentUser authFlags changed, new value: AuthenticationFlags(userId=0, flag=0)
+01-02 03:42:19.962  7653  7653 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 03:42:19.976  7653  7653 I AndroidRuntime: Using default boot image
+01-02 03:42:19.976  7653  7653 I AndroidRuntime: Leaving lock profiling enabled
+01-02 03:42:20.262  7653  7653 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-02 03:42:20.343  7653  7653 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+01-02 03:42:20.392  7653  7653 D AndroidRuntime: Shutting down VM
+01-02 03:42:24.524  7668  7668 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 03:42:24.542  7668  7668 I AndroidRuntime: Using default boot image
+01-02 03:42:24.542  7668  7668 I AndroidRuntime: Leaving lock profiling enabled
+01-02 03:42:24.993  7668  7668 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-02 03:42:25.041  7668  7668 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+01-02 03:42:25.091  7668  7668 D AndroidRuntime: Shutting down VM
+01-02 03:42:40.421   526   579 D PackageInstallerSession: Marking session 1607315773 as applied
+01-02 03:42:40.927   526   557 I ActivityManager: Start proc 7720:com.google.android.packageinstaller/u0a94 for broadcast {com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver}
+01-02 03:42:41.129   526  1861 I ActivityManager: Killing 7335:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:1/u0a192i5 (adj 0): isolated not needed
+01-02 03:42:41.864   526  2460 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 8
+01-02 03:42:41.867   526  2095 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 7
+01-02 03:42:41.871   526  1512 E BiometricService/AuthSession: Binder died, session: State: 9, cancelled: false, isCrypto: false, PreAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, , requestId: 6
+01-02 03:42:42.368   526   526 W BiometricService: handleClientDied: AuthSession is not current
+01-02 03:42:42.368   526   526 W BiometricService: handleClientDied: AuthSession is not current
+01-02 03:42:42.369   526   526 W BiometricService: handleClientDied: AuthSession is not current
+01-02 03:42:42.568  7720  7720 D nativeloader: Configuring clns-shared-6 for other apk /system/priv-app/GooglePackageInstaller/GooglePackageInstaller.apk. target_sdk_version=34, uses_libraries=, library_path=/system/priv-app/GooglePackageInstaller/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user_de/0/com.google.android.packageinstaller:/system/priv-app/GooglePackageInstaller:/system/lib64:/system_ext/lib64
+01-02 03:42:44.745   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.sipre.coordinacion Sensor ID: 4 Modality: 8 Status: 7
+01-02 03:42:44.748   526   526 D BiometricService/PreAuthInfo: Package: com.victortandil.sipre.coordinacion Sensor ID: 0 Modality: 2 Status: 7
+01-02 03:42:44.749   526   526 D BiometricService/PreAuthInfo: getCanAuthenticateInternal Modality: 1 AuthenticatorStatus: 1
+01-02 03:42:44.749   526   526 D BiometricService: handleAuthenticate: modality(1), status(0), preAuthInfo: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true,  requestId: 9 promptInfo.isIgnoreEnrollmentState: false
+01-02 03:42:44.749   526   526 D BiometricService: Creating authSession with authRequest: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:42:44.749   526   526 D BiometricService/AuthSession: Creating AuthSession with: BiometricRequested: true, StrengthRequested: 255, CredentialRequested: true, Eligible:{}, Ineligible:{ID(4), oemStrength: 15, updatedStrength: 15, modality 8, state: 0, cookie: 0:7 ID(0), oemStrength: 15, updatedStrength: 15, modality 2, state: 0, cookie: 0:7 }, CredentialAvailable: true, 
+01-02 03:42:45.756   526   839 D CoreBackPreview: Window{6f0a4c7 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2e7b7d5, mPriority=0, mIsAnimationCallback=false}
+01-02 03:42:46.740   526  1512 D CoreBackPreview: Window{6f0a4c7 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ba13243, mPriority=0, mIsAnimationCallback=false}
+01-02 03:42:50.134   526   768 D BiometricDeferredQueue: Fingerprint addPendingLockoutResetForUser: 0
+01-02 03:42:50.135   526   768 D BiometricDeferredQueue: Processing pending resetLockouts(Generic)
+01-02 03:42:50.135   526   768 D BiometricDeferredQueue: Resetting biometric lockout for user: 0
+01-02 03:42:50.139   526   768 D BiometricService: resetLockout(userId=0, hat=present)
+01-02 03:42:50.387   526   839 D CoreBackPreview: Window{6f0a4c7 u0 BiometricPrompt}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@982d56d, mPriority=0, mIsAnimationCallback=false}
+01-02 03:42:50.414   526   526 V BiometricService/AuthSession: Dismissed! Modality: 0, User: 0, IsCrypto: false, Action: 2, Client: 2, Reason: 7, Error: 0, Latency: 1798861370414
+01-02 03:42:50.422   526   526 E BiometricService/AuthSession: mTokenEscrow is null
+01-02 03:42:50.432   526  1222 D CoreBackPreview: Window{6f0a4c7 u0 BiometricPrompt}: Setting back callback null
+01-02 03:42:50.580   526   839 W InputManager-JNI: Input channel object '6f0a4c7 BiometricPrompt (client)' was disposed without first being removed with the input manager!
+01-02 03:42:51.061   526   557 I ActivityManager: Start proc 7816:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i6 for  {com.victortandil.sipre.coordinacion/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 03:42:51.092  7816  7816 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
