@@ -1,3 +1,4 @@
+- Se quitó la alerta de efectivos informados 24 horas en recorrida, también del informe de patrullaje: un efectivo puede cubrir los dos turnos del móvil
 - Infracciones por falta de VTV, de licencia o de papeles del vehículo: se clasifican como infracción de tránsito aunque citen otra norma, porque también se mira el relato
 - Se agregó el Decreto provincial 532/09, Anexo V, con las multas de tránsito de la Provincia. El artículo 39 es el de la VTV; la app lo da por válido y nombra también el artículo 34 de la ley 24.449
 - Las órdenes de servicio de la Superintendencia ("00-046-26") ya no entran como partes: pasan a Órdenes con su número y sus fechas, aunque el asunto esté mal escrito. Las que habían entrado como hechos se quitan solas
