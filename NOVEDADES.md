@@ -1,3 +1,7 @@
+- Mapa principal: un solo icono por operativo. Al acercar aparecen los móviles y los efectivos de cada uno, si hay datos; si no los hay, queda el icono sin etiqueta
+- El mismo operativo escrito de dos formas ya no se duplica: se junta si es del mismo CPR, a la misma hora y en lugares que coinciden o están a menos de 3 km. Vale como lugar el cruce de rutas o la rotonda, y la ventana muestra las otras formas en que figura. En Tandil, Camino a las Numancias se toma como Ruta 30
+- Las coordenadas que una orden trae escritas junto al lugar se usan en el mapa
+- Los carteles con los nombres de las localidades salen junto con el mapa, sin demora
 - Corregido: al acercar el mapa, el icono de los efectivos sin patrullero se veía como un recuadro blanco
 - Dos órdenes que disponen exactamente lo mismo, o la misma recibida dos veces, ya no duplican móviles ni efectivos en el mapa. La ventana nombra a las dos
 - Mapa: los móviles de operativo se ven con un patrullero con la baliza titilando en lugar de un círculo, y los efectivos sin patrullero, con un policía de uniforme. El signo de pregunta indica que la ubicación es aproximada, y el de exclamación, que el CPR suspendió el operativo. La referencia está abajo del mapa
