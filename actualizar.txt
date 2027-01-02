@@ -1,0 +1,12 @@
+b'Performing Streamed Install\nSuccess\n'
+antes 0.0.1
+no responde, se vuelve a abrir 
+no responde, se vuelve a abrir 
+no responde, se vuelve a abrir 
+OK  ve la versión nueva https://github.com/victortandil/Partes-Urgentes/releases/download/v1.72.1/Partes-Urgentes.apk
+instalación 1
+OK  empieza sola [None, True, 1, False, 14]
+OK  se actualizó 1.72.1
+al frente topResumedActivity=ActivityRecord{c6db939 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+aviso True
+TODO BIEN
